@@ -47,9 +47,19 @@ jobs:
           cache: true
       - run: flutter --version
       - run: flutter pub get
+      # pubspec.lock hasil resolusi di sini, untuk di-commit dari luar (Flutter tidak ada di lingkungan Claude).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pubspec-lock
+          path: mobile/pubspec.lock
       - name: Analisis (error dan warning menggagalkan, info hanya dilaporkan)
         run: flutter analyze --no-fatal-infos
       - name: Tes
         run: flutter test
       - name: Build Android (debug)
         run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: titip-mimi-debug-apk
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14

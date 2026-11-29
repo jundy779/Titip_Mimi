@@ -2,6 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Mimi memotret undangan supaya tanggal, jam, dan tempatnya bisa diisi otomatis.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Mimi membaca foto undangan dari galeri untuk mengisi agenda.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Mimi mendengarkan saat kamu mendikte catatan.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Dikte catatan diubah jadi tulisan oleh pengenal suara iPhone.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

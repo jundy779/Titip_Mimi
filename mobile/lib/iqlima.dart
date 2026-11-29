@@ -260,3 +260,125 @@ String celebrateLine(String? birthday, DateTime now) {
   if (b != null && b.daysLeft <= 7) return '🎀 ${b.daysLeft} hari lagi ulang tahunmu ♡';
   return '';
 }
+
+// ---------- Baca undangan dari foto ----------
+// Sama dengan parseInvitation di web: teks hasil OCR yang berantakan disusun jadi usulan agenda.
+const _monthWords = ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agu', 'sep', 'okt', 'nov', 'des'];
+final _eventKinds = <(RegExp, String)>[
+  (RegExp(r'khitan\w*|sunatan'), 'Khitanan'),
+  (RegExp(r'akad\s*nikah'), 'Akad nikah'), (RegExp(r'resepsi'), 'Resepsi pernikahan'),
+  (RegExp(r'walimat\w*|pernikahan|wedding|ngunduh\s*mantu'), 'Pernikahan'),
+  (RegExp(r'aqiqah|akikah'), 'Aqiqah'), (RegExp(r'ulang\s*tahun|birthday'), 'Ulang tahun'),
+  (RegExp(r'wisuda'), 'Wisuda'), (RegExp(r'tasyakuran|syukuran'), 'Syukuran'), (RegExp(r'pengajian|tahlil'), 'Pengajian'),
+  (RegExp(r'arisan'), 'Arisan'), (RegExp(r'reuni'), 'Reuni'), (RegExp(r'lamaran|tunangan|khitbah'), 'Lamaran'),
+  (RegExp(r'seminar|webinar|workshop'), 'Seminar'), (RegExp(r'rapat|meeting'), 'Rapat'),
+];
+final _placeLead = RegExp(r'^(?:bertempat(?:\s+di)?|tempat|lokasi|alamat|venue|di\s+(?=gedung|masjid|hotel|aula|rumah|balai|ballroom|kediaman|restoran|cafe|kafe))\s*[:\-]?\s*', caseSensitive: false);
+final _placeWords = RegExp(r'^(gedung|masjid|hotel|aula|balai|ballroom|kediaman|rumah|restoran|cafe|kafe|jl\.?|jalan)\b', caseSensitive: false);
+
+class Invitation {
+  const Invitation({required this.title, required this.kind, required this.time, required this.dateFound, required this.timeFound, required this.place});
+  final String title, kind, time, place;
+  final bool dateFound, timeFound;
+  Map<String, Object> toJson() => {'title': title, 'kind': kind, 'time': time, 'dateFound': dateFound, 'timeFound': timeFound, 'place': place};
+}
+
+Invitation parseInvitation(String? text, DateTime now) {
+  var raw = (text ?? '').replaceAll('\r', '');
+  if (raw.length > 6000) raw = raw.substring(0, 6000);
+  final lines = raw
+      .split('\n')
+      .map((l) => l.replaceAll(RegExp(r'[|_~]+'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim())
+      .where((l) => l.isNotEmpty)
+      .toList();
+  final flat = lines.join('\n').toLowerCase();
+  (RegExp, String)? found;
+  for (final k in _eventKinds) {
+    if (k.$1.hasMatch(flat)) { found = k; break; }
+  }
+  final kind = found?.$2 ?? '';
+  String? kindLine;
+  if (found != null) {
+    for (final l in lines) {
+      if (l.length <= 60 && found.$1.hasMatch(l.toLowerCase()) && !RegExp(r'^(undangan|the wedding of)$', caseSensitive: false).hasMatch(l)) { kindLine = l; break; }
+    }
+  }
+  String? couple;
+  for (final l in lines) {
+    if (RegExp(r"^[A-Za-z][A-Za-z.'’ ]{1,28}\s(?:&|dan|and)\s[A-Za-z][A-Za-z.'’ ]{1,28}$").hasMatch(l) &&
+        !RegExp(r'tanggal|pukul|jam|bapak|ibu|keluarga', caseSensitive: false).hasMatch(l)) { couple = l; break; }
+  }
+  int? d, mo, y;
+  final named = RegExp('\\b(\\d{1,2})\\s*(${_monthWords.map((w) => '$w\\w*').join('|')}|ags)\\.?\\s*(\\d{4})?\\b').firstMatch(flat);
+  if (named != null) {
+    final word = named.group(2)!;
+    d = int.parse(named.group(1)!);
+    mo = _monthWords.indexWhere((w) => word.startsWith(w) || (w == 'agu' && word == 'ags'));
+    y = named.group(3) == null ? null : int.parse(named.group(3)!);
+  } else {
+    final numeric = RegExp(r'\b(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\b').firstMatch(flat);
+    if (numeric != null) {
+      d = int.parse(numeric.group(1)!);
+      mo = int.parse(numeric.group(2)!) - 1;
+      final yy = int.parse(numeric.group(3)!);
+      y = yy < 100 ? 2000 + yy : yy;
+    }
+  }
+  var dateFound = d != null;
+  if (d != null && (d < 1 || d > 31 || mo! < 0 || mo > 11)) dateFound = false;
+  final t = RegExp(r'(?:pukul|pkl\.?|jam)\s*(\d{1,2})\s*[.:]\s*(\d{2})').firstMatch(flat) ??
+      RegExp(r'\b(\d{1,2})\s*[.:]\s*(\d{2})\s*(?:wib|wita|wit)\b').firstMatch(flat);
+  final h = t == null ? null : int.parse(t.group(1)!), mi = t == null ? null : int.parse(t.group(2)!);
+  final timeFound = h != null && h < 24 && mi! < 60;
+  var time = '';
+  if (dateFound) {
+    final year = y ?? now.year;
+    var when = DateTime(year, mo! + 1, d!, timeFound ? h! : 9, timeFound ? mi! : 0);
+    if (y == null && when.isBefore(DateTime(now.year, now.month, now.day))) when = DateTime(year + 1, mo + 1, d, when.hour, when.minute);
+    time = stampOf(when);
+  }
+  var place = '';
+  for (var i = 0; i < lines.length && place.isEmpty; i++) {
+    if (_placeLead.hasMatch(lines[i])) {
+      final rest = lines[i].replaceFirst(_placeLead, '').trim();
+      String at(int j) => j < lines.length ? lines[j] : '';
+      final first = rest.isNotEmpty ? rest : at(i + 1);
+      final second = rest.isNotEmpty
+          ? (at(i + 1).isNotEmpty && _placeWords.hasMatch(at(i + 1)) ? at(i + 1) : '')
+          : (at(i + 2).isNotEmpty && _placeWords.hasMatch(at(i + 2)) ? at(i + 2) : '');
+      place = [first, second].where((s) => s.isNotEmpty).join(', ');
+    }
+  }
+  if (place.isEmpty) place = lines.firstWhere((l) => _placeWords.hasMatch(l), orElse: () => '');
+  final fallback = lines.firstWhere(
+    (l) => l.length >= 6 && l.length <= 60 && RegExp('[a-z]', caseSensitive: false).hasMatch(l) && !RegExp(r'^(undangan|the wedding of|bismillah)', caseSensitive: false).hasMatch(l),
+    orElse: () => 'Undangan',
+  );
+  var title = couple != null && kind.isNotEmpty
+      ? '$kind ${couple.replaceFirst(RegExp(r'\s+(and|dan)\s+', caseSensitive: false), ' & ')}'
+      : kindLine ?? (kind.isNotEmpty ? kind : fallback);
+  if (title.length > 100) title = title.substring(0, 100);
+  if (place.length > 160) place = place.substring(0, 160);
+  return Invitation(title: title, kind: kind, time: time, dateFound: dateFound, timeFound: timeFound, place: place);
+}
+
+// ---------- Surat ----------
+const stickers = ['♡', '🌸', '☕', '🌙', '🧸', '✨'];
+
+// ---------- Pengelola kata sandi ----------
+// Mimi hanya mencatat di mana kata sandinya disimpan, tidak pernah kata sandinya sendiri.
+class Vault {
+  const Vault(this.label, {this.url = '', this.hint = ''});
+  final String label, url, hint;
+}
+const vaults = <String, Vault>{
+  'google': Vault('Google Password Manager', url: 'https://passwords.google.com'),
+  'apple': Vault('Kata Sandi iPhone/Mac (iCloud)', hint: 'Buka pengelola kata sandi di iPhone atau Mac, lalu cari nama layanannya.'),
+  'bitwarden': Vault('Bitwarden', url: 'https://vault.bitwarden.com'),
+  'onepassword': Vault('1Password', url: 'https://my.1password.com'),
+  'samsung': Vault('Samsung Pass', hint: 'Buka Samsung Pass di HP Samsung, lalu cari nama layanannya.'),
+  'browser': Vault('Disimpan di browser', hint: 'Buka pengaturan kata sandi di browser yang biasa kamu pakai.'),
+  'other': Vault('Tempat lain'),
+};
+/// Kalimat yang kelihatannya berisi kata sandi, PIN, atau kode. Untuk mengingatkan, bukan memblokir.
+bool looksSecret(String? text) => RegExp(r'\b(pass(word)?|sandi|pin|otp|kode\s*(pemulihan|recovery|backup)|recovery\s*code)\b\s*[:=]?\s*\S{3,}', caseSensitive: false).hasMatch(text ?? '');

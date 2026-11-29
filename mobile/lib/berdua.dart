@@ -1,0 +1,480 @@
+// Surat dari Jundy dan rencana berdua, lewat akun Mimi (aturan dan API yang sama dengan web).
+// Yang dibagi dengan pasangan hanya surat dan rencana. Koleksi, akun, dan catatan tetap milik Iqlima.
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'entry.dart';
+import 'iqlima.dart';
+import 'server.dart';
+import 'teman.dart' show openLink;
+
+class Letter {
+  const Letter({required this.id, required this.body, required this.sticker, required this.at, required this.read});
+  factory Letter.fromJson(Map<String, dynamic> j) => Letter(
+    id: '${j['id']}', body: '${j['body'] ?? ''}', sticker: '${j['sticker'] ?? '♡'}',
+    at: DateTime.tryParse('${j['at']}')?.toLocal() ?? DateTime.now(), read: j['read'] == true,
+  );
+  final String id, body, sticker;
+  final DateTime at;
+  final bool read;
+}
+
+class Plan {
+  const Plan({required this.id, required this.title, this.note = '', this.place = '', this.time = '', this.done = false, this.updatedAt = 0, this.byMe = true, this.by = ''});
+  factory Plan.fromJson(Map<String, dynamic> j) => Plan(
+    id: '${j['id']}', title: '${j['title'] ?? ''}', note: '${j['note'] ?? ''}', place: '${j['place'] ?? ''}', time: '${j['time'] ?? ''}',
+    done: j['done'] == true, updatedAt: (j['updatedAt'] as num?)?.toInt() ?? 0, byMe: j['byMe'] == true, by: '${j['by'] ?? ''}',
+  );
+  final String id, title, note, place, time, by;
+  final bool done, byMe;
+  final int updatedAt;
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'note': note, 'place': place, 'time': time, 'done': done, 'updatedAt': updatedAt};
+}
+
+/// Agenda pribadi dari rencana berdua (dipakai tombol "Ke agendaku").
+Entry planToEntry(Plan p, String partner) => Entry(
+  id: '${DateTime.now().microsecondsSinceEpoch}',
+  kind: 'Agenda',
+  title: p.title,
+  body: [if (p.note.isNotEmpty) p.note, 'Rencana berdua dengan $partner ♡'].join('\n'),
+  time: parseLocalTime(p.time),
+  extra: {if (p.place.isNotEmpty) 'place': p.place},
+);
+
+class Partner extends ChangeNotifier {
+  Partner(this.sync) {
+    sync.addListener(_signedChanged);
+    _signedChanged();
+    // Surat dan rencana dari pasangan diambil ulang tiap menit selama akun tersambung.
+    _timer = Timer.periodic(const Duration(seconds: 60), (_) { if (sync.signedIn) unawaited(refresh()); });
+  }
+  final MimiSync sync;
+  Timer? _timer;
+  @override
+  void dispose() {
+    _timer?.cancel();
+    sync.removeListener(_signedChanged);
+    super.dispose();
+  }
+  bool paired = false, loaded = false;
+  String partnerName = '', note = '';
+  int unread = 0;
+  List<Letter> letters = [];
+  List<Plan> plans = [];
+  bool _wasSignedIn = false;
+
+  String get firstName => partnerName.isEmpty ? 'pasanganmu' : partnerName.split(' ').first;
+
+  void _signedChanged() {
+    if (sync.signedIn != _wasSignedIn) {
+      _wasSignedIn = sync.signedIn;
+      if (sync.signedIn) { unawaited(refresh()); } else { paired = false; loaded = false; letters = []; plans = []; unread = 0; notifyListeners(); }
+    }
+  }
+
+  Future<void> refresh() async {
+    if (!sync.signedIn) return;
+    try {
+      final s = await sync.call('/v1/partner');
+      paired = s['paired'] == true;
+      partnerName = paired ? '${(s['partner'] as Map?)?['name'] ?? ''}' : '';
+      if (paired) {
+        final l = await sync.call('/v1/partner/letters');
+        letters = (l['received'] as List? ?? []).whereType<Map>().map((m) => Letter.fromJson(Map<String, dynamic>.from(m))).toList();
+        unread = letters.where((x) => !x.read).length;
+        final p = await sync.call('/v1/partner/plans');
+        plans = (p['plans'] as List? ?? []).whereType<Map>().map((m) => Plan.fromJson(Map<String, dynamic>.from(m))).toList();
+      } else {
+        letters = [];
+        plans = [];
+        unread = 0;
+      }
+      loaded = true;
+      note = '';
+    } on ApiError catch (e) {
+      note = e.message;
+    }
+    notifyListeners();
+  }
+
+  Future<String> invite() async => '${(await sync.call('/v1/partner/invite', {}))['code']}';
+  Future<void> accept(String code) async { await sync.call('/v1/partner/accept', {'code': code}); await refresh(); }
+  Future<void> leave() async { await sync.call('/v1/partner/leave', {}); await refresh(); }
+  Future<void> send(String body, String sticker) async { await sync.call('/v1/partner/letters', {'body': body, 'sticker': sticker}); }
+  Future<void> markRead() async {
+    for (final l in letters.where((l) => !l.read)) {
+      try { await sync.call('/v1/partner/letters/${l.id}/read', {}); } on ApiError { /* dicoba lagi saat dibuka berikutnya */ }
+    }
+    await refresh();
+  }
+  Future<void> hide(Letter l) async { await sync.call('/v1/partner/letters/${l.id}/hide', {}); await refresh(); }
+  Future<void> savePlan(Map<String, dynamic> body) async { await sync.call('/v1/partner/plans', body); await refresh(); }
+  Future<void> removePlan(Plan p) async { await sync.call('/v1/partner/plans/${p.id}/remove', {}); await refresh(); }
+}
+
+void _say(BuildContext context, String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+String _when(BuildContext context, DateTime d) {
+  final local = MaterialLocalizations.of(context);
+  return '${local.formatShortMonthDay(d)} · ${local.formatTimeOfDay(TimeOfDay.fromDateTime(d), alwaysUse24HourFormat: true)}';
+}
+
+// ---------- Hari Ini: Surat untukmu ----------
+class LetterCard extends StatelessWidget {
+  const LetterCard({super.key, required this.partner});
+  final Partner partner;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: partner,
+    builder: (context, _) {
+      if (!partner.sync.signedIn || !partner.paired) return const SizedBox.shrink();
+      final latest = partner.letters.isEmpty ? null : partner.letters.first;
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Surat untukmu 💌', style: Theme.of(context).textTheme.titleMedium),
+            Text(partner.unread > 0
+                ? 'Ada ${partner.unread} surat baru untukmu ♡'
+                : latest != null
+                    ? 'Surat terakhir dari ${partner.firstName}, ${_when(context, latest.at)}.'
+                    : 'Belum ada surat. Mau kirim duluan?'),
+            if (latest != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text('${latest.sticker} ${latest.body.length > 140 ? '${latest.body.substring(0, 140)}…' : latest.body}', style: const TextStyle(fontStyle: FontStyle.italic)),
+              ),
+            Wrap(spacing: 8, children: [
+              if (partner.letters.isNotEmpty)
+                FilledButton(onPressed: () => showLetters(context, partner), child: const Text('Baca semua')),
+              OutlinedButton(onPressed: () => writeLetter(context, partner), child: const Text('Tulis surat')),
+            ]),
+          ]),
+        ),
+      );
+    },
+  );
+}
+
+Future<void> showLetters(BuildContext context, Partner partner) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheet) => ListenableBuilder(
+      listenable: partner,
+      builder: (sheet, _) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Surat untukmu ♡', style: Theme.of(sheet).textTheme.titleLarge),
+          Flexible(
+            child: ListView(shrinkWrap: true, children: [
+              if (partner.letters.isEmpty) const Text('Belum ada surat.'),
+              for (final l in partner.letters)
+                Card(
+                  child: ListTile(
+                    title: Text('${l.sticker} ${partner.firstName} · ${_when(sheet, l.at)}'),
+                    subtitle: SelectableText(l.body),
+                    trailing: IconButton(
+                      tooltip: 'Sembunyikan',
+                      icon: const Icon(Icons.visibility_off_outlined),
+                      onPressed: () async {
+                        try { await partner.hide(l); } on ApiError catch (e) { if (sheet.mounted) _say(sheet, e.message); }
+                      },
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(
+              onPressed: () { Navigator.pop(sheet); writeLetter(context, partner); },
+              child: const Text('Balas surat'),
+            ),
+          ),
+        ]),
+      ),
+    ),
+  );
+  // Ditandai dibaca setelah dibuka.
+  await partner.markRead();
+}
+
+Future<void> writeLetter(BuildContext context, Partner partner) => showModalBottomSheet<void>(
+  context: context,
+  useSafeArea: true,
+  isScrollControlled: true,
+  showDragHandle: true,
+  builder: (_) => _WriteLetter(partner: partner),
+);
+
+class _WriteLetter extends StatefulWidget {
+  const _WriteLetter({required this.partner});
+  final Partner partner;
+  @override
+  State<_WriteLetter> createState() => _WriteLetterState();
+}
+
+class _WriteLetterState extends State<_WriteLetter> {
+  final text = TextEditingController();
+  String sticker = stickers.first;
+  bool sending = false;
+  String note = '';
+  @override
+  void dispose() { text.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Surat untuk ${widget.partner.firstName} ♡', style: Theme.of(context).textTheme.titleLarge),
+      TextField(
+        controller: text,
+        autofocus: true,
+        minLines: 3,
+        maxLines: 8,
+        maxLength: 1000,
+        decoration: const InputDecoration(labelText: 'Isi surat', hintText: 'Yang manis, yang lucu, atau sekadar "semangat ya".'),
+      ),
+      Wrap(spacing: 6, children: [
+        for (final s in stickers)
+          ChoiceChip(label: Text(s), selected: s == sticker, onSelected: (_) => setState(() => sticker = s)),
+      ]),
+      const Text('Surat masuk ke Ruang Iqlima pasanganmu, dan dikabari lewat Telegram kalau Telegram-nya tersambung.'),
+      if (note.isNotEmpty) Text(note),
+      Align(
+        alignment: Alignment.centerRight,
+        child: FilledButton(
+          onPressed: sending ? null : () async {
+            if (text.text.trim().isEmpty) return;
+            setState(() { sending = true; note = ''; });
+            try {
+              await widget.partner.send(text.text, sticker);
+              if (!context.mounted) return;
+              Navigator.pop(context);
+              _say(context, 'Surat terkirim ke ${widget.partner.firstName} ♡');
+            } on ApiError catch (e) {
+              if (mounted) setState(() { sending = false; note = e.message; });
+            }
+          },
+          child: const Text('Kirim surat'),
+        ),
+      ),
+    ]),
+  );
+}
+
+// ---------- Agenda: Rencana berdua ----------
+class TogetherSection extends StatelessWidget {
+  const TogetherSection({super.key, required this.partner, required this.addEntry});
+  final Partner partner;
+  final Future<void> Function(Entry) addEntry;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: partner,
+    builder: (context, _) {
+      if (!partner.sync.signedIn) return const SizedBox.shrink();
+      final open = partner.plans.where((p) => !p.done).toList(), done = partner.plans.where((p) => p.done).toList();
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Rencana berdua ♡', style: Theme.of(context).textTheme.titleMedium),
+            if (!partner.paired)
+              const Text('Sambungkan pasangan di Profil supaya rencana kalian muncul di HP masing-masing.')
+            else ...[
+              Text(partner.plans.isEmpty
+                  ? 'Belum ada rencana dengan ${partner.firstName}. Mulai dari yang kecil, misalnya jalan sore.'
+                  : '${open.length} rencana menunggu${done.isEmpty ? '' : ', ${done.length} sudah terlaksana'} ♡'),
+              for (final p in [...open, ...done])
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: p.done,
+                  onChanged: (v) => partner.savePlan({...p.toJson(), 'done': v == true, 'updatedAt': DateTime.now().millisecondsSinceEpoch}),
+                  title: Text(p.title, style: p.done ? const TextStyle(decoration: TextDecoration.lineThrough) : null),
+                  subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text([
+                      p.time.isEmpty ? 'Belum ada tanggal' : longWhen(parseLocalTime(p.time)!),
+                      if (p.place.isNotEmpty) p.place,
+                      p.byMe ? 'ajakanmu' : 'dari ${p.by.split(' ').first}',
+                    ].join(' · ')),
+                    if (p.note.isNotEmpty) Text(p.note),
+                    Wrap(spacing: 4, children: [
+                      if (p.time.isNotEmpty && !p.done)
+                        TextButton(
+                          onPressed: () async {
+                            await addEntry(planToEntry(p, partner.firstName));
+                            if (context.mounted) _say(context, 'Masuk agendamu. Mimi ingetin nanti ♡');
+                          },
+                          child: const Text('Ke agendaku'),
+                        ),
+                      if (p.place.isNotEmpty)
+                        TextButton(
+                          onPressed: () => openLink(context, 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(p.place)}'),
+                          child: const Text('Buka peta'),
+                        ),
+                      TextButton(onPressed: () => partner.removePlan(p), child: const Text('Hapus')),
+                    ]),
+                  ]),
+                ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(onPressed: () => addPlan(context, partner), child: const Text('Ajak bikin rencana')),
+              ),
+            ],
+          ]),
+        ),
+      );
+    },
+  );
+}
+
+Future<void> addPlan(BuildContext context, Partner partner) => showModalBottomSheet<void>(
+  context: context,
+  useSafeArea: true,
+  isScrollControlled: true,
+  showDragHandle: true,
+  builder: (_) => _PlanForm(partner: partner),
+);
+
+class _PlanForm extends StatefulWidget {
+  const _PlanForm({required this.partner});
+  final Partner partner;
+  @override
+  State<_PlanForm> createState() => _PlanFormState();
+}
+
+class _PlanFormState extends State<_PlanForm> {
+  final title = TextEditingController(), place = TextEditingController(), note = TextEditingController();
+  DateTime? when;
+  bool saving = false;
+  @override
+  void dispose() { title.dispose(); place.dispose(); note.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Rencana bareng ${widget.partner.firstName} ♡', style: Theme.of(context).textTheme.titleLarge),
+      TextField(controller: title, maxLength: 100, autofocus: true, decoration: const InputDecoration(labelText: 'Mau ngapain?', hintText: 'Misalnya, jalan sore di taman')),
+      OutlinedButton.icon(
+        icon: const Icon(Icons.schedule),
+        label: Text(when == null ? 'Pilih tanggal dan jam (boleh nanti)' : longWhen(when!)),
+        onPressed: () async {
+          final now = DateTime.now();
+          final date = await showDatePicker(context: context, initialDate: now, firstDate: DateTime(now.year - 1), lastDate: DateTime(now.year + 5));
+          if (date == null || !context.mounted) return;
+          final hour = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 16, minute: 0));
+          if (hour == null) return;
+          setState(() => when = DateTime(date.year, date.month, date.day, hour.hour, hour.minute));
+        },
+      ),
+      TextField(controller: place, maxLength: 160, decoration: const InputDecoration(labelText: 'Di mana (boleh kosong)')),
+      TextField(controller: note, maxLength: 500, decoration: const InputDecoration(labelText: 'Catatan (boleh kosong)')),
+      Align(
+        alignment: Alignment.centerRight,
+        child: FilledButton(
+          onPressed: saving ? null : () async {
+            if (title.text.trim().isEmpty) return;
+            setState(() => saving = true);
+            try {
+              await widget.partner.savePlan({'title': title.text, 'time': when == null ? '' : stampOf(when!), 'place': place.text, 'note': note.text});
+              if (!context.mounted) return;
+              Navigator.pop(context);
+              _say(context, 'Rencana tersimpan. ${widget.partner.firstName} bisa melihatnya ♡');
+            } on ApiError catch (e) {
+              if (mounted) setState(() => saving = false);
+              if (context.mounted) _say(context, e.message);
+            }
+          },
+          child: const Text('Simpan rencana'),
+        ),
+      ),
+    ]),
+  );
+}
+
+// ---------- Profil: Pasangan ----------
+class PartnerSettings extends StatefulWidget {
+  const PartnerSettings({super.key, required this.partner});
+  final Partner partner;
+  @override
+  State<PartnerSettings> createState() => _PartnerSettingsState();
+}
+
+class _PartnerSettingsState extends State<PartnerSettings> {
+  final code = TextEditingController();
+  String made = '', note = '';
+  bool busy = false;
+  @override
+  void dispose() { code.dispose(); super.dispose(); }
+
+  Future<void> run(Future<void> Function() work) async {
+    setState(() { busy = true; note = ''; });
+    try { await work(); } on ApiError catch (e) { note = e.message; }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.partner,
+    builder: (context, _) {
+      final p = widget.partner;
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Pasangan', style: Theme.of(context).textTheme.titleMedium),
+        if (!p.sync.signedIn)
+          const Text('Sambungkan akun Titip Mimi dulu (di atas). Setelah itu kamu dan Jundy bisa saling kirim surat dan menyusun rencana berdua.')
+        else if (p.paired) ...[
+          Text('Tersambung dengan ${p.partnerName} ♡ Kalian bisa saling kirim surat dan menyusun rencana berdua.'),
+          TextButton(
+            onPressed: busy ? null : () async {
+              final yes = await showDialog<bool>(
+                context: context,
+                builder: (d) => AlertDialog(
+                  title: const Text('Putuskan pasangan?'),
+                  content: const Text('Surat dan rencana tetap disimpan, dan muncul lagi kalau kalian tersambung lagi.'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Batal')),
+                    FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Putuskan')),
+                  ],
+                ),
+              );
+              if (yes == true) await run(p.leave);
+            },
+            child: const Text('Putuskan pasangan'),
+          ),
+        ] else ...[
+          const Text('Belum tersambung. Buat kode lalu kirim ke pasanganmu, atau masukkan kode darinya.'),
+          Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            OutlinedButton(
+              onPressed: busy ? null : () => run(() async { made = await p.invite(); }),
+              child: const Text('Buat kode pasangan'),
+            ),
+            if (made.length == 8) ...[
+              SelectableText('${made.substring(0, 4)}-${made.substring(4)}', style: Theme.of(context).textTheme.titleLarge),
+              TextButton(
+                onPressed: () => openLink(context, waLink('', 'Kode pasangan Ruang Iqlima: ${made.substring(0, 4)}-${made.substring(4)}. Buka Profil > Pasangan, lalu masukkan kodenya ♡')),
+                child: const Text('Kirim lewat WhatsApp'),
+              ),
+              IconButton(
+                tooltip: 'Salin kode',
+                icon: const Icon(Icons.copy),
+                onPressed: () => Clipboard.setData(ClipboardData(text: made)),
+              ),
+            ],
+          ]),
+          TextField(controller: code, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Kode dari pasangan', hintText: 'ABCD-2345')),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(
+              onPressed: busy ? null : () => run(() async { await p.accept(code.text); code.clear(); }),
+              child: const Text('Sambungkan pasangan'),
+            ),
+          ),
+        ],
+        if (note.isNotEmpty || p.note.isNotEmpty) Text(note.isNotEmpty ? note : p.note),
+        const Text('Yang terbagi hanya surat dan rencana berdua. Koleksi, akun, dan catatanmu tetap milikmu sendiri.'),
+      ]);
+    },
+  );
+}

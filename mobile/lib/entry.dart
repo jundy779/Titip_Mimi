@@ -19,7 +19,7 @@ class Entry {
   final List<Map<String, String>> history;
   /// Milidetik perubahan terakhir. Dipakai sinkron: yang lebih baru menang, sama seperti web.
   final int updatedAt;
-  /// Lampiran dari Telegram: {kind, id, name?, mime?, size?}. File diambil lewat /v1/media/<id>.
+  /// Lampiran dari Telegram: {kind, id, name?, mime?, size?}. File diambil lewat `/v1/media/{id}`.
   final List<Map<String, dynamic>> attachments;
   /// Kolom dari web yang belum ditampilkan di HP (misalnya repeat, place, vault, reminderId).
   /// Disimpan apa adanya supaya tidak hilang saat titipan diubah di HP.

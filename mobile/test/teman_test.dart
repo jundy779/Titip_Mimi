@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:titip_mimi/bantu.dart';
 import 'package:titip_mimi/entry.dart';
 import 'package:titip_mimi/iqlima.dart';
 import 'package:titip_mimi/main.dart';
@@ -20,6 +21,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(900, 3200);
     addTearDown(tester.view.reset);
+    // Router aplikasi global: tes sebelumnya bisa berhenti di halaman lain.
+    router.go('/');
     await tester.pumpWidget(ProviderScope(overrides: [prefsProvider.overrideWithValue(prefs)], child: const MimiApp()));
     await tester.pumpAndSettle();
     return prefs;
@@ -107,4 +110,79 @@ void main() {
     expect(find.text('Minum air'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('form titipan: foto undangan mengisi agenda, dikte menambah catatan, tempat tersimpan', (tester) async {
+    final tools = FakeTools()
+      ..photo = 'UNDANGAN PERNIKAHAN\nRina & Bagas\nSabtu, 12 Desember 2027\nPukul 10.00 WIB\nBertempat di\nGedung Serbaguna Melati\nJl. Kenanga No. 5'
+      ..words = 'bawa kado';
+    CaptureTools.instance = tools;
+    final prefs = await boot(tester);
+    await tester.tap(find.text('Titip sesuatu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Baca dari foto undangan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pilih dari galeri'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sudah terbaca'), findsOneWidget);
+    expect(find.text('Pernikahan Rina & Bagas'), findsOneWidget);
+    expect(find.text('Gedung Serbaguna Melati, Jl. Kenanga No. 5'), findsOneWidget);
+    await tester.tap(find.byTooltip('Dikte catatan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan titipan'));
+    await tester.pumpAndSettle();
+    final saved = Entries(prefs).current.single;
+    expect(saved.kind, 'Agenda');
+    expect(saved.time, DateTime(2027, 12, 12, 10));
+    expect(saved.place, 'Gedung Serbaguna Melati, Jl. Kenanga No. 5');
+    expect(saved.body, startsWith('Dari foto undangan:'));
+    expect(saved.body, endsWith('bawa kado'));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('kartu akun: peringatan kata sandi dan tempat sandinya disimpan', (tester) async {
+    final prefs = await boot(tester);
+    await tester.tap(find.text('Titip sesuatu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Catatan').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Akun').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Nama layanan'), 'Shopee');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email atau label akun'), 'iqlima.uji@contoh.id password: rahasia123');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sepertinya ada kata sandi'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email atau label akun'), 'iqlima.uji@contoh.id');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sepertinya ada kata sandi'), findsNothing);
+    await tester.tap(find.text('Belum dipilih'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bitwarden').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan titipan'));
+    await tester.pumpAndSettle();
+    final card = Entries(prefs).current.single;
+    expect(card.extra['vault'], 'bitwarden');
+    await tester.tap(find.byIcon(Icons.collections_bookmark_outlined).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Shopee'));
+    await tester.pumpAndSettle();
+    expect(find.text('🔐 Kata sandi di: Bitwarden'), findsOneWidget);
+    expect(find.text('Buka Bitwarden'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+}
+
+class FakeTools implements CaptureTools {
+  String? photo;
+  String words = '';
+  int stops = 0;
+  @override
+  Future<String?> readPhoto({required bool camera}) async => photo;
+  @override
+  Future<bool> listen({required void Function(String words) onWords, required void Function() onDone}) async {
+    onWords(words);
+    return true;
+  }
+  @override
+  Future<void> stop() async { stops++; }
 }

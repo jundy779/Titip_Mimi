@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'bantu.dart';
 import 'entry.dart';
 import 'iqlima.dart';
 import 'server.dart';
@@ -40,9 +41,30 @@ class DumpSheet extends StatefulWidget {
 class _DumpSheetState extends State<DumpSheet> {
   final text = TextEditingController();
   final skip = <int>{};
-  bool saving = false;
+  bool saving = false, listening = false;
   @override
-  void dispose() { text.dispose(); super.dispose(); }
+  void dispose() {
+    if (listening) CaptureTools.instance.stop();
+    text.dispose();
+    super.dispose();
+  }
+
+  // Dikte: setiap sesi bicara jadi baris baru (satu baris satu titipan), sama dengan web.
+  Future<void> dictate() async {
+    if (listening) {
+      await CaptureTools.instance.stop();
+      if (mounted) setState(() => listening = false);
+      return;
+    }
+    final base = text.text.trim().isEmpty ? '' : '${text.text.trimRight()}\n';
+    final ok = await CaptureTools.instance.listen(
+      onWords: (words) { if (mounted) setState(() { text.text = '$base$words'; skip.clear(); }); },
+      onDone: () { if (mounted) setState(() => listening = false); },
+    );
+    if (!mounted) return;
+    if (!ok) { _say(context, 'Dikte belum bisa dipakai. Cek izin mikrofon di pengaturan HP, ya.'); return; }
+    setState(() => listening = true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +82,15 @@ class _DumpSheetState extends State<DumpSheet> {
           autofocus: true,
           minLines: 3,
           maxLines: 8,
-          decoration: const InputDecoration(hintText: 'bayar kos besok\njemput adik jam 4 sore\nbeli kado ibu tgl 5'),
+          decoration: InputDecoration(
+            hintText: 'bayar kos besok\njemput adik jam 4 sore\nbeli kado ibu tgl 5',
+            suffixIcon: IconButton(
+              tooltip: listening ? 'Berhenti mendengarkan' : 'Dikte',
+              isSelected: listening,
+              icon: Icon(listening ? Icons.mic : Icons.mic_none),
+              onPressed: dictate,
+            ),
+          ),
           onChanged: (_) => setState(skip.clear),
         ),
         if (rows.isNotEmpty) ...[

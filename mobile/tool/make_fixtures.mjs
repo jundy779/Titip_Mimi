@@ -41,6 +41,17 @@ const out = {
   igs: ['@jundy.uji', 'https://www.instagram.com/jundy.uji/', 'nama dengan spasi', ''].map(v => ({ v, clean: web.cleanIg(v), link: web.igLink(v) })),
   crisis: ['aku capek banget', 'rasanya pengen mati aja', 'Self-harm lagi', 'mati lampu'].map(v => ({ v, support: web.needsSupport(v) })),
   careKinds: web.careKinds,
+  invitations: [
+    'UNDANGAN PERNIKAHAN\nRina & Bagas\nSabtu, 12 Desember 2026\nPukul 10.00 WIB\nBertempat di\nGedung Serbaguna Melati\nJl. Kenanga No. 5',
+    'Walimatul Khitan\nAhmad\n05/01/2027 jam 09:30\nLokasi: Masjid Al Ikhlas',
+    'Undangan Ulang Tahun ke-7\nTanggal 3 jan\nRumah Nenek',
+    'Resepsi | Dinda dan Fajar ~ 20 ags\n19.00 WIT\nTempat : Ballroom Hotel Sejuk',
+    'Halo semuanya, kumpul yuk',
+    'Seminar Nasional 31 13 2026 pukul 25.00',
+  ].map(text => ({ text, got: web.parseInvitation(text, at(now)) })),
+  secrets: ['password: rahasia123', 'PIN 1234', 'otp=998877', 'kode pemulihan ABCD-EFGH', 'pakai Google', 'pinjam buku', 'sandi ok'].map(v => ({ v, secret: web.looksSecret(v) })),
+  stickers: web.stickers,
+  vaults: web.vaults,
 };
 const path = new URL('../test/fixtures/iqlima_cases.json', import.meta.url);
 const json = JSON.stringify(out, null, 1) + '\n';

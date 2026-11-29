@@ -208,6 +208,17 @@ class MimiSync extends ChangeNotifier {
     return data;
   }
 
+  /// Panggilan API untuk fitur lain (pasangan, surat, rencana). Sesi habis berarti keluar dengan rapi.
+  Future<Map<String, dynamic>> call(String path, [Map<String, dynamic>? body]) async {
+    if (!signedIn) throw ApiError(401, 'Sambungkan akun di Profil dulu, ya.');
+    try {
+      return await _call(path, body);
+    } on ApiError catch (e) {
+      if (e.status == 401) await _signedOut('Sesi berakhir. Sambungkan lagi dari Profil, ya.');
+      rethrow;
+    }
+  }
+
   /// Tukar kode dari Profil web menjadi sesi di HP ini.
   Future<void> connect(String rawServer, String code) async {
     final base = cleanServer(rawServer);

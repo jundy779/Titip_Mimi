@@ -76,4 +76,24 @@ void main() {
       expect(needsSupport(c['v'] as String), c['support'], reason: c['v'] as String);
     }
   });
+
+  test('baca undangan dari teks foto sama dengan web', () {
+    for (final c in cases['invitations'] as List) {
+      expect(parseInvitation(c['text'] as String, at(cases['now'] as String)).toJson(), c['got'], reason: c['text'] as String);
+    }
+  });
+
+  test('peringatan kata sandi, stiker, dan pengelola sandi sama dengan web', () {
+    for (final c in cases['secrets'] as List) {
+      expect(looksSecret(c['v'] as String), c['secret'], reason: c['v'] as String);
+    }
+    expect(stickers, cases['stickers']);
+    final web = cases['vaults'] as Map<String, dynamic>;
+    expect(vaults.keys.toList(), web.keys.toList());
+    for (final k in vaults.keys) {
+      expect(vaults[k]!.label, web[k]['label']);
+      expect(vaults[k]!.url, web[k]['url']);
+      expect(vaults[k]!.hint, web[k]['hint'] ?? '');
+    }
+  });
 }

@@ -1,6 +1,8 @@
 import 'journal.dart';
 import 'package:flutter/material.dart';
+import 'bantu.dart';
 import 'entry.dart';
+import 'iqlima.dart';
 
 class EntryEditor extends StatefulWidget {
   const EntryEditor({
@@ -23,13 +25,81 @@ class _EditorState extends State<EntryEditor> {
   late String kind = widget.entry?.kind ?? widget.initialKind;
   late String method = widget.entry?.method ?? 'Google';
   late DateTime? time = widget.entry?.time;
+  late final place = TextEditingController(text: widget.entry?.place);
+  late String vault = widget.entry?.extra['vault'] is String && vaults.containsKey(widget.entry!.extra['vault']) ? widget.entry!.extra['vault'] as String : '';
   String? error;
-  bool saving = false;
+  String photoNote = '';
+  bool saving = false, listening = false, reading = false;
   @override
   void dispose() {
+    if (listening) CaptureTools.instance.stop();
     title.dispose();
     body.dispose();
+    place.dispose();
     super.dispose();
+  }
+
+  // Foto undangan: dibaca di HP ini, lalu judul, tanggal, jam, dan tempat diisikan. Iqlima tinggal cek.
+  Future<void> readPhoto() async {
+    final camera = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Foto pakai kamera'), onTap: () => Navigator.pop(sheet, true)),
+          ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Pilih dari galeri'), onTap: () => Navigator.pop(sheet, false)),
+        ]),
+      ),
+    );
+    if (camera == null || !mounted) return;
+    setState(() { reading = true; photoNote = 'Mimi lagi baca undangannya…'; });
+    try {
+      final text = await CaptureTools.instance.readPhoto(camera: camera);
+      if (!mounted) return;
+      if (text == null) { setState(() { reading = false; photoNote = ''; }); return; }
+      if (text.trim().isEmpty) {
+        setState(() { reading = false; photoNote = 'Tulisannya belum kebaca. Coba foto lebih terang dan lurus, ya.'; });
+        return;
+      }
+      final got = parseInvitation(text, DateTime.now());
+      setState(() {
+        reading = false;
+        if (got.dateFound) { kind = 'Agenda'; time = parseLocalTime(got.time); }
+        title.text = got.title;
+        if (got.place.isNotEmpty) place.text = got.place;
+        var excerpt = text.replaceAll(RegExp(r'[ \t]+'), ' ').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+        if (excerpt.length > 600) excerpt = excerpt.substring(0, 600);
+        body.text = [body.text.trim(), 'Dari foto undangan:\n$excerpt'].where((s) => s.isNotEmpty).join('\n\n');
+        photoNote = !got.dateFound
+            ? 'Tanggalnya belum ketemu. Isi sendiri tanggalnya, ya.'
+            : !got.timeFound
+                ? 'Sudah terbaca ♡ Jamnya belum ketemu, Mimi isi jam 09.00. Cek lagi, ya.'
+                : 'Sudah terbaca ♡ Cek lagi judul, tanggal, dan tempatnya sebelum simpan.';
+        error = null;
+      });
+    } catch (_) {
+      if (mounted) setState(() { reading = false; photoNote = 'Fotonya belum bisa dibaca. Coba lagi, atau ketik manual dulu, ya.'; });
+    }
+  }
+
+  // Dikte: kata-kata ditambahkan di akhir catatan, tidak menimpa.
+  Future<void> dictate() async {
+    if (listening) {
+      await CaptureTools.instance.stop();
+      if (mounted) setState(() => listening = false);
+      return;
+    }
+    final base = body.text.isEmpty ? '' : '${body.text.trimRight()} ';
+    final ok = await CaptureTools.instance.listen(
+      onWords: (words) { if (mounted) setState(() => body.text = '$base$words'); },
+      onDone: () { if (mounted) setState(() => listening = false); },
+    );
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Dikte belum bisa dipakai. Cek izin mikrofon di pengaturan HP, ya.')));
+      return;
+    }
+    setState(() => listening = true);
   }
 
   Future<void> selectTime([DateTime? shortcut]) async {
@@ -85,14 +155,20 @@ class _EditorState extends State<EntryEditor> {
         history: old?.history ?? const [],
         // Lampiran Telegram dan kolom dari web ikut terbawa saat diubah di HP.
         attachments: old?.attachments ?? const [],
-        extra: old?.extra ?? const {},
+        extra: {
+          for (final e in (old?.extra ?? const <String, dynamic>{}).entries)
+            if (e.key != 'place' && e.key != 'vault') e.key: e.value,
+          if (kind != 'Akun' && place.text.trim().isNotEmpty) 'place': place.text.trim(),
+          if (kind == 'Akun' && vault.isNotEmpty) 'vault': vault,
+        },
       );
       if (kind == 'Akun') {
         if (old == null) {
           entry = entry.record('Ditambahkan');
         } else if (old.title != entry.title ||
             old.body != entry.body ||
-            old.method != entry.method) {
+            old.method != entry.method ||
+            old.extra['vault'] != entry.extra['vault']) {
           entry = entry.record('Diedit');
         }
       }
@@ -132,7 +208,18 @@ class _EditorState extends State<EntryEditor> {
               padding: const EdgeInsets.all(20),
               children: [
                 JournalHeading(kind, JournalStyle.forKind(kind)),
+                if (widget.entry == null && kind != 'Akun') ...[
+                  OutlinedButton.icon(
+                    onPressed: reading ? null : readPhoto,
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: const Text('Baca dari foto undangan'),
+                  ),
+                  if (photoNote.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(photoNote)),
+                  const SizedBox(height: 12),
+                ],
                 DropdownButtonFormField<String>(
+                  // Foto undangan bisa mengubah jenis jadi Agenda: kunci baru supaya pilihan ikut berganti.
+                  key: ValueKey(kind),
                   initialValue: kind,
                   decoration: const InputDecoration(labelText: 'Jenis titipan'),
                   items: ['Catatan', 'Akun', 'Agenda']
@@ -162,15 +249,35 @@ class _EditorState extends State<EntryEditor> {
                   controller: body,
                   minLines: 1,
                   maxLines: kind == 'Akun' ? 1 : 5,
+                  onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     labelText: kind == 'Akun'
                         ? 'Email atau label akun'
                         : 'Catatan',
+                    suffixIcon: kind == 'Akun'
+                        ? null
+                        : IconButton(
+                            tooltip: listening ? 'Berhenti mendengarkan' : 'Dikte catatan',
+                            isSelected: listening,
+                            icon: Icon(listening ? Icons.mic : Icons.mic_none),
+                            onPressed: dictate,
+                          ),
                   ),
                   validator: (v) => kind == 'Akun' && (v ?? '').trim().isEmpty
                       ? 'Isi email atau label akun.'
                       : null,
                 ),
+                if (looksSecret(body.text))
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text('Sepertinya ada kata sandi atau kode di sini. Lebih aman simpan di pengelola kata sandi, lalu tulis di sini cukup petunjuknya, ya.'),
+                  ),
+                if (kind != 'Akun')
+                  TextFormField(
+                    controller: place,
+                    maxLength: 160,
+                    decoration: const InputDecoration(labelText: 'Tempat (boleh kosong)', hintText: 'Misalnya, Gedung Serbaguna Melati'),
+                  ),
                 if (kind == 'Akun') ...[
                   DropdownButtonFormField<String>(
                     initialValue: method,
@@ -189,8 +296,17 @@ class _EditorState extends State<EntryEditor> {
                             .toList(),
                     onChanged: (m) => setState(() => method = m!),
                   ),
+                  DropdownButtonFormField<String>(
+                    initialValue: vault,
+                    decoration: const InputDecoration(labelText: 'Kata sandinya disimpan di'),
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('Belum dipilih')),
+                      for (final e in vaults.entries) DropdownMenuItem(value: e.key, child: Text(e.value.label)),
+                    ],
+                    onChanged: (v) => setState(() => vault = v ?? ''),
+                  ),
                   const Text(
-                    'Simpan kata sandi dan PIN di pengelola kata sandimu.',
+                    'Mimi cuma mencatat petunjuknya. Kata sandi, PIN, dan kode pemulihan tetap di pengelola kata sandimu.',
                   ),
                 ] else ...[
                   Wrap(

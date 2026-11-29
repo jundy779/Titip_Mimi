@@ -229,8 +229,9 @@ export function parseSetupHash(hash) {
 // Fungsi ini mencari jenis acara, nama, tanggal, jam, dan tempat, lalu menyusun usulan agenda.
 const monthWords = ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agu', 'sep', 'okt', 'nov', 'des'];
 const eventKinds = [
-  [/akad\s*nikah/, 'Akad nikah'], [/resepsi/, 'Resepsi pernikahan'], [/walimat\w*|pernikahan|wedding|ngunduh\s*mantu/, 'Pernikahan'],
-  [/khitan\w*|sunatan/, 'Khitanan'], [/aqiqah|akikah/, 'Aqiqah'], [/ulang\s*tahun|birthday/, 'Ulang tahun'], [/wisuda/, 'Wisuda'],
+  // Khitanan dicek sebelum pernikahan: "walimatul khitan" adalah acara khitan.
+  [/khitan\w*|sunatan/, 'Khitanan'],
+  [/akad\s*nikah/, 'Akad nikah'], [/resepsi/, 'Resepsi pernikahan'], [/walimat\w*|pernikahan|wedding|ngunduh\s*mantu/, 'Pernikahan'], [/aqiqah|akikah/, 'Aqiqah'], [/ulang\s*tahun|birthday/, 'Ulang tahun'], [/wisuda/, 'Wisuda'],
   [/tasyakuran|syukuran/, 'Syukuran'], [/pengajian|tahlil/, 'Pengajian'], [/arisan/, 'Arisan'], [/reuni/, 'Reuni'],
   [/lamaran|tunangan|khitbah/, 'Lamaran'], [/seminar|webinar|workshop/, 'Seminar'], [/rapat|meeting/, 'Rapat'],
 ];
@@ -317,5 +318,5 @@ export const vaults = {
 };
 // Tanda kalimat yang kelihatannya berisi kata sandi, PIN, atau kode. Dipakai untuk mengingatkan, bukan memblokir.
 export function looksSecret(text) {
-  return /\b(pass(word)?|sandi|pin|otp|kode\s*(pemulihan|recovery|backup)|recovery\s*code)\s*[:=]?\s*\S{3,}/i.test(String(text || ''));
+  return /\b(pass(word)?|sandi|pin|otp|kode\s*(pemulihan|recovery|backup)|recovery\s*code)\b\s*[:=]?\s*\S{3,}/i.test(String(text || ''));
 }

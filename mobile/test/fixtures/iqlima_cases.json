@@ -431,5 +431,144 @@
     "Udah malam. Titip sisa pikiran ke Mimi, terus istirahat ya ♡"
    ]
   }
+ },
+ "invitations": [
+  {
+   "text": "UNDANGAN PERNIKAHAN\nRina & Bagas\nSabtu, 12 Desember 2026\nPukul 10.00 WIB\nBertempat di\nGedung Serbaguna Melati\nJl. Kenanga No. 5",
+   "got": {
+    "title": "Pernikahan Rina & Bagas",
+    "kind": "Pernikahan",
+    "time": "2026-12-12T10:00",
+    "dateFound": true,
+    "timeFound": true,
+    "place": "Gedung Serbaguna Melati, Jl. Kenanga No. 5"
+   }
+  },
+  {
+   "text": "Walimatul Khitan\nAhmad\n05/01/2027 jam 09:30\nLokasi: Masjid Al Ikhlas",
+   "got": {
+    "title": "Walimatul Khitan",
+    "kind": "Khitanan",
+    "time": "2027-01-05T09:30",
+    "dateFound": true,
+    "timeFound": true,
+    "place": "Masjid Al Ikhlas"
+   }
+  },
+  {
+   "text": "Undangan Ulang Tahun ke-7\nTanggal 3 jan\nRumah Nenek",
+   "got": {
+    "title": "Undangan Ulang Tahun ke-7",
+    "kind": "Ulang tahun",
+    "time": "2027-01-03T09:00",
+    "dateFound": true,
+    "timeFound": false,
+    "place": "Rumah Nenek"
+   }
+  },
+  {
+   "text": "Resepsi | Dinda dan Fajar ~ 20 ags\n19.00 WIT\nTempat : Ballroom Hotel Sejuk",
+   "got": {
+    "title": "Resepsi Dinda dan Fajar 20 ags",
+    "kind": "Resepsi pernikahan",
+    "time": "2027-08-20T19:00",
+    "dateFound": true,
+    "timeFound": true,
+    "place": "Ballroom Hotel Sejuk"
+   }
+  },
+  {
+   "text": "Halo semuanya, kumpul yuk",
+   "got": {
+    "title": "Halo semuanya, kumpul yuk",
+    "kind": "",
+    "time": "",
+    "dateFound": false,
+    "timeFound": false,
+    "place": ""
+   }
+  },
+  {
+   "text": "Seminar Nasional 31 13 2026 pukul 25.00",
+   "got": {
+    "title": "Seminar Nasional 31 13 2026 pukul 25.00",
+    "kind": "Seminar",
+    "time": "",
+    "dateFound": false,
+    "timeFound": false,
+    "place": ""
+   }
+  }
+ ],
+ "secrets": [
+  {
+   "v": "password: rahasia123",
+   "secret": true
+  },
+  {
+   "v": "PIN 1234",
+   "secret": true
+  },
+  {
+   "v": "otp=998877",
+   "secret": true
+  },
+  {
+   "v": "kode pemulihan ABCD-EFGH",
+   "secret": true
+  },
+  {
+   "v": "pakai Google",
+   "secret": false
+  },
+  {
+   "v": "pinjam buku",
+   "secret": false
+  },
+  {
+   "v": "sandi ok",
+   "secret": false
+  }
+ ],
+ "stickers": [
+  "♡",
+  "🌸",
+  "☕",
+  "🌙",
+  "🧸",
+  "✨"
+ ],
+ "vaults": {
+  "google": {
+   "label": "Google Password Manager",
+   "url": "https://passwords.google.com"
+  },
+  "apple": {
+   "label": "Kata Sandi iPhone/Mac (iCloud)",
+   "url": "",
+   "hint": "Buka pengelola kata sandi di iPhone atau Mac, lalu cari nama layanannya."
+  },
+  "bitwarden": {
+   "label": "Bitwarden",
+   "url": "https://vault.bitwarden.com"
+  },
+  "onepassword": {
+   "label": "1Password",
+   "url": "https://my.1password.com"
+  },
+  "samsung": {
+   "label": "Samsung Pass",
+   "url": "",
+   "hint": "Buka Samsung Pass di HP Samsung, lalu cari nama layanannya."
+  },
+  "browser": {
+   "label": "Disimpan di browser",
+   "url": "",
+   "hint": "Buka pengaturan kata sandi di browser yang biasa kamu pakai."
+  },
+  "other": {
+   "label": "Tempat lain",
+   "url": ""
+  }
  }
 }

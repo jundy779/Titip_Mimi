@@ -14,6 +14,7 @@ import 'mimi_manja.dart';
 import 'iqlima.dart';
 import 'server.dart';
 import 'teman.dart';
+import 'berdua.dart';
 
 final prefsProvider = Provider<SharedPreferences>(
   (ref) => throw StateError('Penyimpanan belum siap'),
@@ -39,6 +40,12 @@ final syncProvider = Provider<MimiSync>((ref) {
   final sync = MimiSync(ref.watch(prefsProvider));
   ref.onDispose(sync.dispose);
   return sync;
+});
+// Surat dan rencana berdua (butuh akun dan pasangan yang tersambung).
+final partnerProvider = Provider<Partner>((ref) {
+  final partner = Partner(ref.watch(syncProvider));
+  ref.onDispose(partner.dispose);
+  return partner;
 });
 final entriesProvider = StateNotifierProvider<Entries, List<Entry>>((ref) {
   final entries = Entries(ref.watch(prefsProvider));
@@ -467,6 +474,14 @@ class _RoomState extends ConsumerState<Room> {
               Text('Udah minta tolong Jundy · ${historyStamp(context, DateTime.parse(e.extra['helpAskedAt'] as String).toLocal())}'),
             if (e.kind == 'Akun') ...[
               Text('Cara masuk: ${e.method}'),
+              if (vaults[e.extra['vault']] case final v?)
+                Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text('🔐 Kata sandi di: ${v.label}'),
+                  if (v.url.isNotEmpty)
+                    TextButton(onPressed: () => openLink(context, v.url), child: Text('Buka ${v.label}'))
+                  else if (v.hint.isNotEmpty)
+                    Text(v.hint),
+                ]),
               Text(
                 'Riwayat akun',
                 style: Theme.of(context).textTheme.titleMedium,
@@ -612,6 +627,8 @@ class _RoomState extends ConsumerState<Room> {
           if (prefs.getBool(reminderPreference) == true) syncDeviceReminders(prefs, ref.read(entriesProvider));
         },
       ),
+      const Divider(height: 32),
+      PartnerSettings(partner: ref.read(partnerProvider)),
       const Divider(height: 32),
       PersonalSettings(prefs: ref.read(prefsProvider)),
       const Divider(height: 32),
@@ -794,6 +811,9 @@ class _RoomState extends ConsumerState<Room> {
                           Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(celebrate))),
                         if (widget.index == 0)
                           CareBanner(prefs: ref.read(prefsProvider), now: now, changed: () => setState(() {})),
+                        if (widget.index == 0) LetterCard(partner: ref.read(partnerProvider)),
+                        if (widget.index == 2)
+                          TogetherSection(partner: ref.read(partnerProvider), addEntry: ref.read(entriesProvider.notifier).put),
                         if (due.isNotEmpty)
                           Card(
                             child: Padding(
