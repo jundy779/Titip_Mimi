@@ -14,4 +14,4 @@ flutter test
 flutter run
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) menjalankan analisis, tes, dan build APK debug di setiap push; APK-nya bisa diunduh dari halaman run. Build Android lokal memerlukan Android SDK. Build iOS memerlukan macOS dan Xcode, target minimal iOS 15.0 karena ML Kit, dan belum pernah dicoba. Untuk distribusi diperlukan identitas dan konfigurasi signing pemilik.
+GitHub Actions (`.github/workflows/ci.yml`) menjalankan analisis, tes, dan build APK debug di setiap push; APK-nya bisa diunduh dari halaman run. Build Android lokal memerlukan Android SDK. CI juga membangun iOS tanpa tanda tangan di macOS untuk memastikan kodenya terkompilasi. Memasang di iPhone tetap memerlukan Mac dengan Xcode dan Apple ID. Target minimal iOS 15.0 karena ML Kit. Untuk distribusi diperlukan identitas dan konfigurasi signing pemilik.

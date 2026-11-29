@@ -355,3 +355,8 @@ Angka dari GitHub Actions run `46266954177`, Flutter 3.50.1.
 - Pemilih file CSV di HP sungguhan (Android dan iOS) belum dicoba. Sebagian HP Android memberi tipe file aneh untuk CSV; filter sudah memasukkan `text/plain`, tapi bisa saja masih ada yang tidak muncul.
 - Jam tenang di HP mengikuti jam HP, sedangkan server memakai zona waktu akun. Kalau Iqlima bepergian ke zona lain, keduanya bisa beda.
 - Dengan akun tersambung, jam tenang bawaan server (22.00 sampai 06.00) ikut dipakai HP setelah Profil dibuka.
+
+## Build iOS pertama (29 November, malam)
+
+- CI punya job `ios` di macOS: `flutter build ios --debug --no-codesign` berhasil (run `46272688029`, "Built build/ios/iphoneos/Runner.app"). Kode Swift, plugin ML Kit, kamera, mikrofon, dan target iOS 15.0 terbukti bisa dikompilasi.
+- Belum: tanda tangan Apple, pemasangan di iPhone, dan Web Push di Safari iPhone. Untuk memasang di iPhone Iqlima perlu akun Apple Developer atau Xcode di Mac dengan Apple ID.
