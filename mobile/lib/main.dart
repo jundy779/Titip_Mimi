@@ -15,6 +15,7 @@ import 'iqlima.dart';
 import 'server.dart';
 import 'teman.dart';
 import 'berdua.dart';
+import 'harian.dart';
 
 final prefsProvider = Provider<SharedPreferences>(
   (ref) => throw StateError('Penyimpanan belum siap'),
@@ -317,17 +318,52 @@ class _RoomState extends ConsumerState<Room> {
 
   Future<void> update(Entry e, {bool snooze = false}) async {
     final data = e.toJson();
-    data['done'] = snooze ? false : !e.done;
+    final done = snooze ? false : !e.done;
+    data['done'] = done;
     data['snooze'] = snooze
         ? DateTime.now().add(const Duration(minutes: 10)).toIso8601String()
         : null;
+    // Rutinitas, sama dengan web: yang selesai jadi riwayat, jadwal berikutnya dibuat otomatis.
+    final repeat = e.extra['repeat'] is String ? e.extra['repeat'] as String : null;
+    final repeatDay = e.extra['repeatDay'] is num ? (e.extra['repeatDay'] as num).toInt() : null;
+    final following = done ? nextOccurrence(e.time, repeat, repeatDay, DateTime.now()) : null;
+    if (following != null) {
+      data['extra'] = {
+        for (final x in e.extra.entries) if (x.key != 'repeat' && x.key != 'repeatDay') x.key: x.value,
+        'repeated': repeat,
+      };
+    }
+    final prefs = ref.read(prefsProvider);
     try {
       final next = Entry.fromJson(data);
-      await ref.read(entriesProvider.notifier).put(next);
+      final store = ref.read(entriesProvider.notifier);
+      if (following != null) {
+        await store.putAll([
+          Entry(
+            id: '${DateTime.now().microsecondsSinceEpoch}',
+            kind: 'Agenda',
+            title: e.title,
+            body: e.body,
+            time: following.time,
+            extra: {'repeat': repeat, if (following.repeatDay != null) 'repeatDay': following.repeatDay},
+          ),
+          next,
+        ]);
+      } else {
+        await store.put(next);
+      }
       if (snooze) {
         say('snooze');
       } else if (next.done) {
+        await logWin(prefs, 'done', e.title, ref: e.id);
         cheer(next);
+        if (following != null && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Selesai ♡ Mimi sudah siapkan jadwal berikutnya: ${stamp(context, following.time)}.'),
+          ));
+        }
+      } else {
+        await unlogWin(prefs, e.id);
       }
     } catch (_) {
       if (mounted) {
@@ -508,6 +544,7 @@ class _RoomState extends ConsumerState<Room> {
               ),
             ],
             if (e.time != null) Text(stamp(context, e.time!)),
+            if (repeats[e.extra['repeat']] case final r?) Text('↻ $r'),
             Wrap(
               spacing: 8,
               children: [
@@ -556,6 +593,7 @@ class _RoomState extends ConsumerState<Room> {
           if (e.kind == 'Akun' || (widget.index == 1 && e.body.isNotEmpty))
             e.body,
           if (e.time != null) stamp(context, e.time!),
+          if (repeats[e.extra['repeat']] case final r?) '↻ $r',
           if (e.attachments.isNotEmpty) '📎 ${e.attachments.length} lampiran${e.fromTelegram ? ' · dari Telegram' : ''}',
           if (e.done) 'Selesai',
         ].join(' · '),
@@ -622,6 +660,15 @@ class _RoomState extends ConsumerState<Room> {
       const Divider(height: 32),
       CareSettings(
         prefs: ref.read(prefsProvider),
+        changed: () {
+          final prefs = ref.read(prefsProvider);
+          if (prefs.getBool(reminderPreference) == true) syncDeviceReminders(prefs, ref.read(entriesProvider));
+        },
+      ),
+      const Divider(height: 16),
+      QuietSettings(
+        prefs: ref.read(prefsProvider),
+        sync: ref.read(syncProvider),
         changed: () {
           final prefs = ref.read(prefsProvider);
           if (prefs.getBool(reminderPreference) == true) syncDeviceReminders(prefs, ref.read(entriesProvider));
@@ -885,12 +932,20 @@ class _RoomState extends ConsumerState<Room> {
                                   onPressed: dump,
                                 ),
                                 ActionChip(
+                                  avatar: const Text('🌿'),
+                                  label: const Text('Ruang lega'),
+                                  onPressed: () => openLega(context, ref.read(prefsProvider), say),
+                                ),
+                                ActionChip(
                                   avatar: const Text('🧶'),
                                   label: const Text('Kamar Mimi'),
                                   onPressed: () => openKamar(context, ref.read(syncProvider)),
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 8),
+                            OutCard(prefs: ref.read(prefsProvider), onAllPacked: () => say('task')),
+                            ProudCard(prefs: ref.read(prefsProvider), onWin: () => say('allDone')),
                             const SizedBox(height: 16),
                             const Text('Agenda hari ini'),
                           ],
@@ -922,6 +977,8 @@ class _RoomState extends ConsumerState<Room> {
                               ],
                             ),
                           ],
+                          if (widget.index == 1 && filter == 'Akun')
+                            AccountImport(existing: entries, save: ref.read(entriesProvider.notifier).putAll),
                           if (widget.index == 1)
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,

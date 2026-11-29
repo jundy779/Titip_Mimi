@@ -3,6 +3,7 @@
 // Jalankan: node mobile/tool/make_fixtures.mjs   (tests/flutter-fixtures.test.mjs memastikan berkasnya tidak basi)
 import { writeFileSync } from 'node:fs';
 import * as web from '../../src/scripts/iqlima.mjs';
+import { accountCards } from '../../src/scripts/account-import.mjs';
 
 const at = s => { const [d, t] = s.split('T'); const [y, mo, da] = d.split('-').map(Number); const [h, mi] = t.split(':').map(Number); return new Date(y, mo - 1, da, h, mi); };
 // Sabtu 28 November 2026 09.05, sama dengan uji web.
@@ -52,6 +53,54 @@ const out = {
   secrets: ['password: rahasia123', 'PIN 1234', 'otp=998877', 'kode pemulihan ABCD-EFGH', 'pakai Google', 'pinjam buku', 'sandi ok'].map(v => ({ v, secret: web.looksSecret(v) })),
   stickers: web.stickers,
   vaults: web.vaults,
+  repeats: web.repeats,
+  routines: [
+    { time: '2026-11-28T07:00', repeat: 'daily' },
+    { time: '2026-11-20T07:00', repeat: 'daily' },
+    { time: '2026-11-28T10:00', repeat: 'weekly' },
+    { time: '2026-10-01T18:30', repeat: 'weekly' },
+    { time: '2027-01-31T09:00', repeat: 'monthly' },
+    { time: '2027-02-28T09:00', repeat: 'monthly', repeatDay: 31 },
+    { time: '2026-10-15T08:00', repeat: 'monthly' },
+    { time: '2028-01-30T08:00', repeat: 'monthly', repeatDay: 30 },
+    { time: '2026-11-28T07:00', repeat: 'yearly' },
+    { time: '', repeat: 'daily' },
+  ].map(item => ({ ...item, next: web.nextOccurrence(item, at(now)) ?? null })),
+  weeks: [
+    [],
+    [
+      { kind: 'done', at: '2026-11-22T23:59:00', text: 'minggu lalu' },
+      { kind: 'done', at: '2026-11-23T00:00:00', text: 'Ambil jahitan' },
+      { kind: 'task', at: '2026-11-24T10:00:00', text: 'Cuci baju' },
+      { kind: 'win', at: '2026-11-25T10:00:00', text: 'Bangun pagi' },
+      { kind: 'win', at: '2026-11-26T10:00:00', text: 'Berani bilang tidak' },
+      { kind: 'win', at: '2026-11-27T08:00:00', text: 'Selesai skripsi bab 2' },
+      { kind: 'care', at: '2026-11-27T10:00:00', text: 'Minum air' },
+      { kind: 'win', at: '2026-11-28T09:00:00', text: 'Sarapan' },
+      { kind: 'win', at: '2026-11-28T10:00:00', text: 'nanti' },
+    ],
+    Array.from({ length: 15 }, (_, i) => ({ kind: 'done', at: '2026-11-2' + (3 + (i % 5)) + 'T0' + (i % 9) + ':00:00', text: 'Tugas ' + i })),
+    [{ kind: 'care', at: '2026-11-28T08:00:00', text: 'Makan' }],
+  ].map(wins => { const stats = web.weekStats(wins, at(now)); return { wins, stats, praise: web.praise(stats) }; }),
+  feelings: web.feelings,
+  firstborn: web.firstbornLine,
+  csv: [
+    ['name,url,username,password,note\r\nGmail,https://accounts.google.com,iqlima.uji@contoh.id,rahasia,"catatan, dengan koma\nbaris baru"\r\n,https://www.netflix.com/login,iqlima.uji@contoh.id,x,\r\n', []],
+    ['﻿url,username,password\nhttps://shopee.co.id,iqlima.uji,p1\nhttps://shopee.co.id,iqlima.uji,p2\nhttps://tokopedia.com,iqlima.uji,p3', [['shopee.co.id', 'iqlima.uji']]],
+    ['name,username\n"Toko ""Mimi""",jundy.uji@contoh.id\n\n', []],
+    ['NAME,UserName,Password\nKampus, iqlima.uji ,x\n', []],
+    ['name,url,username\n,bukan alamat,orang\n', []],
+    ['title,password\nA,b\n', []],
+    ['name,username\nA\n', []],
+    ['name,username\n"A,b\n', []],
+    ['name,username\n"A"x,b\n', []],
+    ['', []],
+    ['name,name,username\n', []],
+  ].map(([text, existing]) => {
+    const items = existing.map(([title, identity]) => ({ kind: 'account', title, identity }));
+    try { return { text, existing, cards: accountCards(text, items).map(({ title, identity }) => ({ title, identity })) }; }
+    catch (e) { return { text, existing, error: e.message }; }
+  }),
 };
 const path = new URL('../test/fixtures/iqlima_cases.json', import.meta.url);
 const json = JSON.stringify(out, null, 1) + '\n';

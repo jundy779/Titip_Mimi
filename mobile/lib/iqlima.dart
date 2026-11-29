@@ -382,3 +382,185 @@ const vaults = <String, Vault>{
 };
 /// Kalimat yang kelihatannya berisi kata sandi, PIN, atau kode. Untuk mengingatkan, bukan memblokir.
 bool looksSecret(String? text) => RegExp(r'\b(pass(word)?|sandi|pin|otp|kode\s*(pemulihan|recovery|backup)|recovery\s*code)\b\s*[:=]?\s*\S{3,}', caseSensitive: false).hasMatch(text ?? '');
+
+// ---------- Rutinitas berulang ----------
+const repeats = {'daily': 'Setiap hari', 'weekly': 'Setiap minggu', 'monthly': 'Setiap bulan'};
+
+/// Jadwal berikutnya setelah rutinitas diselesaikan. Selalu maju minimal satu periode
+/// (selesai lebih awal), lalu lewati periode yang sudah lewat. Bulanan ingat tanggal aslinya:
+/// tanggal 31 jatuh ke akhir bulan pendek, lalu kembali ke 31 bila bulannya cukup.
+({DateTime time, int? repeatDay})? nextOccurrence(DateTime? start, String? repeat, int? repeatDay, DateTime now) {
+  if (start == null || !repeats.containsKey(repeat)) return null;
+  final want = (repeatDay ?? 0) > 0 ? repeatDay! : start.day;
+  var next = start;
+  for (var i = 0; i < 400 && (i == 0 || !next.isAfter(now)); i++) {
+    if (repeat == 'daily') {
+      next = _at(next, 1, next.hour, next.minute);
+    } else if (repeat == 'weekly') {
+      next = _at(next, 7, next.hour, next.minute);
+    } else {
+      final month = next.month + 1;
+      final last = DateTime(next.year, month + 1, 0).day;
+      next = DateTime(next.year, month, want < last ? want : last, next.hour, next.minute);
+    }
+  }
+  if (!next.isAfter(now)) return null;
+  return (time: next, repeatDay: repeat == 'monthly' ? want : null);
+}
+
+// ---------- Dinding bangga ----------
+const winsKey = 'mimi-wins-v1';
+DateTime weekStart(DateTime now) => _at(now, -(now.weekday - 1), 0, 0);
+
+class WeekStats {
+  const WeekStats(this.total, this.done, this.task, this.manual, this.care, this.highlights);
+  final int total, done, task, manual, care;
+  final List<String> highlights;
+  Map<String, dynamic> toJson() => {'total': total, 'done': done, 'task': task, 'manual': manual, 'care': care, 'highlights': highlights};
+}
+
+WeekStats weekStats(List<Map<String, dynamic>> wins, DateTime now) {
+  final from = weekStart(now);
+  final week = wins.where((w) {
+    final at = DateTime.tryParse('${w['at']}');
+    return at != null && !at.isBefore(from) && !at.isAfter(now);
+  }).toList();
+  int count(String kind) => week.where((w) => w['kind'] == kind).length;
+  final manual = week.where((w) => w['kind'] == 'win').map((w) => '${w['text']}').toList();
+  return WeekStats(week.length, count('done'), count('task'), count('win'), count('care'),
+      manual.sublist(manual.length > 3 ? manual.length - 3 : 0).reversed.toList());
+}
+
+String praise(WeekStats s) {
+  if (s.total == 0) return 'Minggu ini baru mulai. Satu langkah kecil juga dihitung, ya ♡';
+  if (s.total >= 15) return 'Kamu luar biasa minggu ini. Raja hutan pun bangga sama kamu ♡';
+  if (s.total >= 5) return 'Lihat deh, udah banyak yang kamu selesaikan. Mimi bangga ♡';
+  return 'Pelan-pelan juga tetap maju. Mimi lihat usahamu ♡';
+}
+
+/// Ringkasan di kartu Dinding bangga, sama dengan web.
+String weekLine(WeekStats s) =>
+    'Minggu ini: ${s.done + s.task} hal beres${s.manual > 0 ? ' · ${s.manual} kemenangan kecil' : ''}${s.care > 0 ? ' · ${s.care} kali jaga diri' : ''}';
+
+// ---------- Ruang lega ----------
+class Feeling {
+  const Feeling(this.label, this.reply);
+  final String label, reply;
+  Map<String, String> toJson() => {'label': label, 'reply': reply};
+}
+
+const feelings = <String, Feeling>{
+  'capek': Feeling('Capek', 'Kamu udah nanggung banyak hari ini. Boleh kok berhenti sebentar dan napas dulu ♡'),
+  'sedih': Feeling('Sedih', 'Mimi duduk di sini nemenin. Kamu nggak harus kuat terus, apalagi sendirian ♡'),
+  'kesal': Feeling('Kesal', 'Wajar banget kesal. Tulis aja semuanya di sini, Mimi dengerin tanpa nilai apa-apa ♡'),
+  'cemas': Feeling('Cemas', 'Satu-satu, ya. Coba pilih satu hal kecil yang bisa dikerjakan sekarang, sisanya titip ke Mimi ♡'),
+  'lega': Feeling('Lega', 'Seneng dengernya. Simpan rasa lega ini baik-baik ya ♡'),
+  'senang': Feeling('Senang', 'Yeay! Mimi ikut loncat-loncat. Mau dicatat di Dinding bangga juga? ♡'),
+};
+const firstbornLine = 'Sebagai anak pertama kamu sering jadi tempat bersandar. Di sini, gantian kamu yang boleh bersandar ♡';
+
+// ---------- Cek sebelum keluar ----------
+const defaultOut = ['Dompet', 'HP', 'Kunci', 'Charger'];
+
+// ---------- Jam tenang ----------
+// Menit sejak 00.00 waktu HP. Sama dengan server (server/src/telegram/time.ts): mulai == selesai
+// atau salah satunya kosong berarti mati; rentang boleh melewati tengah malam.
+bool inQuiet(DateTime t, int? start, int? end) {
+  if (start == null || end == null || start == end) return false;
+  final m = t.hour * 60 + t.minute;
+  return start < end ? m >= start && m < end : m >= start || m < end;
+}
+
+/// Kapan jam tenang yang sedang berlangsung selesai (selalu sesudah [t]).
+DateTime quietEnds(DateTime t, int end) {
+  var target = DateTime(t.year, t.month, t.day, end ~/ 60, end % 60);
+  if (!target.isAfter(t)) target = _at(target, 1, target.hour, target.minute);
+  return target;
+}
+
+// ---------- Impor kartu akun dari CSV (Chrome/Edge) ----------
+// Salinan account-import.mjs: hanya kolom name, url, dan username yang dibaca. Kolom lain,
+// termasuk password dan note, dilewati karakter demi karakter tanpa pernah disimpan.
+class CsvError implements Exception {
+  const CsvError(this.reason);
+  final String reason;
+  @override
+  String toString() => 'CsvError($reason)';
+}
+
+List<({String title, String identity})> accountCards(String source, [Iterable<(String, String)> existing = const []]) {
+  final csv = source.startsWith('﻿') ? source.substring(1) : source;
+  final cards = <({String title, String identity})>[];
+  String key(String title, String identity) => jsonEncode([title.trim().toLowerCase(), identity.trim()]);
+  final seen = {for (final (t, i) in existing) key(t, i)};
+  const wanted = {'name', 'url', 'username'};
+  List<String>? header;
+  var values = <int, String>{};
+  var field = StringBuffer();
+  var column = 0;
+  var quoted = false, closed = false, keep = true, started = false;
+  void finishField() {
+    if (keep) values[column] = field.toString().trim();
+    column++;
+    field = StringBuffer();
+    closed = false;
+    started = false;
+    keep = header == null || (column < header!.length && wanted.contains(header![column]));
+  }
+  void finishRow() {
+    finishField();
+    if (header == null) {
+      final h = [for (var i = 0; i < column; i++) (values[i] ?? '').toLowerCase()];
+      if (!h.contains('username') || !h.any((v) => v == 'name' || v == 'url') || h.toSet().length != h.length) {
+        throw const CsvError('header');
+      }
+      header = h;
+    } else {
+      final h = header!;
+      if (column != h.length) throw const CsvError('row');
+      var title = h.contains('name') ? values[h.indexOf('name')] ?? '' : '';
+      if (title.isEmpty && h.contains('url')) {
+        final uri = Uri.tryParse(values[h.indexOf('url')] ?? '');
+        title = uri != null && uri.hasScheme && uri.host.isNotEmpty ? uri.host : '';
+      }
+      final identity = values[h.indexOf('username')] ?? '';
+      if (title.isNotEmpty && identity.isNotEmpty && seen.add(key(title, identity))) {
+        cards.add((title: title, identity: identity));
+      }
+    }
+    values = {};
+    column = 0;
+    keep = wanted.contains(header![0]);
+  }
+  for (var i = 0; i < csv.length; i++) {
+    final c = csv[i];
+    if (quoted) {
+      if (c == '"' && i + 1 < csv.length && csv[i + 1] == '"') {
+        if (keep) field.write('"');
+        i++;
+      } else if (c == '"') {
+        quoted = false;
+        closed = true;
+      } else if (keep) {
+        field.write(c);
+      }
+    } else if (c == ',') {
+      finishField();
+    } else if (c == '\r' || c == '\n') {
+      if (started || column > 0) finishRow();
+      if (c == '\r' && i + 1 < csv.length && csv[i + 1] == '\n') i++;
+    } else if (closed || (started && c == '"')) {
+      throw const CsvError('csv');
+    } else if (c == '"') {
+      quoted = true;
+      started = true;
+    } else {
+      started = true;
+      if (keep) field.write(c);
+    }
+  }
+  if (quoted) throw const CsvError('csv');
+  if (column > 0 || started) finishRow();
+  if (header == null) throw const CsvError('header');
+  return cards;
+}

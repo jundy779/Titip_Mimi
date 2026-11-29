@@ -27,6 +27,7 @@ class _EditorState extends State<EntryEditor> {
   late DateTime? time = widget.entry?.time;
   late final place = TextEditingController(text: widget.entry?.place);
   late String vault = widget.entry?.extra['vault'] is String && vaults.containsKey(widget.entry!.extra['vault']) ? widget.entry!.extra['vault'] as String : '';
+  late String repeat = repeats.containsKey(widget.entry?.extra['repeat']) ? widget.entry!.extra['repeat'] as String : '';
   String? error;
   String photoNote = '';
   bool saving = false, listening = false, reading = false;
@@ -157,8 +158,11 @@ class _EditorState extends State<EntryEditor> {
         attachments: old?.attachments ?? const [],
         extra: {
           for (final e in (old?.extra ?? const <String, dynamic>{}).entries)
-            if (e.key != 'place' && e.key != 'vault') e.key: e.value,
+            if (!const {'place', 'vault', 'repeat', 'repeatDay'}.contains(e.key)) e.key: e.value,
           if (kind != 'Akun' && place.text.trim().isNotEmpty) 'place': place.text.trim(),
+          // Rutinitas, sama dengan web: bulanan mengingat tanggal aslinya.
+          if (kind == 'Agenda' && repeat.isNotEmpty && time != null) 'repeat': repeat,
+          if (kind == 'Agenda' && repeat == 'monthly' && time != null) 'repeatDay': time!.day,
           if (kind == 'Akun' && vault.isNotEmpty) 'vault': vault,
         },
       );
@@ -282,14 +286,16 @@ class _EditorState extends State<EntryEditor> {
                   DropdownButtonFormField<String>(
                     initialValue: method,
                     decoration: const InputDecoration(labelText: 'Cara masuk'),
+                    // Kartu dari web atau impor CSV bisa punya cara masuk lain (misalnya "Belum diisi").
                     items:
-                        [
+                        {
                               'Google',
                               'Email dan kata sandi',
                               'Apple',
                               'Nomor HP',
                               'Lainnya',
-                            ]
+                              method,
+                            }
                             .map(
                               (m) => DropdownMenuItem(value: m, child: Text(m)),
                             )
@@ -333,6 +339,16 @@ class _EditorState extends State<EntryEditor> {
                           : stamp(context, time!),
                     ),
                   ),
+                  if (kind == 'Agenda')
+                    DropdownButtonFormField<String>(
+                      initialValue: repeat,
+                      decoration: const InputDecoration(labelText: 'Ulangi'),
+                      items: [
+                        const DropdownMenuItem(value: '', child: Text('Tidak')),
+                        for (final r in repeats.entries) DropdownMenuItem(value: r.key, child: Text(r.value)),
+                      ],
+                      onChanged: (v) => setState(() => repeat = v ?? ''),
+                    ),
                   if (time != null && kind == 'Catatan')
                     TextButton(
                       onPressed: () => setState(() => time = null),

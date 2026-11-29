@@ -185,4 +185,7 @@ class FakeTools implements CaptureTools {
   }
   @override
   Future<void> stop() async { stops++; }
+  String? csv;
+  @override
+  Future<String?> pickCsv() async => csv;
 }

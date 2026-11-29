@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,12 +17,9 @@ Future<void> syncDeviceReminders(SharedPreferences prefs, List<Entry> entries) {
     final now = DateTime.now();
     // Agenda dan jaga diri (minum, makan, istirahat, tidur) dititipkan ke HP bersama,
     // diurutkan menurut waktu. iOS hanya menyimpan 64 notifikasi tertunda, jadi Mimi titip 60.
-    final due = <String, DateTime>{
-      if (enabled)
-        for (final e in entries)
-          if (!e.done && e.due?.isAfter(now) == true) e.id: e.due!,
-      if (enabled) ...careSchedule(readCareSettings(prefs.getString(careSettingsKey)), now),
-    };
+    final due = enabled
+        ? reminderTimes(entries, readCareSettings(prefs.getString(careSettingsKey)), readQuiet(prefs.getString(quietKey)), now)
+        : <String, DateTime>{};
     final soonest = due.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
     await reminderChannel.invokeMethod<void>(enabled ? 'sync' : 'disable', {
       for (final e in soonest.take(60)) e.key: e.value.millisecondsSinceEpoch,
@@ -32,6 +30,31 @@ Future<void> syncDeviceReminders(SharedPreferences prefs, List<Entry> entries) {
     reminderProblem.value = 'Agenda tersimpan. Jadwal notifikasi belum diperbarui.';
   });
   return _pending;
+}
+
+const quietKey = 'quiet_hours';
+
+/// Jam tenang tersimpan sebagai {"start": menit, "end": menit}; kosong berarti mati.
+({int? start, int? end}) readQuiet(String? json) {
+  try {
+    final m = jsonDecode(json ?? '{}') as Map;
+    final start = m['start'], end = m['end'];
+    if (start is int && end is int && start >= 0 && start < 1440 && end >= 0 && end < 1440) return (start: start, end: end);
+  } catch (_) {}
+  return (start: null, end: null);
+}
+
+/// Waktu notifikasi yang dititipkan ke HP. Aturannya sama dengan Telegram dan Web Push di server:
+/// agenda yang jatuh di jam tenang ditahan sampai jam tenang selesai (waktu agendanya sendiri
+/// tidak berubah), jaga diri di jam tenang dilewati.
+Map<String, DateTime> reminderTimes(List<Entry> entries, Map<String, bool> care, ({int? start, int? end}) quiet, DateTime now) {
+  DateTime shift(DateTime t) => inQuiet(t, quiet.start, quiet.end) ? quietEnds(t, quiet.end!) : t;
+  return {
+    for (final e in entries)
+      if (!e.done && e.due?.isAfter(now) == true) e.id: shift(e.due!),
+    for (final c in careSchedule(care, now).entries)
+      if (!inQuiet(c.value, quiet.start, quiet.end)) c.key: c.value,
+  };
 }
 
 class DeviceReminderSettings extends StatefulWidget {

@@ -1,6 +1,8 @@
 // Bantuan mengisi titipan: baca undangan dari foto (ML Kit di HP, foto tidak dikirim ke server)
 // dan dikte suara (pengenal suara bawaan HP). Dibungkus [CaptureTools] supaya bisa diganti
 // versi palsu di tes, karena plugin aslinya butuh HP sungguhan.
+import 'dart:convert';
+import 'package:file_selector/file_selector.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
@@ -15,7 +17,13 @@ abstract class CaptureTools {
   /// Mulai dikte. [onWords] menerima seluruh kalimat sejauh ini. false bila tidak tersedia atau ditolak.
   Future<bool> listen({required void Function(String words) onWords, required void Function() onDone});
   Future<void> stop();
+
+  /// Isi file CSV ekspor kata sandi dari Chrome/Edge. null bila batal. Melempar [CsvTooBig]
+  /// bila lebih dari 5 MB. File dibaca di HP saja; isinya tidak disimpan utuh.
+  Future<String?> pickCsv();
 }
+
+class CsvTooBig implements Exception { const CsvTooBig(); }
 
 class DeviceCaptureTools implements CaptureTools {
   final _picker = ImagePicker();
@@ -56,5 +64,19 @@ class DeviceCaptureTools implements CaptureTools {
   @override
   Future<void> stop() async {
     if (_ready) await _speech.stop();
+  }
+
+  @override
+  Future<String?> pickCsv() async {
+    const csv = XTypeGroup(
+      label: 'CSV',
+      extensions: ['csv'],
+      mimeTypes: ['text/csv', 'text/comma-separated-values', 'application/csv', 'text/plain'],
+      uniformTypeIdentifiers: ['public.comma-separated-values-text'],
+    );
+    final file = await openFile(acceptedTypeGroups: const [csv]);
+    if (file == null) return null;
+    if (await file.length() > 5 * 1024 * 1024) throw const CsvTooBig();
+    return utf8.decode(await file.readAsBytes(), allowMalformed: true);
   }
 }

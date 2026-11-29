@@ -570,5 +570,379 @@
    "label": "Tempat lain",
    "url": ""
   }
- }
+ },
+ "repeats": {
+  "daily": "Setiap hari",
+  "weekly": "Setiap minggu",
+  "monthly": "Setiap bulan"
+ },
+ "routines": [
+  {
+   "time": "2026-11-28T07:00",
+   "repeat": "daily",
+   "next": {
+    "time": "2026-11-29T07:00"
+   }
+  },
+  {
+   "time": "2026-11-20T07:00",
+   "repeat": "daily",
+   "next": {
+    "time": "2026-11-29T07:00"
+   }
+  },
+  {
+   "time": "2026-11-28T10:00",
+   "repeat": "weekly",
+   "next": {
+    "time": "2026-12-05T10:00"
+   }
+  },
+  {
+   "time": "2026-10-01T18:30",
+   "repeat": "weekly",
+   "next": {
+    "time": "2026-12-03T18:30"
+   }
+  },
+  {
+   "time": "2027-01-31T09:00",
+   "repeat": "monthly",
+   "next": {
+    "time": "2027-02-28T09:00",
+    "repeatDay": 31
+   }
+  },
+  {
+   "time": "2027-02-28T09:00",
+   "repeat": "monthly",
+   "repeatDay": 31,
+   "next": {
+    "time": "2027-03-31T09:00",
+    "repeatDay": 31
+   }
+  },
+  {
+   "time": "2026-10-15T08:00",
+   "repeat": "monthly",
+   "next": {
+    "time": "2026-12-15T08:00",
+    "repeatDay": 15
+   }
+  },
+  {
+   "time": "2028-01-30T08:00",
+   "repeat": "monthly",
+   "repeatDay": 30,
+   "next": {
+    "time": "2028-02-29T08:00",
+    "repeatDay": 30
+   }
+  },
+  {
+   "time": "2026-11-28T07:00",
+   "repeat": "yearly",
+   "next": null
+  },
+  {
+   "time": "",
+   "repeat": "daily",
+   "next": null
+  }
+ ],
+ "weeks": [
+  {
+   "wins": [],
+   "stats": {
+    "total": 0,
+    "done": 0,
+    "task": 0,
+    "manual": 0,
+    "care": 0,
+    "highlights": []
+   },
+   "praise": "Minggu ini baru mulai. Satu langkah kecil juga dihitung, ya ♡"
+  },
+  {
+   "wins": [
+    {
+     "kind": "done",
+     "at": "2026-11-22T23:59:00",
+     "text": "minggu lalu"
+    },
+    {
+     "kind": "done",
+     "at": "2026-11-23T00:00:00",
+     "text": "Ambil jahitan"
+    },
+    {
+     "kind": "task",
+     "at": "2026-11-24T10:00:00",
+     "text": "Cuci baju"
+    },
+    {
+     "kind": "win",
+     "at": "2026-11-25T10:00:00",
+     "text": "Bangun pagi"
+    },
+    {
+     "kind": "win",
+     "at": "2026-11-26T10:00:00",
+     "text": "Berani bilang tidak"
+    },
+    {
+     "kind": "win",
+     "at": "2026-11-27T08:00:00",
+     "text": "Selesai skripsi bab 2"
+    },
+    {
+     "kind": "care",
+     "at": "2026-11-27T10:00:00",
+     "text": "Minum air"
+    },
+    {
+     "kind": "win",
+     "at": "2026-11-28T09:00:00",
+     "text": "Sarapan"
+    },
+    {
+     "kind": "win",
+     "at": "2026-11-28T10:00:00",
+     "text": "nanti"
+    }
+   ],
+   "stats": {
+    "total": 7,
+    "done": 1,
+    "task": 1,
+    "manual": 4,
+    "care": 1,
+    "highlights": [
+     "Sarapan",
+     "Selesai skripsi bab 2",
+     "Berani bilang tidak"
+    ]
+   },
+   "praise": "Lihat deh, udah banyak yang kamu selesaikan. Mimi bangga ♡"
+  },
+  {
+   "wins": [
+    {
+     "kind": "done",
+     "at": "2026-11-23T00:00:00",
+     "text": "Tugas 0"
+    },
+    {
+     "kind": "done",
+     "at": "2026-11-24T01:00:00",
+     "text": "Tugas 1"
+    },
+    {
+     "kind": "done",
+     "at": "2026-11-25T02:00:00",
+     "text": "Tugas 2"
+    },
+    {
+     "kind": "done",
+     "at": "2026-11-26T03:00:00",
+     "text": "Tugas 3"
+    },
+    {
+     "kind": "done",
+     "at": "2026-11-27T04:00:00",
+     "text": "Tugas 4"
+    },
+    {
+     "kind": "done",
+     "at": "2026-11-23T05:00:00",
+     "text": "Tugas 5"
+    },
+    {
+     "kind": "done",
+     "at": "2026-11-24T06:00:00",
+     "text": "Tugas 6"
+    },
+    {
+     "kind": "done",
+     "at": "2026-11-25T07:00:00",
+     "text": "Tugas 7"
+    },
+    {
+     "kind": "done",
+     "at": "2026-11-26T08:00:00",
+     "text": "Tugas 8"
+    },
+    {
+     "kind": "done",
+     "at": "2026-11-27T00:00:00",
+     "text": "Tugas 9"
+    },
+    {
+     "kind": "done",
+     "at": "2026-11-23T01:00:00",
+     "text": "Tugas 10"
+    },
+    {
+     "kind": "done",
+     "at": "2026-11-24T02:00:00",
+     "text": "Tugas 11"
+    },
+    {
+     "kind": "done",
+     "at": "2026-11-25T03:00:00",
+     "text": "Tugas 12"
+    },
+    {
+     "kind": "done",
+     "at": "2026-11-26T04:00:00",
+     "text": "Tugas 13"
+    },
+    {
+     "kind": "done",
+     "at": "2026-11-27T05:00:00",
+     "text": "Tugas 14"
+    }
+   ],
+   "stats": {
+    "total": 15,
+    "done": 15,
+    "task": 0,
+    "manual": 0,
+    "care": 0,
+    "highlights": []
+   },
+   "praise": "Kamu luar biasa minggu ini. Raja hutan pun bangga sama kamu ♡"
+  },
+  {
+   "wins": [
+    {
+     "kind": "care",
+     "at": "2026-11-28T08:00:00",
+     "text": "Makan"
+    }
+   ],
+   "stats": {
+    "total": 1,
+    "done": 0,
+    "task": 0,
+    "manual": 0,
+    "care": 1,
+    "highlights": []
+   },
+   "praise": "Pelan-pelan juga tetap maju. Mimi lihat usahamu ♡"
+  }
+ ],
+ "feelings": {
+  "capek": {
+   "label": "Capek",
+   "reply": "Kamu udah nanggung banyak hari ini. Boleh kok berhenti sebentar dan napas dulu ♡"
+  },
+  "sedih": {
+   "label": "Sedih",
+   "reply": "Mimi duduk di sini nemenin. Kamu nggak harus kuat terus, apalagi sendirian ♡"
+  },
+  "kesal": {
+   "label": "Kesal",
+   "reply": "Wajar banget kesal. Tulis aja semuanya di sini, Mimi dengerin tanpa nilai apa-apa ♡"
+  },
+  "cemas": {
+   "label": "Cemas",
+   "reply": "Satu-satu, ya. Coba pilih satu hal kecil yang bisa dikerjakan sekarang, sisanya titip ke Mimi ♡"
+  },
+  "lega": {
+   "label": "Lega",
+   "reply": "Seneng dengernya. Simpan rasa lega ini baik-baik ya ♡"
+  },
+  "senang": {
+   "label": "Senang",
+   "reply": "Yeay! Mimi ikut loncat-loncat. Mau dicatat di Dinding bangga juga? ♡"
+  }
+ },
+ "firstborn": "Sebagai anak pertama kamu sering jadi tempat bersandar. Di sini, gantian kamu yang boleh bersandar ♡",
+ "csv": [
+  {
+   "text": "name,url,username,password,note\r\nGmail,https://accounts.google.com,iqlima.uji@contoh.id,rahasia,\"catatan, dengan koma\nbaris baru\"\r\n,https://www.netflix.com/login,iqlima.uji@contoh.id,x,\r\n",
+   "existing": [],
+   "cards": [
+    {
+     "title": "Gmail",
+     "identity": "iqlima.uji@contoh.id"
+    },
+    {
+     "title": "www.netflix.com",
+     "identity": "iqlima.uji@contoh.id"
+    }
+   ]
+  },
+  {
+   "text": "﻿url,username,password\nhttps://shopee.co.id,iqlima.uji,p1\nhttps://shopee.co.id,iqlima.uji,p2\nhttps://tokopedia.com,iqlima.uji,p3",
+   "existing": [
+    [
+     "shopee.co.id",
+     "iqlima.uji"
+    ]
+   ],
+   "cards": [
+    {
+     "title": "tokopedia.com",
+     "identity": "iqlima.uji"
+    }
+   ]
+  },
+  {
+   "text": "name,username\n\"Toko \"\"Mimi\"\"\",jundy.uji@contoh.id\n\n",
+   "existing": [],
+   "cards": [
+    {
+     "title": "Toko \"Mimi\"",
+     "identity": "jundy.uji@contoh.id"
+    }
+   ]
+  },
+  {
+   "text": "NAME,UserName,Password\nKampus, iqlima.uji ,x\n",
+   "existing": [],
+   "cards": [
+    {
+     "title": "Kampus",
+     "identity": "iqlima.uji"
+    }
+   ]
+  },
+  {
+   "text": "name,url,username\n,bukan alamat,orang\n",
+   "existing": [],
+   "cards": []
+  },
+  {
+   "text": "title,password\nA,b\n",
+   "existing": [],
+   "error": "header"
+  },
+  {
+   "text": "name,username\nA\n",
+   "existing": [],
+   "error": "row"
+  },
+  {
+   "text": "name,username\n\"A,b\n",
+   "existing": [],
+   "error": "csv"
+  },
+  {
+   "text": "name,username\n\"A\"x,b\n",
+   "existing": [],
+   "error": "csv"
+  },
+  {
+   "text": "",
+   "existing": [],
+   "error": "header"
+  },
+  {
+   "text": "name,name,username\n",
+   "existing": [],
+   "error": "header"
+  }
+ ]
 }

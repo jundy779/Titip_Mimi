@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'harian.dart';
 
 class DailyList extends StatefulWidget {
   const DailyList({super.key, required this.prefs});
@@ -59,7 +60,7 @@ class _DailyListState extends State<DailyList> {
     final title = fields[group]!.text.trim();
     if (title.isEmpty) return;
     setState(() {
-      (data[group] ??= []).add({'title': title, 'done': false});
+      (data[group] ??= []).add({'id': '${DateTime.now().microsecondsSinceEpoch}', 'title': title, 'done': false});
       fields[group]!.clear();
     });
     save();
@@ -116,7 +117,13 @@ class _DailyListState extends State<DailyList> {
         for (final row in data[group] ?? [])
           Row(children: [Expanded(child: CheckboxListTile(contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading,
             title: Text(row['title'] as String), value: row['done'] == true,
-            onChanged: (checked) { setState(() => row['done'] = checked == true); save(); })),
+            onChanged: (checked) {
+              setState(() => row['done'] = checked == true);
+              save();
+              // Sama dengan web: tugas yang dicentang masuk Dinding bangga, batal centang menghapusnya.
+              final ref = 'todo-${row['id'] ?? '$key|$group|${row['title']}'}';
+              if (checked == true) { logWin(widget.prefs, 'task', row['title'] as String, ref: ref); } else { unlogWin(widget.prefs, ref); }
+            })),
             TextButton(onPressed: () => removeRow(group, row), child: const Text('Hapus')),
           ]),
         if (data['deleted']?[group] != null)

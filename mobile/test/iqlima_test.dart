@@ -96,4 +96,59 @@ void main() {
       expect(vaults[k]!.hint, web[k]['hint'] ?? '');
     }
   });
+
+  test('rutinitas: jadwal berikutnya sama dengan web, termasuk akhir bulan', () {
+    expect(repeats, cases['repeats']);
+    for (final c in cases['routines'] as List) {
+      final got = nextOccurrence(parseLocalTime(c['time'] as String), c['repeat'] as String, c['repeatDay'] as int?, at(cases['now'] as String));
+      expect(got == null ? null : {'time': stampOf(got.time), if (got.repeatDay != null) 'repeatDay': got.repeatDay}, c['next'], reason: '${c['time']} ${c['repeat']}');
+    }
+  });
+
+  test('dinding bangga: hitungan minggu ini dan pujian sama dengan web', () {
+    for (final c in cases['weeks'] as List) {
+      final wins = (c['wins'] as List).map((w) => Map<String, dynamic>.from(w as Map)).toList();
+      final s = weekStats(wins, at(cases['now'] as String));
+      expect(s.toJson(), c['stats']);
+      expect(praise(s), c['praise']);
+    }
+    final s = weekStats([
+      for (final w in (cases['weeks'] as List)[1]['wins'] as List) Map<String, dynamic>.from(w as Map),
+    ], at(cases['now'] as String));
+    expect(weekLine(s), 'Minggu ini: 2 hal beres · 4 kemenangan kecil · 1 kali jaga diri');
+  });
+
+  test('ruang lega: perasaan dan kalimat sama dengan web', () {
+    final web = cases['feelings'] as Map<String, dynamic>;
+    expect(feelings.keys.toList(), web.keys.toList());
+    for (final k in feelings.keys) {
+      expect(feelings[k]!.toJson(), web[k]);
+    }
+    expect(firstbornLine, cases['firstborn']);
+  });
+
+  test('impor CSV: hanya nama layanan dan username, tanpa dobel, CSV rusak ditolak seperti web', () {
+    for (final c in cases['csv'] as List) {
+      final existing = [for (final e in c['existing'] as List) ((e as List)[0] as String, e[1] as String)];
+      try {
+        final got = accountCards(c['text'] as String, existing).map((x) => {'title': x.title, 'identity': x.identity}).toList();
+        expect(c['error'], isNull, reason: c['text'] as String);
+        expect(got, c['cards'], reason: c['text'] as String);
+      } on CsvError catch (e) {
+        expect(e.reason, c['error'], reason: c['text'] as String);
+      }
+    }
+  });
+
+  test('jam tenang: rentang lewat tengah malam, dan kapan selesai', () {
+    expect(inQuiet(at('2026-11-28T23:00'), 1320, 360), isTrue);
+    expect(inQuiet(at('2026-11-28T05:59'), 1320, 360), isTrue);
+    expect(inQuiet(at('2026-11-28T06:00'), 1320, 360), isFalse);
+    expect(inQuiet(at('2026-11-28T21:59'), 1320, 360), isFalse);
+    expect(inQuiet(at('2026-11-28T13:30'), 780, 840), isTrue);
+    expect(inQuiet(at('2026-11-28T23:00'), null, null), isFalse);
+    expect(inQuiet(at('2026-11-28T23:00'), 600, 600), isFalse);
+    expect(stampOf(quietEnds(at('2026-11-28T23:00'), 360)), '2026-11-29T06:00');
+    expect(stampOf(quietEnds(at('2026-11-29T01:00'), 360)), '2026-11-29T06:00');
+  });
 }

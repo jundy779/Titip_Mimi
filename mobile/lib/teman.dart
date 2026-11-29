@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'bantu.dart';
+import 'harian.dart' show logWin;
 import 'entry.dart';
 import 'iqlima.dart';
 import 'server.dart';
@@ -218,7 +219,7 @@ class CareBanner extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: Wrap(spacing: 8, children: [
               TextButton(onPressed: close, child: const Text('Nanti')),
-              FilledButton(onPressed: close, child: const Text('Udah ♡')),
+              FilledButton(onPressed: () async { await logWin(prefs, 'care', due.label); await close(); }, child: const Text('Udah ♡')),
             ]),
           ),
         ]),
