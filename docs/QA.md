@@ -297,4 +297,35 @@ Ukuran iPhone Fold masih perkiraan dari bocoran resolusi (dibagi skala 3), belum
 - Push sungguhan ke Google/Mozilla/Apple belum dicoba dari server online; uji memakai layanan palsu dan enkripsi lokal.
 - iPhone butuh Ruang Iqlima di Layar Utama untuk Web Push.
 - Kode Dart, Kotlin, dan Swift yang baru bisa gagal kompilasi sampai Actions hijau.
-- Flutter belum punya surat dan rencana berdua, baca undangan dari foto, dikte, dan pengelola sandi.
+- Flutter belum punya surat dan rencana berdua, baca undangan dari foto, dikte, dan pengelola sandi. (Sudah menyusul, lihat bagian 29 November.)
+
+## Flutter lengkap, pilihan "cukup lewat Telegram", dan CI hijau (29 November)
+
+Semua angka di bawah dari GitHub Actions run `46260530412` (commit `dd400f2`), Flutter 3.50.1 stable, Java 17.
+
+- Server: 61 tes lulus. Tes baru di `push.test.ts` untuk pilihan "cukup lewat Telegram":
+  - Pilihan aktif tapi Telegram belum tertaut: push tetap terkirim, supaya pengingat tidak hilang.
+  - Telegram tertaut: push agenda dilewati.
+  - Menyimpan pilihan jaga diri tidak menghapus pilihan ini.
+  - Pilihan dimatikan: push jalan lagi.
+- Web unit: 44 lulus. Berkas acuan Flutter sekarang juga memuat undangan, peringatan kata sandi, stiker, dan pengelola sandi. Ini sempat menemukan dua bug di web yang lalu diperbaiki di web dan Dart:
+  - "Walimatul Khitan" terbaca sebagai pernikahan.
+  - Kata "pinjam" dianggap PIN.
+- Flutter, pertama kali benar-benar dikompilasi:
+  - `flutter analyze`: tanpa error dan warning. Ada 13 info, semuanya pemberitahuan bahwa `package:flutter/material.dart` akan dipindah ke `material_ui` di Flutter 3.50. Belum perlu diubah.
+  - `flutter test`: 33 lulus, di antaranya:
+    - `berdua_test.dart`: surat dari Jundy, balas, rencana berdua masuk agenda, status pasangan. Pakai server palsu dan respons UTF-8 berisi emoji.
+    - `teman_test.dart`: form titipan dengan foto undangan dan dikte (alat kamera dan mikrofon diganti versi palsu), kartu akun dengan peringatan kata sandi dan pilihan pengelola sandi.
+    - `iqlima_test.dart`: paritas dengan web untuk undangan, kata sandi, stiker, dan pengelola sandi.
+  - `flutter build apk --debug` berhasil setelah Android dinaikkan ke Gradle 9.5.0, AGP 9.3.1, Kotlin 2.4.20, Java 17 (sesuai template Flutter 3.50.1). Gradle 8.12 sebelumnya ditolak dengan pesan batas minimum 9.3.1.
+  - `pubspec.lock` sekarang ter-commit. CI gagal kalau hasil `flutter pub get` berbeda dari yang ter-commit, dan mencetak isi barunya di log.
+- Masalah yang ketemu di run-run sebelumnya dan sudah dibereskan:
+  - Status router tersisa dari tes sebelumnya.
+  - Tombol simpan di luar layar.
+  - `http.Response` palsu tidak bisa memuat emoji. Aplikasi kini juga selalu membaca respons server sebagai UTF-8.
+  - Pemanggilan `localeId` yang usang di `speech_to_text`.
+
+**Belum teruji / risiko tersisa:**
+- APK belum dipasang di HP sungguhan. Kamera, OCR ML Kit, dan dikte bahasa Indonesia baru diuji lewat alat palsu.
+- Build iOS belum dijalankan (butuh macOS). Target iOS dinaikkan ke 15.0 untuk ML Kit; syarat iOS lain dari paket `google_mlkit_text_recognition` belum dicek di Xcode.
+- Push sungguhan dari server online belum dicoba.

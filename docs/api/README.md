@@ -141,10 +141,11 @@ Butuh sesi. Endpoint langganan datang dari browser dan hanya diterima untuk laya
 
 | Aksi | Permintaan | Respons |
 |---|---|---|
-| Status | `GET /v1/push` | `{ "publicKey": "<VAPID base64url>", "devices": 1, "care": { "water": true, "meal": true, "rest": true, "sleep": true } }` (`care` `null` bila belum pernah dikirim) |
+| Status | `GET /v1/push` | `{ "publicKey": "<VAPID base64url>", "devices": 1, "care": { "water": true, "meal": true, "rest": true, "sleep": true }, "telegramFirst": false, "telegram": true }` (`care` `null` bila belum pernah dikirim; `telegram` = akun sudah menautkan Telegram) |
 | Daftar | `POST /v1/push/subscribe` `{ "subscription": <PushSubscription.toJSON()>, "label": "Chrome di Android" }` | Status seperti di atas. Ulang aman. |
 | Cabut | `POST /v1/push/unsubscribe` `{ "endpoint": "https://fcm.googleapis.com/…" }` | `204`. Hanya milik sendiri. |
 | Jaga diri | `POST /v1/push/care` `{ "water": true, "meal": false, "rest": true, "sleep": true }` | Pilihan tersimpan (kolom lain dibuang, selain `true` = mati) |
+| Cukup lewat Telegram | `POST /v1/push/options` `{ "telegramFirst": true }` | Status seperti di atas. Selain `true` = mati. Pilihan jaga diri tidak ikut berubah. |
 | Tes | `POST /v1/push/test` | `{ "ok": true, "devices": 1 }`, atau `404 no_device` |
 | Tombol notifikasi | `POST /v1/push/action` `{ "t": "<token dari notifikasi>", "action": "done" \| "snooze" }` | `{ "ok": true, "message": "Selesai ♡ Mimi bangga" }`. Tanpa sesi: token HMAC berlaku 48 jam untuk satu titipan dan satu kejadian. Tetap butuh `X-Mimi: 1`. |
 
@@ -157,7 +158,7 @@ Butuh sesi. Endpoint langganan datang dari browser dan hanya diterima untuk laya
 
 `type` juga `care` (tag `water-09:00`, sama dengan notifikasi dari halaman sehingga tidak dobel) dan `test`. Service worker tidak menampilkan agenda atau jaga diri kalau Ruang Iqlima sedang dibuka dan dilihat.
 
-**Aturan kirim.** Sama dengan Telegram: periksa ulang pemilik, selesai, dan jadwal tepat sebelum kirim; satu kejadian sekali; jam tenang menunda agenda sampai jam tenang selesai, sedangkan jaga diri yang jatuh di jam tenang dilewati. Gagal sementara (5xx, 429, jaringan) dicoba lagi 1/5/15/60 menit, maksimal 5 kali. Pengguna yang juga menautkan Telegram menerima keduanya.
+**Aturan kirim.** Sama dengan Telegram: periksa ulang pemilik, selesai, dan jadwal tepat sebelum kirim; satu kejadian sekali; jam tenang menunda agenda sampai jam tenang selesai, sedangkan jaga diri yang jatuh di jam tenang dilewati. Gagal sementara (5xx, 429, jaringan) dicoba lagi 1/5/15/60 menit, maksimal 5 kali. Pengguna yang juga menautkan Telegram menerima keduanya, kecuali `telegramFirst` aktif: selama Telegram masih tertaut, push agenda dan jaga diri dilewati (dicatat `error = 'telegram'` di `push_deliveries`, tidak dicoba lagi). Kalau Telegram belum atau tidak lagi tertaut, push tetap dikirim walau pilihan ini aktif. Tes push selalu terkirim.
 
 | Status | `code` | Arti |
 |---|---|---|

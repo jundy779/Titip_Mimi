@@ -1,0 +1,35 @@
+# Serah terima: Flutter lengkap, "cukup lewat Telegram", dan CI hijau
+
+- **Dari → ke:** Claude → Cursor (review), lalu Jundy (pasang APK, server online). Branch `claude/mimi-manja-extension`, juga di `main`.
+- **Tujuan Iqlima:** aplikasi HP punya fitur yang sama dengan web, dan pengingat tidak datang dua kali kalau Telegram sudah dipakai.
+- **Perubahan:**
+  - Server: `POST /v1/push/options` dan kolom `telegramFirst` / `telegram` di `GET /v1/push` (`server/src/push.ts`). Tanpa migrasi baru; pilihan disimpan di `care_settings` bersama jaga diri.
+  - Web: kotak centang "cukup lewat Telegram saja" di bagian "Walau web ditutup", muncul bila Telegram tersambung (`src/scripts/mimi-push.js`). Dua perbaikan di `src/scripts/iqlima.mjs` (khitan dan "pinjam").
+  - Flutter:
+    - `lib/berdua.dart`: surat dan rencana berdua.
+    - `lib/bantu.dart`: kamera, OCR ML Kit, dan dikte di balik `CaptureTools` supaya bisa diganti versi palsu di tes.
+    - `lib/editor.dart`: tombol foto undangan, mikrofon, tempat, pilihan pengelola sandi, peringatan kata sandi.
+    - Izin kamera, mikrofon, dan pengenal suara di Android dan iOS. Target iOS 15.0.
+  - Android: Gradle 9.5.0, AGP 9.3.1, Kotlin 2.4.20, Java 17, `gradle.properties` disamakan dengan template Flutter 3.50.1.
+  - CI: actions versi Node 24, cek `pubspec.lock`. `mobile/pubspec.lock` ter-commit.
+  - Kontrak di [docs/api](../../api/README.md) bagian Web Push.
+- **Cara mencoba:**
+  - `cd server && npm test`.
+  - `TZ=Asia/Jakarta node --test tests/*.test.mjs`.
+  - `cd mobile && flutter pub get && flutter analyze && flutter test`, atau lihat tab Actions. APK debug ada di artefak run.
+  - Akun fiktif saja.
+- **Bukti:** [QA](../../QA.md) bagian "Flutter lengkap, pilihan cukup lewat Telegram, dan CI hijau". Run Actions `46260530412`.
+- **Dampak privasi:**
+  - Foto undangan dibaca di HP oleh ML Kit; gambarnya tidak diunggah. Hanya teks yang Iqlima simpan yang masuk titipan.
+  - Dikte memakai pengenal suara bawaan HP. Di Android ini biasanya layanan Google, jadi suara bisa diproses di luar HP sesuai pengaturan HP Iqlima.
+  - Pengelola sandi hanya menyimpan nama aplikasinya. Kata sandi tidak pernah disimpan; teks yang terlihat seperti sandi memunculkan peringatan.
+  - Surat dan rencana berdua di HP memakai API pasangan yang sama dengan web; pasangan tetap tidak bisa membaca koleksi Iqlima.
+- **Belum teruji / keputusan terbuka:**
+  - APK di HP sungguhan (kamera, OCR undangan asli, dikte).
+  - Build iOS.
+  - Push sungguhan dari server online.
+  - Info analisis tentang `material_ui`: perlu dipindah saat Flutter menghapus `material.dart` dari SDK.
+- **Langkah berikutnya:**
+  - Jundy: unduh APK dari Actions dan pasang di HP Iqlima setelah server online.
+  - Cursor: review `bantu.dart` (izin dan penanganan gagal) dan `berdua.dart` (pemilik data).
+  - Iqlima: coba foto undangan asli dan dikte, lalu pilih mau notifikasi lewat Telegram saja atau dua-duanya.

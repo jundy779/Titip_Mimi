@@ -46,3 +46,5 @@
   - Jundy: buka Actions, kirim log bila ada yang merah.
   - Cursor: review `push.ts`, terutama allowlist endpoint dan token aksi.
   - Iqlima: coba "Aktifkan walau web ditutup" di HP-nya setelah server online.
+
+**Lanjutan 29 November:** kompilasi dan tes Flutter, `pubspec.lock`, dan pengingat dobel sudah selesai. Lihat [serah terima 29 November](2026-11-29-flutter-ci.md).
