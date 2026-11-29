@@ -28,6 +28,7 @@
   - APK di HP sungguhan (kamera, OCR undangan asli, dikte).
   - Build iOS.
   - Push sungguhan dari server online.
+  - Masih hanya di web: Cek sebelum keluar, Dinding bangga, Ruang lega, mengatur rutinitas berulang (HP menyimpan kolomnya tapi belum menampilkannya), pengaturan jam tenang, impor CSV akun.
   - Info analisis tentang `material_ui`: perlu dipindah saat Flutter menghapus `material.dart` dari SDK.
 - **Langkah berikutnya:**
   - Jundy: unduh APK dari Actions dan pasang di HP Iqlima setelah server online.
