@@ -178,7 +178,7 @@ void main() {
 
     // CSV rusak tidak menyimpan apa pun.
     tools.csv = 'title,password\nA,b\n';
-    await tester.pageBack();
+    Navigator.of(tester.element(find.text('Ubah titipan'))).pop();
     await tester.pumpAndSettle();
     await tap(tester, find.text('Pilih file CSV'));
     expect(find.textContaining('File belum bisa dibaca'), findsOneWidget);
