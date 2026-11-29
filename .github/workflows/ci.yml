@@ -74,3 +74,24 @@ jobs:
           name: titip-mimi-debug-apk
           path: mobile/build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 14
+
+  # iPhone: hanya memastikan kode Swift, plugin (ML Kit, mikrofon, kamera) dan pengaturan
+  # proyek bisa dikompilasi. Tanpa tanda tangan, jadi hasilnya tidak bisa dipasang.
+  ios:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter --version
+      - run: flutter pub get
+      - name: Build iOS (tanpa tanda tangan)
+        run: flutter build ios --debug --no-codesign
+      - if: always()
+        name: Podfile hasil Flutter
+        run: cat ios/Podfile || true
