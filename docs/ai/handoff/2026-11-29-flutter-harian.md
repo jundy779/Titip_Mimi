@@ -1,0 +1,24 @@
+# Serah terima: enam fitur web menyusul ke aplikasi HP
+
+- **Dari → ke:** Claude → Cursor (review), lalu Jundy dan Iqlima (uji APK). Branch `claude/mimi-manja-extension`, juga di `main`.
+- **Tujuan Iqlima:** fitur harian yang biasa dipakai di web juga ada di HP.
+- **Perubahan (Flutter saja, server dan web tidak berubah):**
+  - `lib/iqlima.dart`: `nextOccurrence`, `weekStats`, `praise`, `feelings`, `inQuiet`, `quietEnds`, `accountCards`. Semuanya salinan dari `src/scripts/iqlima.mjs` dan `account-import.mjs`.
+  - `lib/harian.dart` (baru): Cek sebelum keluar, Dinding bangga, Ruang lega, pengaturan jam tenang, impor CSV.
+  - `lib/main.dart`: Sudah selesai pada rutinitas membuat jadwal berikutnya. Kartu baru di Hari Ini, Profil, dan Koleksi > Akun.
+  - `lib/editor.dart`: pilihan Ulangi untuk agenda. Daftar cara masuk menerima nilai dari web.
+  - `lib/device_reminders.dart`: jam tenang dipakai saat menjadwalkan notifikasi HP.
+  - `lib/bantu.dart`: pemilih CSV lewat paket `file_selector` 1.1.0.
+  - Catatan kemenangan dari agenda selesai, To-Do List, dan Jaga diri, sama dengan web.
+- **Kontrak:** tidak ada endpoint baru. Jam tenang memakai `GET /v1/telegram` dan `POST /v1/telegram/settings` yang sudah ada (berlaku walau Telegram belum tertaut). Rutinitas memakai kolom `repeat`, `repeatDay`, dan `repeated` yang sudah disinkron web.
+- **Cara mencoba:** `cd mobile && flutter test`, atau tab Actions. Akun fiktif saja.
+- **Bukti:** [QA](../../QA.md) bagian "Enam fitur web yang menyusul ke aplikasi HP". Run Actions `46266954177`.
+- **Dampak privasi:**
+  - Ruang lega, Dinding bangga, dan Cek sebelum keluar hanya di HP (shared_preferences), sama dengan web yang hanya di browser.
+  - Impor CSV: file dibaca di HP dan hanya kolom name, url, dan username yang diambil. Kata sandi dan catatan dilewati karakter demi karakter dan tidak pernah disimpan. Iqlima tetap disarankan menghapus file ekspornya.
+  - Jam tenang dikirim ke server hanya bila akun tersambung.
+- **Belum teruji / keputusan terbuka:**
+  - Pemilih file CSV dan semua layar baru di HP sungguhan.
+  - Jam tenang mengikuti jam HP, server mengikuti zona akun.
+  - Ruang lega dan Dinding bangga tidak tersinkron antara web dan HP. Perlu ditanyakan ke Iqlima apakah memang mau begitu.
+- **Langkah berikutnya:** Cursor review `accountCards` (parser CSV) dan `update()` di `main.dart` (rutinitas). Jundy pasang APK dari Actions setelah server online.

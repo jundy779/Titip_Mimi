@@ -329,3 +329,29 @@ Semua angka di bawah dari GitHub Actions run `46260530412` (commit `dd400f2`), F
 - APK belum dipasang di HP sungguhan. Kamera, OCR ML Kit, dan dikte bahasa Indonesia baru diuji lewat alat palsu.
 - Build iOS belum dijalankan (butuh macOS). Target iOS dinaikkan ke 15.0 untuk ML Kit; syarat iOS lain dari paket `google_mlkit_text_recognition` belum dicek di Xcode.
 - Push sungguhan dari server online belum dicoba.
+
+## Enam fitur web yang menyusul ke aplikasi HP (29 November, malam)
+
+Angka dari GitHub Actions run `46266954177`, Flutter 3.50.1.
+
+- Fitur baru di Flutter: rutinitas berulang, jam tenang, Cek sebelum keluar, Dinding bangga, Ruang lega, dan impor CSV kartu akun.
+- Paritas dengan web (`iqlima_test.dart`, acuan dari `tool/make_fixtures.mjs`):
+  - Rutinitas: harian, mingguan, bulanan, selesai lebih awal, jadwal lama yang terlewat, tanggal 31 di Februari lalu kembali ke 31 di Maret, tahun kabisat.
+  - Dinding bangga: hitungan minggu mulai Senin 00.00, kemenangan sesudah "sekarang" tidak dihitung, tiga sorotan terakhir, empat tingkat pujian.
+  - Ruang lega: enam perasaan dan balasannya sama persis.
+  - CSV: BOM, CRLF, koma dan baris baru di dalam kutip, kutip ganda, judul kolom huruf besar, nama kosong diganti host URL, dobel dan kartu yang sudah ada dilewati, header salah, jumlah kolom salah, kutip rusak, file kosong, kolom kembar.
+  - Jam tenang: rentang lewat tengah malam dan kapan selesai.
+- Tes layar baru (`harian_test.dart`, 5 tes):
+  - Cek sebelum keluar: centang semua, tambah barang, tersimpan per hari.
+  - Dinding bangga: catat kemenangan kecil, ringkasan berubah.
+  - Ruang lega: balasan sesuai perasaan, kalimat mengkhawatirkan memunculkan Healing119, tidak masuk titipan yang tersinkron.
+  - Rutinitas: Sudah selesai membuat jadwal minggu depan dengan catatan yang sama, yang lama jadi riwayat, Dinding bangga mencatatnya; ubah jadi bulanan menyimpan tanggal aslinya.
+  - Jam tenang: diatur di Profil; notifikasi agenda jam 23.00 ditahan ke 06.00 tanpa mengubah waktu agendanya; jaga diri 22.30 dilewati.
+  - Impor CSV: kata sandi dan catatan di file tidak tersimpan, kartu yang sudah ada dilewati, kartu impor bisa diubah, CSV rusak ditolak.
+- Diperbaiki sekalian: form akun gagal dibuka kalau cara masuknya di luar daftar (misalnya kartu impor dari web dengan "Belum diisi").
+- Hasil: analisis tanpa error dan warning (15 info, semuanya pemberitahuan pemindahan `material.dart`), 43 tes Flutter lulus, APK debug terbangun. Server 61 dan web 44 tetap lulus.
+
+**Belum teruji / risiko tersisa:**
+- Pemilih file CSV di HP sungguhan (Android dan iOS) belum dicoba. Sebagian HP Android memberi tipe file aneh untuk CSV; filter sudah memasukkan `text/plain`, tapi bisa saja masih ada yang tidak muncul.
+- Jam tenang di HP mengikuti jam HP, sedangkan server memakai zona waktu akun. Kalau Iqlima bepergian ke zona lain, keduanya bisa beda.
+- Dengan akun tersambung, jam tenang bawaan server (22.00 sampai 06.00) ikut dipakai HP setelah Profil dibuka.
