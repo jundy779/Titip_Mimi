@@ -419,6 +419,55 @@ class AttachmentList extends StatelessWidget {
   }
 }
 
+/// Tambah foto atau file ke titipan. Filenya disimpan di Telegram pemilik lewat bot Mimi.
+class AttachmentUpload extends StatefulWidget {
+  const AttachmentUpload({super.key, required this.entry, required this.sync, required this.added});
+  final Entry entry;
+  final MimiSync sync;
+  final Future<void> Function(Map<String, dynamic> attachment) added;
+  @override
+  State<AttachmentUpload> createState() => _AttachmentUploadState();
+}
+
+class _AttachmentUploadState extends State<AttachmentUpload> {
+  bool busy = false;
+  String note = '';
+
+  Future<void> pick() async {
+    final from = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Foto pakai kamera'), onTap: () => Navigator.pop(sheet, 'camera')),
+          ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Pilih dari galeri'), onTap: () => Navigator.pop(sheet, 'gallery')),
+          ListTile(leading: const Icon(Icons.attach_file), title: const Text('Pilih file'), onTap: () => Navigator.pop(sheet, 'file')),
+        ]),
+      ),
+    );
+    if (from == null || !mounted) return;
+    setState(() { busy = true; note = ''; });
+    try {
+      final file = await CaptureTools.instance.pickAttachment(from);
+      if (file == null) { if (mounted) setState(() => busy = false); return; }
+      if (file.bytes.length > 20 * 1024 * 1024) throw ApiError(413, 'File maksimal 20 MB, ya.');
+      if (mounted) setState(() => note = 'Mimi lagi simpan ke Telegram-mu…');
+      final a = await widget.sync.upload(file.bytes, name: file.name, type: file.type, caption: widget.entry.title);
+      await widget.added(a);
+    } on ApiError catch (e) {
+      if (mounted) setState(() { busy = false; note = e.message; });
+    } catch (_) {
+      if (mounted) setState(() { busy = false; note = 'Filenya belum bisa dibaca. Coba lagi, ya.'; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        TextButton.icon(onPressed: busy ? null : pick, icon: const Icon(Icons.attach_file), label: const Text('Tambah foto atau file')),
+        if (note.isNotEmpty) Text(note),
+      ]);
+}
+
 /// Kamar Mimi (3D) dibuka dari web yang sama dengan server.
 Future<void> openKamar(BuildContext context, MimiSync sync) async {
   if (sync.server.isEmpty) {

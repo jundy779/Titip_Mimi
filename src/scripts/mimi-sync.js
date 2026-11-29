@@ -375,5 +375,23 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
     catch (error) { if (error.status === 401) signedOut('Sesi berakhir. Masuk lagi, ya.'); throw error; }
   }
 
-  return { stamp, schedule, sync, call, apiBase, onLogout: fn => logoutHooks.push(fn), mountProfile, mountTelegram, media, get state() { return state; }, enabled };
+  // Unggah lampiran: server meneruskannya ke Telegram pemilik dan mengembalikan penanda lampiran.
+  async function upload(file, caption = '') {
+    if (!enabled || !state.user) throw new Error('Masuk dulu, ya.');
+    if (file.size > 20 * 1024 * 1024) throw new Error('File maksimal 20 MB, ya.');
+    const headers = { 'Content-Type': file.type || 'application/octet-stream', 'X-Mimi': '1', 'X-File-Name': encodeURIComponent(file.name || 'lampiran'), 'X-Caption': encodeURIComponent(String(caption).slice(0, 200)) };
+    if (crossOrigin) { headers['X-Mimi-Client'] = 'token'; if (token()) headers.Authorization = 'Bearer ' + token(); }
+    let res;
+    try { res = await fetch(apiBase + '/v1/media/upload', { method: 'POST', headers, credentials: crossOrigin ? 'omit' : 'same-origin', body: file }); }
+    catch { throw new Error('Server Mimi belum terjangkau. Cek internet, ya.'); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (res.status === 401) signedOut('Sesi berakhir. Masuk lagi, ya.');
+      const error = new Error(data.message || (res.status === 413 ? 'File maksimal 20 MB, ya.' : 'Belum bisa mengunggah.'));
+      error.status = res.status; error.code = data.code; throw error;
+    }
+    return data;
+  }
+
+  return { stamp, schedule, sync, call, upload, apiBase, onLogout: fn => logoutHooks.push(fn), mountProfile, mountTelegram, media, get state() { return state; }, enabled };
 }

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:titip_mimi/bantu.dart';
 import 'package:titip_mimi/device_reminders.dart';
@@ -9,6 +11,7 @@ import 'package:titip_mimi/entry.dart';
 import 'package:titip_mimi/harian.dart';
 import 'package:titip_mimi/iqlima.dart';
 import 'package:titip_mimi/main.dart';
+import 'package:titip_mimi/server.dart';
 import 'teman_test.dart' show FakeTools;
 
 // Enam fitur yang tadinya hanya di web: Cek sebelum keluar, Dinding bangga, Ruang lega,
@@ -183,5 +186,89 @@ void main() {
     await tap(tester, find.text('Pilih file CSV'));
     expect(find.textContaining('File belum bisa dibaca'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('lampiran dari HP: foto dikirim ke server, dipasang ke titipan, gagal dijelaskan', (tester) async {
+    final tools = FakeTools()..attachment = (bytes: [1, 2, 3, 4], name: 'nota.jpg', type: 'image/jpeg');
+    CaptureTools.instance = tools;
+    final uploads = <http.Request>[];
+    var unlinked = false;
+    final client = MockClient((req) async {
+      if (req.url.path == '/v1/media/upload') {
+        uploads.add(req);
+        if (unlinked) {
+          return http.Response.bytes(utf8.encode(jsonEncode({'code': 'telegram_unlinked', 'message': 'Hubungkan Telegram dulu di Profil. Lampiran disimpan di Telegram-mu.'})), 409, headers: {'content-type': 'application/json; charset=utf-8'});
+        }
+        return http.Response(jsonEncode({'kind': 'photo', 'id': 'up901', 'name': 'nota.jpg', 'mime': 'image/jpeg', 'size': 4}), 200, headers: {'content-type': 'application/json'});
+      }
+      if (req.url.path == '/v1/sync') return http.Response(jsonEncode({'results': [], 'items': [], 'cursor': 0, 'more': false}), 200);
+      return http.Response('{}', 200);
+    });
+    SharedPreferences.setMockInitialValues({
+      'entries': jsonEncode([Entry(id: '1764316800000301', kind: 'Catatan', title: 'Nota jahit', updatedAt: 1).toJson()]),
+      'mimi_server': 'https://mimi.contoh.id',
+      'mimi_token': 'tok-iqlima',
+      'mimi_user': jsonEncode({'id': 'iqlima', 'name': 'Iqlima Uji', 'email': 'iqlima.uji@contoh.id'}),
+      'mimi_migrated': true,
+    });
+    final prefs = await SharedPreferences.getInstance();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(900, 4000);
+    addTearDown(tester.view.reset);
+    router.go('/');
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        prefsProvider.overrideWithValue(prefs),
+        syncProvider.overrideWith((ref) {
+          final sync = MimiSync(prefs, client: client);
+          ref.onDispose(sync.dispose);
+          return sync;
+        }),
+      ],
+      child: const MimiApp(),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.collections_bookmark_outlined).first);
+    await tester.pumpAndSettle();
+    await tap(tester, find.widgetWithText(ListTile, 'Nota jahit'));
+    await tap(tester, find.text('Tambah foto atau file'));
+    await tap(tester, find.text('Pilih dari galeri'));
+    expect(tools.picked, ['gallery']);
+    expect(uploads, hasLength(1));
+    final req = uploads.single;
+    expect(req.headers['Authorization'], 'Bearer tok-iqlima');
+    expect(req.headers['X-Mimi'], '1');
+    expect(req.headers['Content-Type'], startsWith('image/jpeg'));
+    expect(req.headers['X-File-Name'], 'nota.jpg');
+    expect(req.headers['X-Caption'], Uri.encodeComponent('Nota jahit'));
+    expect(req.bodyBytes, [1, 2, 3, 4]);
+    expect(find.text('Lampiran tersimpan di Telegram-mu ♡'), findsOneWidget);
+    final saved = Entries(prefs).current.single;
+    expect(saved.attachments.single['id'], 'up901');
+    expect(find.textContaining('1 lampiran'), findsWidgets);
+
+    // Telegram belum tertaut di server: pesan dari server ditampilkan, titipan tidak berubah.
+    unlinked = true;
+    await tap(tester, find.text('Tambah foto atau file'));
+    await tap(tester, find.text('Pilih file'));
+    expect(find.text('Hubungkan Telegram dulu di Profil. Lampiran disimpan di Telegram-mu.'), findsOneWidget);
+    expect(Entries(prefs).current.single.attachments, hasLength(1));
+
+    // Lebih dari 20 MB ditolak di HP, tidak dikirim.
+    tools.attachment = (bytes: List<int>.filled(20 * 1024 * 1024 + 1, 0), name: 'besar.mp4', type: 'video/mp4');
+    await tap(tester, find.text('Tambah foto atau file'));
+    await tap(tester, find.text('Pilih file'));
+    expect(find.text('File maksimal 20 MB, ya.'), findsOneWidget);
+    expect(uploads, hasLength(2));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test('tipe file ditebak dari nama bila HP tidak memberi tahu', () {
+    expect(guessType('nota.JPG'), 'image/jpeg');
+    expect(guessType('undangan.pdf'), 'application/pdf');
+    expect(guessType('video.mp4', null), 'video/mp4');
+    expect(guessType('tanpa-titik'), 'application/octet-stream');
+    expect(guessType('foto.heic', 'image/heic'), 'image/heic');
+    expect(guessType('x.bin', 'bukan tipe'), 'application/octet-stream');
   });
 }

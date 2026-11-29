@@ -1,10 +1,11 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, HttpException, Inject, NotFoundException, Param, Post, Req, Res, ServiceUnavailableException, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, HttpException, Inject, NotFoundException, Param, Post, Req, Res, ServiceUnavailableException, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { timingSafeEqual } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { AuthGuard, AuthedRequest } from '../auth';
 import { DB, Db } from '../db';
-import { TgUpdate } from './api';
+import { TelegramError, TgMessage, TgUpdate } from './api';
+import { attachmentOf } from './bot';
 import { TelegramBot } from './bot';
 import { TelegramRuntime } from './runtime';
 import { TelegramService } from './service';
@@ -84,6 +85,57 @@ const MAX_DOWNLOAD = 20 * 1024 * 1024;
 export class MediaController {
   constructor(@Inject(DB) private db: Db, private rt: TelegramRuntime) {}
   private get api() { return this.rt.api; }
+
+  // Unggah dari web atau HP. Filenya tidak disimpan di server: diteruskan ke obrolan Telegram
+  // pemilik lewat bot (tanpa bunyi), lalu server mencatat penandanya seperti kiriman ke bot.
+  // Badan permintaan adalah isi file mentah; nama file di header X-File-Name (encodeURIComponent).
+  private uploads = new Map<string, number[]>();
+  @Post('upload')
+  @HttpCode(200)
+  @UseGuards(AuthGuard)
+  async upload(@Req() req: AuthedRequest) {
+    const owner = req.user.id, now = Date.now();
+    const recent = (this.uploads.get(owner) || []).filter(t => now - t < 60000);
+    if (recent.length >= 20) throw new HttpException({ code: 'too_many', message: 'Terlalu banyak unggahan. Tunggu sebentar, ya.' }, 429);
+    recent.push(now); this.uploads.set(owner, recent);
+    if (this.uploads.size > 5000) this.uploads.clear();
+    const data = (req as unknown as { body: unknown }).body;
+    if (!Buffer.isBuffer(data) || data.length === 0) throw new BadRequestException({ code: 'empty', message: 'Pilih file dulu, ya.' });
+    if (data.length > MAX_DOWNLOAD) throw new HttpException({ code: 'too_big', message: 'File maksimal 20 MB, ya.' }, 413);
+    if (!this.api) throw new ServiceUnavailableException({ code: 'telegram_disabled', message: 'Bot Telegram belum diaktifkan di server.' });
+    const link = this.db.prepare('SELECT chat_id FROM telegram_links WHERE owner_id = ?').get(owner) as { chat_id: number } | undefined;
+    if (!link) throw new ConflictException({ code: 'telegram_unlinked', message: 'Hubungkan Telegram dulu di Profil. Lampiran disimpan di Telegram-mu.' });
+
+    let name = 'lampiran';
+    try { name = decodeURIComponent(String(req.headers['x-file-name'] || '')) || name; } catch { /* nama rusak: pakai bawaan */ }
+    name = name.replace(/[\u0000-\u001f\/\\"]/g, '').trim().slice(0, 120) || 'lampiran';
+    let caption = '';
+    try { caption = decodeURIComponent(String(req.headers['x-caption'] || '')); } catch { /* abaikan */ }
+    caption = caption.replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, 200);
+    const declared = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    const type = /^[\w.+-]+\/[\w.+-]+$/.test(declared) ? declared.slice(0, 80) : 'application/octet-stream';
+    // Foto biasa jadi foto (pratinjau di web dan Telegram). Selain itu dikirim sebagai file apa adanya.
+    const kind = ['image/jpeg', 'image/png', 'image/webp'].includes(type) && data.length <= 10 * 1024 * 1024 ? 'photo' : type === 'video/mp4' ? 'video' : 'document';
+    const method = { photo: 'sendPhoto', video: 'sendVideo', document: 'sendDocument' }[kind];
+    let msg: TgMessage;
+    try {
+      msg = await this.api.upload<TgMessage>(method, {
+        chat_id: link.chat_id, disable_notification: true,
+        caption: ('📎 Dari Ruang Iqlima' + (caption ? ': ' + caption : '')).slice(0, 1000),
+      }, kind, { data, name, type });
+    } catch (error) {
+      if (error instanceof TelegramError && error.gone) throw new ConflictException({ code: 'telegram_unlinked', message: 'Telegram-mu tidak bisa dihubungi bot. Buka bot Mimi di Telegram, lalu coba lagi.' });
+      throw new HttpException({ code: 'telegram_unavailable', message: 'Telegram sedang tidak bisa dihubungi. Coba lagi sebentar, ya.' }, 502);
+    }
+    const file = msg && attachmentOf(msg);
+    if (!file) throw new HttpException({ code: 'telegram_unavailable', message: 'Telegram belum mengembalikan filenya. Coba lagi, ya.' }, 502);
+    // Nama asli dipertahankan walau Telegram mengubah foto jadi JPEG.
+    const saved = { ...file, name: file.name || name, size: file.size || data.length, mime: file.mime || type };
+    this.db.prepare('INSERT OR REPLACE INTO telegram_files (owner_id, unique_id, file_id, kind, mime, name, size, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(owner, saved.id, saved.fileId, saved.kind, saved.mime || '', saved.name, saved.size, now);
+    const { fileId, ...attachment } = saved;
+    return attachment;
+  }
 
   @Get(':id')
   @UseGuards(AuthGuard)

@@ -24,6 +24,13 @@ const telegram: TelegramApi = {
     return { message_id: id++ } as any;
   },
   async download() { return { body: Readable.toWeb(Readable.from([photo])) as any, type: 'image/jpeg', length: photo.length }; },
+  // Unggahan dari web: Telegram palsu membalas seperti pesan berisi file yang diterima.
+  async upload(method, params, field, file) {
+    calls.push({ method, params: { ...params, [field]: file.name, size: file.data.length } });
+    const n = id++;
+    const f = { file_id: 'up-file-' + n, file_unique_id: 'up' + n, file_size: file.data.length };
+    return { message_id: n, ...(field === 'photo' ? { photo: [{ ...f, width: 800, height: 600 }] } : { [field]: { ...f, file_name: file.name, mime_type: file.type } }) } as any;
+  },
 };
 // Layanan push palsu: mencatat pesan (sudah berupa JSON) tanpa mengirim ke internet.
 const pushes: { endpoint: string; msg: unknown }[] = [];
@@ -39,6 +46,7 @@ const pushSender: PushSender = { async send(sub, payload) { pushes.push({ endpoi
       return telegram.call(method, params);
     },
     download: telegram.download,
+    upload: telegram.upload,
   });
   const config = loadConfig({
     STATIC_DIR: process.env.STATIC_DIR, ALLOWED_EMAILS: 'iqlima.uji@contoh.id,jundy.uji@contoh.id',

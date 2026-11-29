@@ -221,6 +221,36 @@ class MimiSync extends ChangeNotifier {
     }
   }
 
+  /// Unggah lampiran: server meneruskannya ke Telegram pemilik lewat bot dan mengembalikan
+  /// penanda lampiran ({kind, id, name, mime, size}) untuk dipasang ke titipan.
+  Future<Map<String, dynamic>> upload(List<int> bytes, {required String name, required String type, String caption = ''}) async {
+    if (!signedIn) throw ApiError(401, 'Sambungkan akun di Profil dulu, ya.');
+    if (bytes.isEmpty) throw ApiError(400, 'Filenya kosong.');
+    if (bytes.length > 20 * 1024 * 1024) throw ApiError(413, 'File maksimal 20 MB, ya.');
+    final http.Response res;
+    try {
+      res = await _client.post(
+        Uri.parse('$server/v1/media/upload'),
+        headers: {
+          ...authHeaders, 'X-Mimi': '1', 'Content-Type': type,
+          'X-File-Name': Uri.encodeComponent(name),
+          'X-Caption': Uri.encodeComponent(caption.length > 200 ? caption.substring(0, 200) : caption),
+        },
+        body: bytes,
+      ).timeout(const Duration(seconds: 120));
+    } on Exception {
+      throw ApiError(0, 'Server Mimi belum terjangkau. Cek internet, ya.');
+    }
+    final text = utf8.decode(res.bodyBytes, allowMalformed: true);
+    Map<String, dynamic> data = {};
+    try { if (text.isNotEmpty) data = (jsonDecode(text) as Map).cast<String, dynamic>(); } catch (_) {}
+    if (res.statusCode == 401) await _signedOut('Sesi berakhir. Sambungkan lagi dari Profil, ya.');
+    if (res.statusCode >= 400) {
+      throw ApiError(res.statusCode, (data['message'] ?? (res.statusCode == 413 ? 'File maksimal 20 MB, ya.' : 'Belum bisa mengunggah.')) as String, (data['code'] ?? '') as String);
+    }
+    return data;
+  }
+
   /// Tukar kode dari Profil web menjadi sesi di HP ini.
   Future<void> connect(String rawServer, String code) async {
     final base = cleanServer(rawServer);

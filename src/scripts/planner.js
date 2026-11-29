@@ -411,6 +411,7 @@ function detail(x){
  else {const note=make('p',x.note);note.className='note-body';dlg.append(note)}
  if(x.place)dlg.append(placeLine(x.place));
  if(x.attachments?.length)dlg.append(attachmentsOf(x));
+ if(sync?.enabled&&sync.state.user&&!x.icsId&&(x.attachments?.length||0)<10)dlg.append(uploadLine(x,dlg));
  if(x.repeat)dlg.append(make('p','↻ '+repeats[x.repeat]));
  if(x.helpAskedAt)dlg.append(make('p','Udah minta tolong Jundy · '+new Date(x.helpAskedAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})));
  if(!x.icsId){const edit=make('button','Ubah');edit.onclick=()=>{dlg.close();capture(kindOf(x),x)};dlg.append(edit)}
@@ -427,6 +428,27 @@ function detail(x){
    if(save(items.map(i=>i===x?{...i,snoozeUntil:Date.now()+600000}:i))){dlg.close();render();el('notice').textContent='Mimi ingetin lagi 10 menit dari sekarang.';mimiSay('snooze')}
  };dlg.append(later)}}
  const close=make('button','Tutup');close.className='quiet';close.onclick=()=>dlg.close();dlg.append(close);document.body.append(dlg);dlg.onclose=()=>dlg.remove();dlg.showModal()
+}
+// Tambah foto atau file: disimpan di Telegram pemilik lewat bot, lalu dipasang ke titipan ini.
+function uploadLine(x,dlg){
+ const wrap=make('div','');wrap.className='upload-line';
+ const input=document.createElement('input');input.type='file';input.hidden=true;input.setAttribute('aria-label','Pilih foto atau file');
+ const btn=make('button','📎 Tambah foto atau file');btn.type='button';btn.className='quiet';
+ const status=make('small','');status.setAttribute('role','status');
+ btn.onclick=()=>input.click();
+ input.onchange=async()=>{
+  const file=input.files[0];input.value='';if(!file)return;
+  if(file.size>20*1024*1024){status.textContent='File maksimal 20 MB, ya.';return}
+  btn.disabled=true;status.textContent='Mimi lagi simpan ke Telegram-mu…';
+  try{
+   const a=await sync.upload(file,x.title);
+   const cur=items.find(i=>i.clientId&&i.clientId===x.clientId)||x;
+   const next={...cur,attachments:[...(cur.attachments||[]),a].slice(0,10)};
+   if(save(items.map(i=>i===cur?next:i))){dlg.close();render();el('notice').textContent='Lampiran tersimpan di Telegram-mu ♡';detail(next)}
+   else btn.disabled=false;
+  }catch(e){status.textContent=e.message||'Belum bisa mengunggah.';btn.disabled=false}
+ };
+ wrap.append(btn,input,status);return wrap;
 }
 // Tempat acara: satu ketukan ke Google Maps.
 function placeLine(place){

@@ -26,6 +26,8 @@ export interface TelegramApi {
   call<T = any>(method: string, params?: Record<string, unknown>): Promise<T>;
   // Unduh file lewat file_path hasil getFile. Mengembalikan aliran isi dan tipe kontennya.
   download(filePath: string): Promise<{ body: ReadableStream<Uint8Array> | null; type: string; length: number }>;
+  // Kirim file (multipart) lewat sendPhoto/sendVideo/sendDocument. [field] adalah nama kolom filenya.
+  upload<T = any>(method: string, params: Record<string, unknown>, field: string, file: { data: Buffer; name: string; type: string }): Promise<T>;
 }
 export const TELEGRAM_API = Symbol('TELEGRAM_API');
 
@@ -41,6 +43,21 @@ export class HttpTelegramApi implements TelegramApi {
       });
     } catch (error) {
       // Pesan error fetch bisa memuat alamat lengkap (termasuk token). Jangan diteruskan.
+      throw new TelegramError(0, error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'network');
+    }
+    const data = await res.json().catch(() => ({})) as { ok?: boolean; result?: T; description?: string; error_code?: number; parameters?: { retry_after?: number } };
+    if (!res.ok || !data.ok) throw new TelegramError(data.error_code || res.status, String(data.description || 'error').slice(0, 200), data.parameters?.retry_after);
+    return data.result as T;
+  }
+
+  async upload<T>(method: string, params: Record<string, unknown>, field: string, file: { data: Buffer; name: string; type: string }): Promise<T> {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(params)) if (v !== undefined) form.append(k, typeof v === 'string' ? v : JSON.stringify(v));
+    form.append(field, new Blob([new Uint8Array(file.data)], { type: file.type || 'application/octet-stream' }), file.name);
+    let res: Response;
+    try {
+      res = await fetch(`${this.base}/bot${this.token}/${method}`, { method: 'POST', body: form, signal: AbortSignal.timeout(120000) });
+    } catch (error) {
       throw new TelegramError(0, error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'network');
     }
     const data = await res.json().catch(() => ({})) as { ok?: boolean; result?: T; description?: string; error_code?: number; parameters?: { retry_after?: number } };

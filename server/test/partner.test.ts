@@ -17,7 +17,7 @@ const people: Record<string, { sub: string; email: string; emailVerified: boolea
 };
 const google: GoogleVerifier = { async verify(c) { if (!people[c]) throw new Error('x'); return people[c]; } };
 const sent: { method: string; params: any }[] = [];
-const telegram: TelegramApi = { async call(method, params = {}) { sent.push({ method, params }); return { message_id: 1 } as any; }, async download() { throw new Error('no'); } };
+const telegram: TelegramApi = { async call(method, params = {}) { sent.push({ method, params }); return { message_id: 1 } as any; }, async download() { throw new Error('no'); }, async upload() { throw new Error('no'); } };
 
 let ctx: { app: INestApplication; db: Db; http: ReturnType<typeof request>; a: string; b: string; c: string; ids: Record<string, string> };
 test.beforeEach(async () => {

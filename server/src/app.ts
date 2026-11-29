@@ -60,6 +60,8 @@ export async function createApp(config: Config, db: Db, google: GoogleVerifier, 
   const server = app.getHttpAdapter().getInstance() as express.Express;
   server.set('trust proxy', 1);
   server.disable('x-powered-by');
+  // Unggahan lampiran: isi file mentah, hanya di jalur ini. Batas sama dengan yang bisa dibuka lagi.
+  app.use('/v1/media/upload', express.raw({ type: () => true, limit: '20mb' }));
   app.use(express.json({ limit: '2mb' }));
   app.use(cookieParser());
   app.use((req: Request, res: Response, next: NextFunction) => {
@@ -77,7 +79,7 @@ export async function createApp(config: Config, db: Db, google: GoogleVerifier, 
   app.enableCors({
     origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => cb(null, !origin || config.allowedOrigins.includes(origin)),
     credentials: false,
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Mimi', 'X-Mimi-Client'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Mimi', 'X-Mimi-Client', 'X-File-Name', 'X-Caption'],
     methods: ['GET', 'POST', 'OPTIONS'],
   });
   if (config.staticDir) {

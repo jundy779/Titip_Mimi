@@ -764,6 +764,7 @@ dialog #form > .row:last-child, .iqlima-dialog .row:last-child {
 .quiet-off { display:flex; align-items:center; gap:.6rem; min-height:44px; margin:.5rem 0 0; }
 .quiet-off input { width:1.375rem; height:1.375rem; min-height:0; accent-color:var(--mimi-primary); }
 .attachments { display:grid; gap:.6rem; margin:.75rem 0; }
+.upload-line { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin:.5rem 0; }
 .attachment img, .attachment video { display:block; width:100%; max-height:60vh; object-fit:contain; border-radius:14px; background:var(--mimi-surface-container); }
 .attachment a.button { display:inline-flex; align-items:center; min-height:44px; padding:0 1rem; border-radius:var(--mimi-radius-pill); text-decoration:none; background:var(--mimi-primary-container); color:var(--mimi-on-primary-container); overflow-wrap:anywhere; }
 @media (max-width:359px) { .telegram-quiet .quiet-times { gap:.5rem; } .telegram-quiet .quiet-times input { padding-inline:.4rem; font-size:.9rem; } }

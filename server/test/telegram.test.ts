@@ -47,6 +47,15 @@ class FakeTelegram implements TelegramApi {
     return (call.result = { message_id: this.id++ });
   }
   async download() { return { body: Readable.toWeb(Readable.from([Buffer.from('JPG')])) as any, type: 'image/jpeg', length: 3 }; }
+  async upload(method: string, params: any, field: string, file: { data: Buffer; name: string; type: string }): Promise<any> {
+    const call: { method: string; params: any; result?: any } = { method, params: { ...params, [field]: { name: file.name, type: file.type, size: file.data.length } } };
+    this.calls.push(call);
+    const e = this.fail?.(method, params);
+    if (e) throw e;
+    const n = this.id++;
+    const f = { file_id: 'up-file-' + n, file_unique_id: 'up' + n, file_size: file.data.length };
+    return (call.result = { message_id: n, ...(field === 'photo' ? { photo: [{ ...f, width: 800, height: 600 }] } : { [field]: { ...f, file_name: file.name, mime_type: file.type } }) });
+  }
   sent(method = 'sendMessage') { return this.calls.filter(c => c.method === method); }
   last(method = 'sendMessage') { return this.sent(method).at(-1)?.params; }
   clear() { this.calls = []; }
@@ -528,4 +537,69 @@ test('bot dari pengaturan server tidak bisa diganti dari Profil', async () => {
   const res = await ctx.http.post('/v1/telegram/bot').set(auth(ctx.a)).send({ token: GOOD });
   assert.equal(res.status, 409); assert.equal(res.body.code, 'managed_by_server');
   assert.equal((await ctx.http.get('/v1/telegram').set(auth(ctx.a))).body.bot.canInstall, false);
+});
+
+test('unggah dari web atau HP: file diteruskan ke Telegram pemilik, server hanya menyimpan penandanya', async () => {
+  const up = (token: string, body: Buffer, type: string, name: string, caption = '') => ctx.http.post('/v1/media/upload')
+    .set(auth(token)).set('X-Mimi', '1').set('Content-Type', type).set('X-File-Name', encodeURIComponent(name)).set('X-Caption', encodeURIComponent(caption)).send(body);
+  // Belum menautkan Telegram: ditolak dengan petunjuk.
+  const before = await up(ctx.a, Buffer.from('JPGDATA'), 'image/jpeg', 'nota.jpg');
+  assert.equal(before.status, 409);
+  assert.equal(before.body.code, 'telegram_unlinked');
+  await linkBoth();
+  // Tanpa sesi ditolak. Dengan cookie (tanpa token), X-Mimi wajib supaya situs lain tidak bisa mengunggah.
+  assert.equal((await ctx.http.post('/v1/media/upload').set('X-Mimi', '1').set('Content-Type', 'image/jpeg').send(Buffer.from('x'))).status, 401);
+  assert.equal((await ctx.http.post('/v1/media/upload').set('Cookie', 'mimi_session=apa-saja').set('Content-Type', 'image/jpeg').send(Buffer.from('x'))).status, 403);
+  // Kosong ditolak.
+  assert.equal((await up(ctx.a, Buffer.alloc(0), 'image/jpeg', 'kosong.jpg')).status, 400);
+
+  const photo = await up(ctx.a, Buffer.from('JPGDATA'), 'image/jpeg', 'nota jahit.jpg', 'Ambil jahitan');
+  assert.equal(photo.status, 200, JSON.stringify(photo.body));
+  assert.equal(photo.body.kind, 'photo');
+  assert.equal(photo.body.name, 'nota jahit.jpg');
+  assert.equal(photo.body.fileId, undefined, 'file_id Telegram tidak dikirim ke browser');
+  const sentPhoto = ctx.tg.last('sendPhoto');
+  assert.equal(sentPhoto.chat_id, TG_A, 'ke obrolan pemilik sendiri');
+  assert.equal(sentPhoto.disable_notification, true);
+  assert.equal(sentPhoto.caption, '📎 Dari Ruang Iqlima: Ambil jahitan');
+  assert.equal(sentPhoto.photo.size, 7);
+
+  const pdf = await up(ctx.a, Buffer.from('%PDF-1.4'), 'application/pdf', '../../undangan"\n.pdf');
+  assert.equal(pdf.body.kind, 'document');
+  assert.equal(pdf.body.name, '....undangan.pdf', 'garis miring, kutip, dan baris baru dibuang');
+  assert.equal(pdf.body.mime, 'application/pdf');
+  const html = await up(ctx.a, Buffer.from('<script>'), 'text/html', 'jebakan.html');
+  assert.equal(html.body.kind, 'document');
+
+  // Dipasang ke titipan lewat sinkron biasa, lalu bisa dibuka pemiliknya saja.
+  await ctx.http.post('/v1/sync').set(auth(ctx.a)).send({ changes: [{ clientId: 'unggah-0001', kind: 'note', title: 'Nota', note: '', time: '', done: false, updatedAt: Date.now(), attachments: [photo.body, pdf.body] }] });
+  const [item] = (await pull(ctx.a)).filter(i => i.clientId === 'unggah-0001');
+  assert.deepEqual(item.attachments.map((a: any) => a.id), [photo.body.id, pdf.body.id]);
+  assert.equal((await ctx.http.get('/v1/media/' + photo.body.id).set(auth(ctx.a))).status, 200);
+  assert.equal((await ctx.http.get('/v1/media/' + photo.body.id).set(auth(ctx.b))).status, 404);
+  const html2 = await ctx.http.get('/v1/media/' + html.body.id).set(auth(ctx.a));
+  assert.equal(html2.headers['content-type'], 'application/octet-stream');
+
+  // Bot diblokir: pesan jelas, tidak ada yang tersimpan.
+  const files = (ctx.db.prepare('SELECT COUNT(*) n FROM telegram_files').get() as any).n;
+  ctx.tg.fail = () => new TelegramError(403, 'Forbidden: bot was blocked by the user');
+  const blocked = await up(ctx.a, Buffer.from('JPG'), 'image/jpeg', 'x.jpg');
+  assert.equal(blocked.status, 409);
+  ctx.tg.fail = () => new TelegramError(500, 'Internal');
+  assert.equal((await up(ctx.a, Buffer.from('JPG'), 'image/jpeg', 'x.jpg')).status, 502);
+  ctx.tg.fail = null;
+  assert.equal((ctx.db.prepare('SELECT COUNT(*) n FROM telegram_files').get() as any).n, files);
+});
+
+test('unggah: lebih dari 20 MB ditolak, dan unggahan beruntun dibatasi', async () => {
+  await linkBoth();
+  const big = await ctx.http.post('/v1/media/upload').set(auth(ctx.a)).set('X-Mimi', '1').set('Content-Type', 'video/mp4').send(Buffer.alloc(20 * 1024 * 1024 + 1));
+  assert.equal(big.status, 413);
+  assert.equal(ctx.tg.sent('sendVideo').length, 0);
+  let limited = false;
+  for (let i = 0; i < 22; i++) {
+    const r = await ctx.http.post('/v1/media/upload').set(auth(ctx.a)).set('X-Mimi', '1').set('Content-Type', 'text/plain').send(Buffer.from('catatan ' + i));
+    if (r.status === 429) limited = true;
+  }
+  assert.ok(limited);
 });

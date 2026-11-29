@@ -188,4 +188,8 @@ class FakeTools implements CaptureTools {
   String? csv;
   @override
   Future<String?> pickCsv() async => csv;
+  PickedFile? attachment;
+  final picked = <String>[];
+  @override
+  Future<PickedFile?> pickAttachment(String from) async { picked.add(from); return attachment; }
 }

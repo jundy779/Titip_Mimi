@@ -506,6 +506,20 @@ class _RoomState extends ConsumerState<Room> {
                 ),
               ]),
             AttachmentList(entry: e, sync: ref.read(syncProvider)),
+            if (ref.read(syncProvider).signedIn && e.attachments.length < 10)
+              AttachmentUpload(
+                entry: e,
+                sync: ref.read(syncProvider),
+                added: (a) async {
+                  final current = ref.read(entriesProvider).where((x) => x.id == e.id).firstOrNull ?? e;
+                  final next = Entry.fromJson({...current.toJson(), 'attachments': [...current.attachments, a]});
+                  await ref.read(entriesProvider.notifier).put(next);
+                  if (!mounted || !sheet.mounted) return;
+                  Navigator.pop(sheet);
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lampiran tersimpan di Telegram-mu ♡')));
+                  detail(next);
+                },
+              ),
             if (e.extra['helpAskedAt'] is String)
               Text('Udah minta tolong Jundy · ${historyStamp(context, DateTime.parse(e.extra['helpAskedAt'] as String).toLocal())}'),
             if (e.kind == 'Akun') ...[

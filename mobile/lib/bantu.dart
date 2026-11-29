@@ -21,9 +21,25 @@ abstract class CaptureTools {
   /// Isi file CSV ekspor kata sandi dari Chrome/Edge. null bila batal. Melempar [CsvTooBig]
   /// bila lebih dari 5 MB. File dibaca di HP saja; isinya tidak disimpan utuh.
   Future<String?> pickCsv();
+
+  /// Foto (kamera/galeri) atau file apa saja untuk lampiran. null bila batal.
+  Future<PickedFile?> pickAttachment(String from);
 }
 
 class CsvTooBig implements Exception { const CsvTooBig(); }
+
+/// File yang dipilih untuk dilampirkan. [from]: 'camera', 'gallery', atau 'file'.
+typedef PickedFile = ({List<int> bytes, String name, String type});
+
+const _types = {
+  'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png', 'webp': 'image/webp', 'heic': 'image/heic',
+  'mp4': 'video/mp4', 'mov': 'video/quicktime', 'pdf': 'application/pdf',
+};
+String guessType(String name, [String? given]) {
+  if (given != null && RegExp(r'^[\w.+-]+/[\w.+-]+$').hasMatch(given)) return given;
+  final dot = name.lastIndexOf('.');
+  return _types[dot < 0 ? '' : name.substring(dot + 1).toLowerCase()] ?? 'application/octet-stream';
+}
 
 class DeviceCaptureTools implements CaptureTools {
   final _picker = ImagePicker();
@@ -78,5 +94,14 @@ class DeviceCaptureTools implements CaptureTools {
     if (file == null) return null;
     if (await file.length() > 5 * 1024 * 1024) throw const CsvTooBig();
     return utf8.decode(await file.readAsBytes(), allowMalformed: true);
+  }
+
+  @override
+  Future<PickedFile?> pickAttachment(String from) async {
+    final XFile? file = from == 'file'
+        ? await openFile()
+        : await _picker.pickImage(source: from == 'camera' ? ImageSource.camera : ImageSource.gallery, maxWidth: 2560, maxHeight: 2560, imageQuality: 90);
+    if (file == null) return null;
+    return (bytes: await file.readAsBytes(), name: file.name, type: guessType(file.name, file.mimeType));
   }
 }
