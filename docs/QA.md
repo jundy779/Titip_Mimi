@@ -360,3 +360,26 @@ Angka dari GitHub Actions run `46266954177`, Flutter 3.50.1.
 
 - CI punya job `ios` di macOS: `flutter build ios --debug --no-codesign` berhasil (run `46272688029`, "Built build/ios/iphoneos/Runner.app"). Kode Swift, plugin ML Kit, kamera, mikrofon, dan target iOS 15.0 terbukti bisa dikompilasi.
 - Belum: tanda tangan Apple, pemasangan di iPhone, dan Web Push di Safari iPhone. Untuk memasang di iPhone Iqlima perlu akun Apple Developer atau Xcode di Mac dengan Apple ID.
+
+## Unggah foto dan file dari web dan HP (29 November, malam)
+
+Run Actions `46277010573`: server 63, web 44, Flutter 45 tes lulus, build Android dan iOS berhasil.
+
+- Server (`telegram.test.ts`, 2 tes baru):
+  - Belum menautkan Telegram: `409 telegram_unlinked`.
+  - Tanpa sesi `401`. Lewat cookie tanpa `X-Mimi`: `403`. File kosong: `400`.
+  - Foto terkirim ke obrolan pemilik sendiri, tanpa bunyi, dengan keterangan judul titipan. `file_id` tidak dikirim balik.
+  - Nama file dibersihkan dari garis miring, kutip, dan baris baru.
+  - HTML tetap jadi dokumen dan diunduh sebagai file.
+  - Lampiran unggahan hanya bisa dibuka pemiliknya.
+  - Bot diblokir `409`, Telegram gangguan `502`, dan tidak ada yang tersimpan.
+  - Lebih dari 20 MB `413` tanpa menghubungi Telegram. Unggahan beruntun dibatasi `429`.
+- Uji browser `upload-e2e` (Chrome headless, Telegram palsu, 390 dan 320 px): 13 pemeriksaan lulus di tiap ukuran.
+  - Tombol tidak ada sebelum masuk.
+  - Pesan jelas bila Telegram belum tertaut.
+  - Foto dan PDF terpasang ke titipan, foto tampil lagi di detail.
+  - Lebih dari 20 MB ditolak di browser.
+  - Koleksi menghitung 2 lampiran. Tanpa error JavaScript.
+- Flutter (`harian_test.dart`): pilih dari galeri, header dan isi permintaan benar, lampiran terpasang, pesan dari server ditampilkan, 20 MB ditolak di HP, tebakan tipe file.
+
+**Belum teruji:** Telegram sungguhan (batas ukuran dan kompresi foto oleh Telegram), kamera dan pemilih file di HP nyata, unggahan lewat jaringan seluler yang lambat.
