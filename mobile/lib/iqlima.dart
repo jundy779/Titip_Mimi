@@ -333,7 +333,7 @@ Invitation parseInvitation(String? text, DateTime now) {
   var time = '';
   if (dateFound) {
     final year = y ?? now.year;
-    var when = DateTime(year, mo! + 1, d!, timeFound ? h! : 9, timeFound ? mi! : 0);
+    var when = DateTime(year, mo! + 1, d!, timeFound ? h : 9, timeFound ? mi : 0);
     if (y == null && when.isBefore(DateTime(now.year, now.month, now.day))) when = DateTime(year + 1, mo + 1, d, when.hour, when.minute);
     time = stampOf(when);
   }

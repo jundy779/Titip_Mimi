@@ -113,7 +113,8 @@ export class Push implements OnModuleDestroy {
   // ---------- Langganan ----------
   status(owner: string) {
     const devices = (this.db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE owner_id = ?').get(owner) as { n: number }).n;
-    return { publicKey: this.vapid().publicKey, devices, care: this.care(owner) };
+    const telegram = Boolean(this.db.prepare('SELECT 1 FROM telegram_links WHERE owner_id = ?').get(owner));
+    return { publicKey: this.vapid().publicKey, devices, care: this.care(owner), telegramFirst: this.telegramFirst(owner), telegram };
   }
   subscribe(owner: string, body: { subscription?: unknown; label?: unknown }, now = Date.now()) {
     const sub = cleanSubscription(body?.subscription);
@@ -137,15 +138,30 @@ export class Push implements OnModuleDestroy {
     const id = createHash('sha256').update(href).digest('base64url');
     this.db.prepare('DELETE FROM push_subscriptions WHERE id = ? AND owner_id = ?').run(id, owner);
   }
-  care(owner: string): Record<string, boolean> | null {
+  private raw(owner: string): Record<string, boolean> | null {
     const row = this.db.prepare('SELECT data FROM care_settings WHERE owner_id = ?').get(owner) as { data: string } | undefined;
     return row ? JSON.parse(row.data) : null;
+  }
+  private write(owner: string, data: Record<string, boolean>, now: number) {
+    this.db.prepare('INSERT INTO care_settings (owner_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(owner_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').run(owner, JSON.stringify(data), now);
+  }
+  care(owner: string): Record<string, boolean> | null {
+    const raw = this.raw(owner);
+    if (!raw || !Object.keys(careKinds).some(k => k in raw)) return null;
+    return Object.fromEntries(Object.keys(careKinds).map(k => [k, raw[k] === true]));
   }
   saveCare(owner: string, body: Record<string, unknown>, now = Date.now()) {
     const data: Record<string, boolean> = {};
     for (const k of Object.keys(careKinds)) data[k] = body?.[k] === true;
-    this.db.prepare('INSERT INTO care_settings (owner_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(owner_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').run(owner, JSON.stringify(data), now);
+    this.write(owner, { ...data, telegramFirst: this.telegramFirst(owner) }, now);
     return data;
+  }
+  // Pilihan Iqlima: kalau Telegram tersambung, pengingat cukup lewat Telegram (tidak dobel).
+  telegramFirst(owner: string) { return this.raw(owner)?.telegramFirst === true; }
+  saveOptions(owner: string, body: Record<string, unknown>, now = Date.now()) {
+    const raw = this.raw(owner) || {};
+    this.write(owner, { ...raw, telegramFirst: body?.telegramFirst === true }, now);
+    return this.status(owner);
   }
 
   // ---------- Tombol di notifikasi ----------
@@ -241,6 +257,9 @@ export class Push implements OnModuleDestroy {
       const msg = user ? this.message(c, user.timezone, now) : null;
       const subs = this.db.prepare('SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE owner_id = ?').all(c.owner_id) as SubRow[];
       if (!user || !msg || !subs.length) { set(c, "status = 'skipped'"); tally.skipped++; continue; }
+      if (this.telegramFirst(c.owner_id) && this.db.prepare('SELECT 1 FROM telegram_links WHERE owner_id = ?').get(c.owner_id)) {
+        set(c, "status = 'skipped', error = 'telegram'"); tally.skipped++; continue;
+      }
       if (inQuiet(now, user.timezone, user.quiet_start, user.quiet_end)) {
         // Agenda menunggu jam tenang selesai. Jaga diri yang lewat waktunya tidak ada gunanya dikirim belakangan.
         if (msg.type === 'care') { set(c, "status = 'skipped', error = 'quiet'"); tally.skipped++; }
@@ -310,6 +329,7 @@ export class PushController {
   @Post('subscribe') @HttpCode(200) @UseGuards(AuthGuard) subscribe(@Req() req: AuthedRequest, @Body() body: { subscription?: unknown; label?: unknown }) { return this.push.subscribe(req.user.id, body); }
   @Post('unsubscribe') @HttpCode(204) @UseGuards(AuthGuard) unsubscribe(@Req() req: AuthedRequest, @Body() body: { endpoint?: unknown }) { this.push.unsubscribe(req.user.id, body?.endpoint); }
   @Post('care') @HttpCode(200) @UseGuards(AuthGuard) care(@Req() req: AuthedRequest, @Body() body: Record<string, unknown>) { return this.push.saveCare(req.user.id, body || {}); }
+  @Post('options') @HttpCode(200) @UseGuards(AuthGuard) options(@Req() req: AuthedRequest, @Body() body: Record<string, unknown>) { return this.push.saveOptions(req.user.id, body || {}); }
   @Post('test') @HttpCode(200) @UseGuards(AuthGuard) test(@Req() req: AuthedRequest) { return this.push.test(req.user.id); }
   // Dari tombol notifikasi (service worker). Tanpa sesi: token di notifikasi yang membuktikan pemiliknya.
   @Post('action') @HttpCode(200) action(@Body() body: { t?: unknown; action?: unknown }) { return this.push.act(body?.t, body?.action); }

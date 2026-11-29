@@ -48,7 +48,7 @@ class DeviceCaptureTools implements CaptureTools {
     if (!_ready) return false;
     await _speech.listen(
       onResult: (SpeechRecognitionResult r) => onWords(r.recognizedWords),
-      localeId: 'id_ID',
+      listenOptions: SpeechListenOptions(localeId: 'id_ID', listenMode: ListenMode.dictation, partialResults: true),
     );
     return true;
   }

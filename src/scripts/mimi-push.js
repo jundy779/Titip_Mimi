@@ -68,8 +68,8 @@ export function createPush({ sync, notify }) {
   function render() {
     for (const box of views) {
       if (!box.isConnected) { views.delete(box); continue; }
-      const [text, toggle, test, out] = ['[data-push-status]', '[data-push-toggle]', '[data-push-test]', '[data-push-note]'].map(s => box.querySelector(s));
-      toggle.hidden = test.hidden = true;
+      const [text, toggle, test, out, tg] = ['[data-push-status]', '[data-push-toggle]', '[data-push-test]', '[data-push-note]', '[data-push-tg]'].map(s => box.querySelector(s));
+      toggle.hidden = test.hidden = tg.hidden = true;
       out.textContent = note;
       if (!pushSupported()) { text.textContent = 'Browser ini belum bisa menerima notifikasi saat web ditutup. Di iPhone, tambahkan Ruang Iqlima ke Layar Utama dulu, lalu buka dari sana.'; continue; }
       if (!sync.enabled) { text.textContent = 'Butuh server Mimi. Sementara itu, pengingat muncul selama web terbuka, atau lewat Telegram.'; continue; }
@@ -81,6 +81,10 @@ export function createPush({ sync, notify }) {
       toggle.textContent = info.here ? 'Matikan di perangkat ini' : 'Aktifkan walau web ditutup';
       toggle.className = info.here ? 'quiet' : 'primary';
       test.hidden = !info.here; test.disabled = busy;
+      // Telegram juga tersambung: Iqlima yang memilih, dobel atau cukup satu.
+      tg.hidden = !(info.here && info.telegram);
+      tg.querySelector('input').checked = Boolean(info.telegramFirst);
+      tg.querySelector('input').disabled = busy;
     }
   }
 
@@ -91,7 +95,13 @@ export function createPush({ sync, notify }) {
       make('div', '', 'push-actions'),
       Object.assign(make('p', '', 'muted push-note'), { role: 'status' }),
     );
-    const [status, actions, out] = [box.children[1], box.children[2], box.children[3]];
+    const tg = make('label', '', 'push-tg');
+    tg.dataset.pushTg = '';
+    const tgBox = Object.assign(document.createElement('input'), { type: 'checkbox' });
+    tg.append(tgBox, make('span', 'Telegram juga tersambung: cukup lewat Telegram saja, supaya pengingat tidak datang dua kali'));
+    tgBox.onchange = () => act(async () => { info = { ...(await sync.call('/v1/push/options', { telegramFirst: tgBox.checked })), here: info?.here }; note = tgBox.checked ? 'Oke, pengingat cukup lewat Telegram ♡' : 'Pengingat datang lewat Telegram dan notifikasi.'; });
+    box.insertBefore(tg, box.children[3]);
+    const [status, actions, out] = [box.children[1], box.children[2], box.children[4]];
     status.dataset.pushStatus = ''; out.dataset.pushNote = '';
     const toggle = make('button'); toggle.type = 'button'; toggle.dataset.pushToggle = '';
     const test = make('button', 'Kirim tes', 'quiet'); test.type = 'button'; test.dataset.pushTest = '';

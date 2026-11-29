@@ -253,3 +253,24 @@ test('sambungkan aplikasi HP: kode sekali pakai dari web ditukar jadi sesi, keda
   for (let i = 0; i < 12; i++) if ((await ctx.http.post('/v1/auth/device-code/redeem').set('X-Mimi', '1').send({ code: 'AAAAAAAA' })).status === 429) limited = true;
   assert.ok(limited);
 });
+
+test('pilihan "cukup lewat Telegram": push dilewati hanya bila Telegram benar-benar tersambung', async () => {
+  await ctx.http.post('/v1/push/subscribe').set(as(ctx.a)).send({ subscription: device('a') });
+  const opt = await ctx.http.post('/v1/push/options').set(as(ctx.a)).send({ telegramFirst: true });
+  assert.equal(opt.body.telegramFirst, true);
+  assert.equal(opt.body.telegram, false);
+  // Belum tersambung Telegram: push tetap dikirim supaya pengingat tidak hilang.
+  await agenda(ctx.a, 'tg-pilih-01', '2026-12-01T10:00');
+  assert.equal((await ctx.push.tick(wib('10:00'))).sent, 1);
+  ctx.db.prepare('INSERT INTO telegram_links (owner_id, tg_user_id, chat_id, linked_at) VALUES (?, 101, 101, ?)').run(ctx.ids['cred-a'], Date.now());
+  assert.equal((await ctx.http.get('/v1/push').set(as(ctx.a))).body.telegram, true);
+  await agenda(ctx.a, 'tg-pilih-02', '2026-12-01T11:00');
+  const r = await ctx.push.tick(wib('11:00'));
+  assert.equal(r.sent, 0); assert.equal(r.skipped, 1);
+  // Mengubah jaga diri tidak menghapus pilihan ini.
+  await ctx.http.post('/v1/push/care').set(as(ctx.a)).send({ water: true, meal: true, rest: true, sleep: true });
+  assert.equal((await ctx.http.get('/v1/push').set(as(ctx.a))).body.telegramFirst, true);
+  await ctx.http.post('/v1/push/options').set(as(ctx.a)).send({ telegramFirst: false });
+  await agenda(ctx.a, 'tg-pilih-03', '2026-12-01T12:00');
+  assert.equal((await ctx.push.tick(wib('12:00'))).sent, 1);
+});

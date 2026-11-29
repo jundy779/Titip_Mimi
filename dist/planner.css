@@ -878,3 +878,6 @@ dialog #form > .row:last-child, .iqlima-dialog .row:last-child {
 .app-out { margin:.5rem 0; padding:.6rem .75rem; border-radius:var(--mimi-radius-field); background:var(--mimi-surface); border:1px dashed var(--line); overflow-wrap:anywhere; }
 .app-out b { overflow-wrap:anywhere; }
 .app-out .app-code { font-size:1.25rem; letter-spacing:.1em; font-family:ui-monospace,monospace; }
+.push-tg { display:flex; gap:.5rem; align-items:flex-start; margin:.4rem 0; }
+.push-tg[hidden] { display:none; }
+.push-tg input { width:1.3rem; height:1.3rem; margin-top:.15rem; flex:none; }
