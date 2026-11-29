@@ -32,7 +32,12 @@ void main() {
         _ => <String, dynamic>{},
       };
       if (req.url.path == '/v1/partner/letters/surat-1/read') { read = true; return http.Response('', 204); }
-      return http.Response(jsonEncode(res), req.url.path == '/v1/partner/letters' && req.method == 'POST' ? 201 : 200);
+      // Isi berisi emoji: kirim sebagai UTF-8, sama seperti server Mimi.
+      return http.Response.bytes(
+        utf8.encode(jsonEncode(res)),
+        req.url.path == '/v1/partner/letters' && req.method == 'POST' ? 201 : 200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
     });
     SharedPreferences.setMockInitialValues({
       'entries': '[]',

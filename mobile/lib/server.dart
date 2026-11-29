@@ -203,7 +203,9 @@ class MimiSync extends ChangeNotifier {
     } on Exception {
       throw ApiError(0, 'Server Mimi belum terjangkau. Cek internet, ya.');
     }
-    final data = res.body.isEmpty ? <String, dynamic>{} : (jsonDecode(res.body) as Map).cast<String, dynamic>();
+    // Selalu UTF-8: surat berisi emoji, apa pun charset yang ditulis server.
+    final text = utf8.decode(res.bodyBytes);
+    final data = text.isEmpty ? <String, dynamic>{} : (jsonDecode(text) as Map).cast<String, dynamic>();
     if (res.statusCode >= 400) throw ApiError(res.statusCode, (data['message'] ?? 'Gagal') as String, (data['code'] ?? '') as String);
     return data;
   }

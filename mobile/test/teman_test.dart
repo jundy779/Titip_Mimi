@@ -143,7 +143,7 @@ void main() {
     final prefs = await boot(tester);
     await tester.tap(find.text('Titip sesuatu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Catatan').last);
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Akun').last);
     await tester.pumpAndSettle();
