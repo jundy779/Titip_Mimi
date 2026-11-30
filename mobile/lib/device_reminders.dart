@@ -170,7 +170,8 @@ class _PowerStatusState extends State<PowerStatus> with WidgetsBindingObserver {
             child: const Text('Buka pengaturan baterai Titip Mimi'),
           ),
         if (!battery!)
-          const Text('Pilih Baterai, lalu "Tidak dibatasi" atau "Izinkan aktivitas latar belakang". Nama menunya beda tiap merek HP.'),
+          const Text('Pilih Baterai, lalu "Tidak dibatasi" atau "Izinkan aktivitas latar belakang". Nama menunya beda tiap merek HP. '
+              'Di Xiaomi/Redmi, nyalakan juga "Mulai otomatis" supaya pengingat tetap ada setelah HP dinyalakan ulang.'),
       ]),
     );
   }
