@@ -36,10 +36,21 @@ class MimiAlarm : BroadcastReceiver() {
         private fun alarm(c: Context, id: String) = PendingIntent.getBroadcast(c, 0,
             Intent(c, MimiAlarm::class.java).setData(identity(id)), flags)
 
+        // Alarm presisi bila diizinkan (USE_EXACT_ALARM di Android 13+, SCHEDULE_EXACT_ALARM di 12).
+        // Bila tidak, jatuh ke alarm biasa yang bisa telat beberapa menit saat HP hemat baterai.
+        fun canExact(c: Context): Boolean {
+            val manager = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            return Build.VERSION.SDK_INT < 31 || manager.canScheduleExactAlarms()
+        }
+
         fun set(c: Context, id: String, at: Long) {
             val manager = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            if (Build.VERSION.SDK_INT >= 23) manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(c, id))
-            else manager.set(AlarmManager.RTC_WAKEUP, at, alarm(c, id))
+            try {
+                if (canExact(c)) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(c, id))
+                else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(c, id))
+            } catch (e: SecurityException) {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(c, id))
+            }
         }
 
         fun sync(c: Context, entries: Map<String, Number>, disable: Boolean) {

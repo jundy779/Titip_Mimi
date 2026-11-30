@@ -105,7 +105,73 @@ class _DeviceReminderSettingsState extends State<DeviceReminderSettings> {
         ]),
         ValueListenableBuilder<String?>(valueListenable: reminderProblem,
           builder: (_, problem, child) => Text(problem ?? message)),
+        if (enabled) const PowerStatus(),
       ],
     ));
+  }
+}
+
+/// Supaya pengingat tepat waktu: status alarm presisi dan hemat baterai, plus jalan ke pengaturannya.
+class PowerStatus extends StatefulWidget {
+  const PowerStatus({super.key});
+  @override
+  State<PowerStatus> createState() => _PowerStatusState();
+}
+
+class _PowerStatusState extends State<PowerStatus> with WidgetsBindingObserver {
+  bool? exact, battery;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    check();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Kembali dari pengaturan HP: cek lagi.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) check();
+  }
+
+  Future<void> check() async {
+    try {
+      final m = await reminderChannel.invokeMethod<Map<Object?, Object?>>('power');
+      if (!mounted || m == null) return;
+      setState(() { exact = m['exact'] == true; battery = m['battery'] == true; });
+    } on PlatformException {
+      // Bukan Android: tidak ada yang perlu diatur.
+    } on MissingPluginException {
+      // Idem.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (exact == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Supaya tepat waktu', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 4),
+        Text(exact! ? '✓ Alarm presisi aktif' : '• Alarm presisi belum diizinkan, pengingat bisa telat beberapa menit'),
+        Text(battery! ? '✓ Tidak dibatasi hemat baterai' : '• Masih dibatasi hemat baterai. Di HP Xiaomi, Oppo, Vivo, atau Samsung, pengingat bisa telat atau tidak muncul'),
+        if (!battery!)
+          TextButton(
+            onPressed: () async {
+              try { await reminderChannel.invokeMethod<void>('batterySettings'); } on PlatformException { /* tidak tersedia */ }
+            },
+            child: const Text('Buka pengaturan baterai Titip Mimi'),
+          ),
+        if (!battery!)
+          const Text('Pilih Baterai, lalu "Tidak dibatasi" atau "Izinkan aktivitas latar belakang". Nama menunya beda tiap merek HP.'),
+      ]),
+    );
   }
 }

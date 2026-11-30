@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:titip_mimi/device_reminders.dart';
 import 'package:titip_mimi/entry.dart';
 import 'package:titip_mimi/hp.dart';
 import 'package:titip_mimi/main.dart';
@@ -219,5 +220,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Ruang Iqlima terkunci'), findsNothing);
     });
+  });
+
+  testWidgets('status pengingat tepat waktu: alarm presisi dan hemat baterai, tombol ke pengaturan', (tester) async {
+    final calls = <String>[];
+    var power = {'exact': false, 'battery': false};
+    messenger.setMockMethodCallHandler(reminderChannel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'power') return power;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(reminderChannel, null));
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: PowerStatus())));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Alarm presisi belum diizinkan'), findsOneWidget);
+    expect(find.textContaining('Masih dibatasi hemat baterai'), findsOneWidget);
+    await tester.tap(find.text('Buka pengaturan baterai Titip Mimi'));
+    await tester.pumpAndSettle();
+    expect(calls, contains('batterySettings'));
+    // Kembali dari pengaturan HP: status dicek ulang.
+    power = {'exact': true, 'battery': true};
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('✓ Alarm presisi aktif'), findsOneWidget);
+    expect(find.text('✓ Tidak dibatasi hemat baterai'), findsOneWidget);
+    expect(find.text('Buka pengaturan baterai Titip Mimi'), findsNothing);
   });
 }

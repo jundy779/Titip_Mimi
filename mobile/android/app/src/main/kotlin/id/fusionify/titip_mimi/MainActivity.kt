@@ -44,6 +44,16 @@ class MainActivity : FlutterFragmentActivity() {
                         MimiAlarm.set(this, MimiAlarm.testId, System.currentTimeMillis() + 60000)
                         result.success(null)
                     }
+                    // Status yang menentukan pengingat tepat waktu: alarm presisi dan pengecualian hemat baterai.
+                    "power" -> {
+                        val power = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                        result.success(mapOf("exact" to MimiAlarm.canExact(this), "battery" to power.isIgnoringBatteryOptimizations(packageName)))
+                    }
+                    // Halaman info aplikasi: di sana ada pengaturan baterai (nama menunya beda tiap merek HP).
+                    "batterySettings" -> {
+                        startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null)))
+                        result.success(null)
+                    }
                     "take" -> {
                         val uri = intent.data
                         val id = uri?.takeIf { it.scheme == "mimi" && it.host == "agenda" }?.lastPathSegment
