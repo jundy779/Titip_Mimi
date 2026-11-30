@@ -64,7 +64,10 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    // Hari Ini: kartu surat dengan surat baru.
+    // Hari Ini: ubin Surat membuka kartu surat dengan surat baru.
+    expect(find.text('Surat untukmu 💌'), findsNothing);
+    await tester.tap(find.text('Surat'));
+    await tester.pumpAndSettle();
     expect(find.text('Surat untukmu 💌'), findsOneWidget);
     expect(find.text('Ada 1 surat baru untukmu ♡'), findsOneWidget);
     await tester.tap(find.text('Baca semua'));
@@ -84,6 +87,8 @@ void main() {
     await tester.tap(find.text('Kirim surat'));
     await tester.pumpAndSettle();
     expect(calls['/v1/partner/letters']!.last, {'body': 'Makasih sayang ♡', 'sticker': '☕'});
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
 
     // Agenda: rencana berdua ke agenda pribadi lengkap dengan tempat.
     await tester.tap(find.byIcon(Icons.calendar_month_outlined).first);
@@ -100,6 +105,8 @@ void main() {
 
     // Profil: status pasangan.
     await tester.tap(find.byIcon(Icons.person_outline).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pasangan'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Tersambung dengan Jundy Uji'), findsOneWidget);
     expect(find.text('Putuskan pasangan'), findsOneWidget);

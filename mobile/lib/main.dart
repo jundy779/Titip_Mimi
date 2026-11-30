@@ -663,78 +663,215 @@ class _RoomState extends ConsumerState<Room> {
     }
   }
 
-  Widget profile() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const Text(
-        'Titipanmu tersimpan di HP ini. Sambungkan akun supaya sama dengan web.',
-      ),
-      const SizedBox(height: 16),
-      AccountCard(sync: ref.read(syncProvider), localCount: ref.watch(entriesProvider).length),
-      const Divider(height: 32),
-      CareSettings(
-        prefs: ref.read(prefsProvider),
-        changed: () {
-          final prefs = ref.read(prefsProvider);
-          if (prefs.getBool(reminderPreference) == true) syncDeviceReminders(prefs, ref.read(entriesProvider));
-        },
-      ),
-      const Divider(height: 16),
-      QuietSettings(
-        prefs: ref.read(prefsProvider),
-        sync: ref.read(syncProvider),
-        changed: () {
-          final prefs = ref.read(prefsProvider);
-          if (prefs.getBool(reminderPreference) == true) syncDeviceReminders(prefs, ref.read(entriesProvider));
-        },
-      ),
-      const Divider(height: 32),
-      PartnerSettings(partner: ref.read(partnerProvider)),
-      const Divider(height: 32),
-      PersonalSettings(prefs: ref.read(prefsProvider)),
-      const Divider(height: 32),
-      SwitchListTile(
-        title: const Text('Mode gelap'),
-        value: ref.watch(themeProvider) == ThemeMode.dark,
-        onChanged: (enabled) async {
-          final mode = enabled ? ThemeMode.dark : ThemeMode.light;
-          if (await ref.read(prefsProvider).setString('theme', mode.name) &&
-              mounted) {
-            ref.read(themeProvider.notifier).state = mode;
-          }
-        },
-      ),
-      SwitchListTile(
-        title: const Text('Mimi manja'),
-        subtitle: const Text(
-          'Mimi nyapa sesuai jam, ikut seneng, dan minta dielus. Kalau dimatikan, kabar simpan dan pengingat tetap ada.',
+  // Lembar bawah untuk fitur Hari Ini: layar utama cukup satu layar, isinya dibuka saat perlu.
+  Future<void> openSheet(Widget Function() body) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (sheet) => ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * .88),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(18, 0, 18, 24 + MediaQuery.viewInsetsOf(sheet).bottom),
+            child: body(),
+          ),
         ),
-        value: ref.watch(manjaProvider),
-        onChanged: (enabled) async {
-          if (await ref.read(prefsProvider).setBool(manjaKey, enabled) &&
-              mounted) {
-            ref.read(manjaProvider.notifier).state = enabled;
-            if (enabled) {
-              say('pet');
-            } else {
-              bubbleTimer?.cancel();
-              setState(() => bubble = null);
-            }
-          }
-        },
-      ),
-      const ListTile(
-        title: Text('Google Kalender'),
-        subtitle: Text(
-          'Belum terhubung. Impor dan kirim manual tersedia di web.',
+      );
+
+  // Halaman kecil untuk tiap pengaturan Profil. Isi memakai ref milik halaman itu supaya ikut berubah.
+  void openSetting(String title, Widget Function(WidgetRef r) body) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: Text(title)),
+            body: JournalPaper(
+              child: Consumer(
+                builder: (ctx, r, child) => Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 800),
+                    child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 32), children: [body(r)]),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
+      );
+
+  void resyncReminders() {
+    final prefs = ref.read(prefsProvider);
+    if (prefs.getBool(reminderPreference) == true) syncDeviceReminders(prefs, ref.read(entriesProvider));
+  }
+
+  void openReminders() => openSetting(
+        'Pengingat dan jam tenang',
+        (r) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          DeviceReminderSettings(prefs: r.read(prefsProvider), entries: r.watch(entriesProvider)),
+          const Divider(height: 32),
+          CareSettings(prefs: r.read(prefsProvider), changed: resyncReminders),
+          const Divider(height: 16),
+          QuietSettings(prefs: r.read(prefsProvider), sync: r.read(syncProvider), changed: resyncReminders),
+        ]),
+      );
+
+  List<(IconData, String, String, VoidCallback)> get settings => [
+        (Icons.account_circle_outlined, 'Akun dan sinkron', 'Sambungkan akun, samakan dengan web', () => openSetting(
+              'Akun dan sinkron',
+              (r) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Titipanmu tersimpan di HP ini. Sambungkan akun supaya sama dengan web.'),
+                const SizedBox(height: 16),
+                AccountCard(sync: r.read(syncProvider), localCount: r.watch(entriesProvider).length),
+              ]),
+            )),
+        (Icons.notifications_none, 'Pengingat dan jam tenang', 'Notifikasi HP, jaga diri, jam tenang', openReminders),
+        (Icons.favorite_border, 'Pasangan', 'Surat dan rencana berdua', () => openSetting('Pasangan', (r) => PartnerSettings(partner: r.read(partnerProvider)))),
+        (Icons.palette_outlined, 'Tampilan dan Mimi manja', 'Mode gelap, sapaan Mimi', () => openSetting(
+              'Tampilan dan Mimi manja',
+              (r) => Column(children: [
+                SwitchListTile(
+                  title: const Text('Mode gelap'),
+                  value: r.watch(themeProvider) == ThemeMode.dark,
+                  onChanged: (enabled) async {
+                    final mode = enabled ? ThemeMode.dark : ThemeMode.light;
+                    if (await r.read(prefsProvider).setString('theme', mode.name) && mounted) {
+                      r.read(themeProvider.notifier).state = mode;
+                    }
+                  },
+                ),
+                SwitchListTile(
+                  title: const Text('Mimi manja'),
+                  subtitle: const Text(
+                    'Mimi nyapa sesuai jam, ikut seneng, dan minta dielus. Kalau dimatikan, kabar simpan dan pengingat tetap ada.',
+                  ),
+                  value: r.watch(manjaProvider),
+                  onChanged: (enabled) async {
+                    if (await r.read(prefsProvider).setBool(manjaKey, enabled) && mounted) {
+                      r.read(manjaProvider.notifier).state = enabled;
+                      if (enabled) {
+                        say('pet');
+                      } else {
+                        bubbleTimer?.cancel();
+                        setState(() => bubble = null);
+                      }
+                    }
+                  },
+                ),
+              ]),
+            )),
+        (Icons.contact_phone_outlined, 'Kontak dan ulang tahun', 'WhatsApp Jundy, ulang tahunmu', () => openSetting('Kontak dan ulang tahun', (r) => PersonalSettings(prefs: r.read(prefsProvider)))),
+        (Icons.send_outlined, 'Telegram dan kalender', 'Yang diatur dari web', () => openSetting(
+              'Telegram dan kalender',
+              (_) => const Column(children: [
+                ListTile(
+                  title: Text('Telegram'),
+                  subtitle: Text('Hubungkan dari Profil di web. Setelah akun tersambung di sini, foto nota dan pesan yang kamu kirim ke Mimi di Telegram ikut muncul di Koleksi.'),
+                ),
+                ListTile(
+                  title: Text('Google Kalender'),
+                  subtitle: Text('Belum terhubung. Impor dan kirim manual tersedia di web.'),
+                ),
+              ]),
+            )),
+      ];
+
+  Widget profile() => Card(
+        child: Column(children: [
+          for (final (icon, title, hint, open) in settings)
+            ListTile(
+              leading: Icon(icon),
+              title: Text(title),
+              subtitle: Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: open,
+            ),
+        ]),
+      );
+
+  // Kartu Sekarang: agenda terdekat hari ini dan kemajuannya.
+  Widget nowCard(List<Entry> today) {
+    final open = today.where((e) => !e.done).toList();
+    final done = today.length - open.length;
+    final text = Theme.of(context).textTheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Sekarang', style: text.titleMedium),
+          if (open.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(today.isEmpty ? 'Belum ada agenda hari ini.' : 'Semua agenda hari ini sudah beres ♡'),
+            )
+          else
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(open.first.title, style: text.titleLarge),
+              subtitle: Text([stamp(context, open.first.time!), if (open.length > 1) '+${open.length - 1} agenda lain'].join(' · ')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => detail(open.first),
+            ),
+          if (today.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            LinearProgressIndicator(value: done / today.length, borderRadius: BorderRadius.circular(4)),
+            const SizedBox(height: 4),
+            Text('$done dari ${today.length} selesai', style: text.labelMedium),
+          ],
+        ]),
       ),
-      const ListTile(
-        title: Text('Telegram'),
-        subtitle: Text('Hubungkan dari Profil di web. Setelah akun tersambung di sini, foto nota dan pesan yang kamu kirim ke Mimi di Telegram ikut muncul di Koleksi.'),
-      ),
-    ],
-  );
+    );
+  }
+
+  Widget tile(Widget icon, String label, VoidCallback onTap) => Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              icon,
+              const SizedBox(height: 4),
+              Text(label, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+        ),
+      );
+
+  Widget dayTiles() {
+    final prefs = ref.read(prefsProvider), partner = ref.read(partnerProvider);
+    const emoji = TextStyle(fontSize: 24);
+    return GridView.count(
+      crossAxisCount: 3,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 8,
+      crossAxisSpacing: 8,
+      childAspectRatio: 1.3,
+      children: [
+        tile(const Text('✅', style: emoji), 'To-Do', () => openSheet(() => DailyList(prefs: prefs))),
+        tile(const Text('🎒', style: emoji), 'Cek keluar', () => openSheet(() => OutCard(prefs: prefs, onAllPacked: () => say('task')))),
+        tile(const Text('✦', style: emoji), 'Bangga', () => openSheet(() => ProudCard(prefs: prefs, onWin: () => say('allDone')))),
+        tile(
+          ListenableBuilder(
+            listenable: partner,
+            builder: (ctx, child) => Badge(isLabelVisible: partner.unread > 0, child: const Text('💌', style: emoji)),
+          ),
+          'Surat',
+          () => openSheet(() => ListenableBuilder(
+                listenable: partner,
+                builder: (ctx, child) => partner.sync.signedIn && partner.paired
+                    ? LetterCard(partner: partner)
+                    : const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Text('Surat untukmu 💌\nSambungkan pasangan di Profil > Pasangan dulu, nanti surat dari Jundy muncul di sini ♡'),
+                      ),
+              )),
+        ),
+        tile(const Text('🌿', style: emoji), 'Ruang lega', () => openLega(context, prefs, say)),
+        tile(const Text('🧶', style: emoji), 'Main', () => openKamar(context, ref.read(syncProvider))),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final entries = ref.watch(entriesProvider), now = DateTime.now();
@@ -743,7 +880,7 @@ class _RoomState extends ConsumerState<Room> {
     final agenda = entries.where((e) => e.time != null).toList()
       ..sort((a, b) => a.time!.compareTo(b.time!));
     final rows = switch (widget.index) {
-      0 => agenda.where((e) => !e.done && DateUtils.isSameDay(e.time, now)),
+      0 => const <Entry>[],
       1 => entries.where(
         (e) =>
             (filter == 'Semua' || filter == e.kind) &&
@@ -872,7 +1009,6 @@ class _RoomState extends ConsumerState<Room> {
                           Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(celebrate))),
                         if (widget.index == 0)
                           CareBanner(prefs: ref.read(prefsProvider), now: now, changed: () => setState(() {})),
-                        if (widget.index == 0) LetterCard(partner: ref.read(partnerProvider)),
                         if (widget.index == 2)
                           TogetherSection(partner: ref.read(partnerProvider), addEntry: ref.read(entriesProvider.notifier).put),
                         if (due.isNotEmpty)
@@ -912,29 +1048,26 @@ class _RoomState extends ConsumerState<Room> {
                             ),
                           ),
                         if (widget.index == 3)
-                          Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: profile(),
-                            ),
-                          )
+                          profile()
                         else ...[
                           if (widget.index == 0) ...[
-                            DailyList(prefs: ref.read(prefsProvider)),
+                            nowCard(agenda.where((e) => DateUtils.isSameDay(e.time, now)).toList()),
+                            const SizedBox(height: 8),
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
                               children: [
                                 for (final (kind, label) in const [
-                                  ('Catatan', 'Tulis catatan'),
-                                  ('Agenda', 'Buat agenda'),
-                                  ('Akun', 'Simpan akun'),
+                                  ('Catatan', 'Catatan'),
+                                  ('Agenda', 'Agenda'),
+                                  ('Akun', 'Akun'),
                                 ])
                                   ActionChip(
                                     avatar: JournalStyle.forKind(
                                       kind,
                                     ).sticker(24),
                                     label: Text(label),
+                                    tooltip: 'Titip ${label.toLowerCase()}',
                                     backgroundColor: JournalStyle.forKind(
                                       kind,
                                     ).color(context),
@@ -945,23 +1078,10 @@ class _RoomState extends ConsumerState<Room> {
                                   label: const Text('Tumpahkan pikiran'),
                                   onPressed: dump,
                                 ),
-                                ActionChip(
-                                  avatar: const Text('🌿'),
-                                  label: const Text('Ruang lega'),
-                                  onPressed: () => openLega(context, ref.read(prefsProvider), say),
-                                ),
-                                ActionChip(
-                                  avatar: const Text('🧶'),
-                                  label: const Text('Kamar Mimi'),
-                                  onPressed: () => openKamar(context, ref.read(syncProvider)),
-                                ),
                               ],
                             ),
-                            const SizedBox(height: 8),
-                            OutCard(prefs: ref.read(prefsProvider), onAllPacked: () => say('task')),
-                            ProudCard(prefs: ref.read(prefsProvider), onWin: () => say('allDone')),
-                            const SizedBox(height: 16),
-                            const Text('Agenda hari ini'),
+                            const SizedBox(height: 12),
+                            dayTiles(),
                           ],
                           if (widget.index == 1) ...[
                             TextField(
@@ -1021,8 +1141,15 @@ class _RoomState extends ConsumerState<Room> {
                               excludeFromSemantics: true,
                             ),
                           if (widget.index == 2)
-                            DeviceReminderSettings(prefs: ref.read(prefsProvider), entries: entries),
-                          if (rows.isEmpty)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: openReminders,
+                                icon: const Icon(Icons.notifications_none),
+                                label: const Text('Atur pengingat'),
+                              ),
+                            ),
+                          if (rows.isEmpty && widget.index != 0)
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 24),
                               child: Text(

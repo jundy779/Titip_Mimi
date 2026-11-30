@@ -41,6 +41,10 @@ void main() {
 
   testWidgets('Hari Ini: cek sebelum keluar dan dinding bangga', (tester) async {
     final prefs = await boot(tester);
+    // Hari Ini muat satu layar: fitur dibuka dari ubin ke lembar bawah.
+    expect(find.text('Sekarang'), findsOneWidget);
+    expect(find.text('0 dari 4 sudah dibawa'), findsNothing);
+    await tap(tester, find.text('Cek keluar'));
     expect(find.text('0 dari 4 sudah dibawa'), findsOneWidget);
     for (final item in defaultOut) {
       await tap(tester, find.widgetWithText(CheckboxListTile, item));
@@ -53,6 +57,9 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Tambah barang'), 'Payung');
     await tap(tester, find.byTooltip('Tambah barang'));
     expect(find.text('4 dari 5 sudah dibawa'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Bangga'));
 
     expect(find.text('Minggu ini baru mulai. Satu langkah kecil juga dihitung, ya ♡'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Kemenangan kecil hari ini'), 'Berani bilang tidak');
@@ -127,6 +134,7 @@ void main() {
     final prefs = await boot(tester);
     await tester.tap(find.byIcon(Icons.person_outline).first);
     await tester.pumpAndSettle();
+    await tap(tester, find.text('Pengingat dan jam tenang'));
     await tap(tester, find.text('Jam tenang'));
     expect(readQuiet(prefs.getString(quietKey)), (start: 1320, end: 360));
     expect(find.text('Mulai 22.00'), findsOneWidget);

@@ -72,17 +72,36 @@ void main() {
     final prefs = await boot(tester);
     await tester.tap(find.byIcon(Icons.person_outline).first);
     await tester.pumpAndSettle();
-    expect(find.text('Akun Titip Mimi'), findsOneWidget);
-    expect(find.text('Sambungkan'), findsOneWidget);
+    // Profil berupa daftar menu; tiap pengaturan punya halaman sendiri.
+    for (final menu in ['Akun dan sinkron', 'Pengingat dan jam tenang', 'Pasangan', 'Tampilan dan Mimi manja', 'Kontak dan ulang tahun', 'Telegram dan kalender']) {
+      expect(find.text(menu), findsOneWidget);
+    }
+    expect(find.text('Akun Titip Mimi'), findsNothing);
+    Future<void> open(String menu) async {
+      await tester.tap(find.text(menu));
+      await tester.pumpAndSettle();
+    }
+    Future<void> back(String inside) async {
+      Navigator.of(tester.element(find.text(inside).first)).pop();
+      await tester.pumpAndSettle();
+    }
+    await open('Pengingat dan jam tenang');
     expect(find.text('Jaga diri'), findsOneWidget);
+    await tester.ensureVisible(find.text('Minum air'));
     await tester.tap(find.text('Minum air'));
     await tester.pumpAndSettle();
     expect(readCareSettings(prefs.getString(careSettingsKey))['water'], isFalse);
+    await back('Jaga diri');
+    await open('Kontak dan ulang tahun');
     expect(find.text('Ulang tahunmu'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Nomor WhatsApp Jundy'), '0812-3456-7890');
     await tester.tap(find.text('Simpan kontak'));
     await tester.pumpAndSettle();
     expect(prefs.getString(jundyWaKey), '6281234567890');
+    await back('Ulang tahunmu');
+    await open('Akun dan sinkron');
+    expect(find.text('Akun Titip Mimi'), findsOneWidget);
+    expect(find.text('Sambungkan'), findsOneWidget);
     // Alamat server tanpa https ditolak sebelum menghubungi apa pun.
     await tester.enterText(find.widgetWithText(TextField, 'Alamat server'), 'http://mimi.contoh.id');
     await tester.enterText(find.widgetWithText(TextField, 'Kode dari web'), 'ABCD2345');
