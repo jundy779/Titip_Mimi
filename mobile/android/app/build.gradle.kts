@@ -25,11 +25,22 @@ android {
         versionName = flutter.versionName
     }
 
+    // Kunci rilis datang dari CI (rahasia repo). Tanpa itu, APK ditandatangani kunci debug.
+    val releaseKey = System.getenv("MIMI_KEYSTORE")?.takeIf { it.isNotBlank() }
+    signingConfigs {
+        if (releaseKey != null) {
+            create("release") {
+                storeFile = file(releaseKey)
+                storePassword = System.getenv("MIMI_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MIMI_KEY_ALIAS")
+                keyPassword = System.getenv("MIMI_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseKey != null) "release" else "debug")
             // ML Kit hanya memakai pengenal huruf Latin; paket bahasa lain sengaja tidak ikut.
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

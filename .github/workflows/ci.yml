@@ -37,6 +37,10 @@ jobs:
 
   flutter:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # menerbitkan APK ke Releases
+    env:
+      HAS_KEY: ${{ secrets.MIMI_KEYSTORE_BASE64 != '' }}
     defaults:
       run:
         working-directory: mobile
@@ -79,13 +83,41 @@ jobs:
           name: titip-mimi-debug-apk
           path: mobile/build/app/outputs/flutter-apk/app-debug.apk
       # APK untuk dipasang di HP Iqlima: rilis (lebih ringan dan cepat), alamat server sudah terisi.
+      # Kunci tanda tangan tetap (rahasia repo) supaya APK baru bisa dipasang menimpa yang lama.
+      - name: Siapkan kunci tanda tangan
+        if: env.HAS_KEY == 'true'
+        env:
+          KEY_B64: ${{ secrets.MIMI_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/mimi.jks"
+          echo "MIMI_KEYSTORE=$RUNNER_TEMP/mimi.jks" >> "$GITHUB_ENV"
       - name: Build Android (rilis untuk dipasang)
-        run: flutter build apk --release --dart-define=MIMI_API=https://mimi.iqlimafasha.my.id
+        env:
+          MIMI_KEYSTORE_PASSWORD: ${{ secrets.MIMI_KEYSTORE_PASSWORD }}
+          MIMI_KEY_ALIAS: ${{ secrets.MIMI_KEY_ALIAS }}
+          MIMI_KEY_PASSWORD: ${{ secrets.MIMI_KEY_PASSWORD }}
+        run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=MIMI_API=https://mimi.iqlimafasha.my.id
       - uses: actions/upload-artifact@v6
         with:
           name: titip-mimi-apk
           path: mobile/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
+      # Setiap push ke main: APK masuk GitHub Releases, tautan unduh tetap dan tidak kedaluwarsa.
+      - name: Terbitkan APK ke Releases
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="hp-${{ github.run_number }}"
+          cp build/app/outputs/flutter-apk/app-release.apk "ruang-iqlima-$tag.apk"
+          {
+            echo "Aplikasi Ruang Iqlima untuk Android, build ${{ github.run_number }}."
+            echo
+            echo "Perubahan terakhir: $(git log -1 --pretty=%s)"
+            echo
+            if [ "$HAS_KEY" = "true" ]; then echo "Bisa dipasang menimpa versi sebelumnya."; else echo "Masih memakai kunci debug: kalau gagal menimpa, hapus aplikasi lama dulu (titipan yang sudah sinkron ke akun tetap aman)."; fi
+          } > notes.md
+          gh release create "$tag" "ruang-iqlima-$tag.apk" --target "$GITHUB_SHA" --title "Aplikasi HP #${{ github.run_number }}" --notes-file notes.md --latest
 
   # iPhone: hanya memastikan kode Swift, plugin (ML Kit, mikrofon, kamera) dan pengaturan
   # proyek bisa dikompilasi. Tanpa tanda tangan, jadi hasilnya tidak bisa dipasang.

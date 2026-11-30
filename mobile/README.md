@@ -15,3 +15,23 @@ flutter run
 ```
 
 GitHub Actions (`.github/workflows/ci.yml`) menjalankan analisis, tes, dan build APK debug di setiap push; APK-nya bisa diunduh dari halaman run. Build Android lokal memerlukan Android SDK. CI juga membangun iOS tanpa tanda tangan di macOS untuk memastikan kodenya terkompilasi. Memasang di iPhone tetap memerlukan Mac dengan Xcode dan Apple ID. Target minimal iOS 15.0 karena ML Kit. Untuk distribusi diperlukan identitas dan konfigurasi signing pemilik.
+
+## Unduh APK dari GitHub Releases
+
+Setiap push ke `main` yang lulus CI menerbitkan APK rilis di tab **Releases** dengan tag `hp-<nomor build>`. Tautan "latest" selalu menunjuk build terbaru.
+
+Supaya APK baru bisa dipasang menimpa yang lama, tanda tangannya harus selalu sama. Buat kunci sekali di komputer sendiri, simpan cadangannya, lalu isi empat rahasia repo (Settings > Secrets and variables > Actions):
+
+```sh
+keytool -genkeypair -v -keystore mimi.jks -alias mimi -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 mimi.jks   # tempel hasilnya ke MIMI_KEYSTORE_BASE64
+```
+
+| Rahasia | Isi |
+|---|---|
+| `MIMI_KEYSTORE_BASE64` | hasil base64 file `mimi.jks` |
+| `MIMI_KEYSTORE_PASSWORD` | kata sandi keystore |
+| `MIMI_KEY_ALIAS` | `mimi` |
+| `MIMI_KEY_PASSWORD` | kata sandi kunci (boleh sama) |
+
+Kunci yang hilang berarti aplikasi harus dihapus lalu dipasang ulang. Jangan commit `mimi.jks`. Tanpa rahasia ini APK tetap terbit, tapi ditandatangani kunci debug yang berganti tiap build.
