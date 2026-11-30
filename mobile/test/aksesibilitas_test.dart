@@ -10,7 +10,7 @@ import 'package:titip_mimi/main.dart';
 // dengan huruf normal, 1,3× dan 2×. Diperiksa: tidak ada yang meluber (overflow),
 // area sentuh minimal 48 dp, tombol berlabel untuk pembaca layar, dan kontras teks.
 // Mode laporan (AUDIT_LAPOR=1) mencetak semua temuan tanpa menggagalkan tes.
-const report = bool.fromEnvironment('AUDIT_LAPOR', defaultValue: true);
+const report = bool.fromEnvironment('AUDIT_LAPOR');
 
 void main() {
   final now = DateTime.now();
