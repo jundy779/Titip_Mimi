@@ -13,7 +13,7 @@
         "Nodejs 22": "ghcr.io/pelican-eggs/yolks:nodejs_22"
     },
     "file_denylist": [],
-    "startup": "bash deploy/ptero/start.sh",
+    "startup": "SERVER_PORT={{SERVER_PORT}} bash deploy/ptero/start.sh",
     "config": {
         "files": "{}",
         "startup": "{\"done\": \"\\\"started\\\":true\"}",

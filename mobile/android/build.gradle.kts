@@ -18,6 +18,13 @@ subprojects {
 subprojects {
     project.evaluationDependsOn(":app")
 }
+// Lint rilis di beberapa plugin (file_selector_android) membuat lint AGP 9 crash. Analisis kode
+// tetap dijalankan lewat `flutter analyze` dan tes di CI.
+subprojects {
+    tasks.configureEach {
+        if (name.startsWith("lintVital")) enabled = false
+    }
+}
 
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
