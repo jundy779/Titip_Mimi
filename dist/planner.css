@@ -882,3 +882,43 @@ dialog #form > .row:last-child, .iqlima-dialog .row:last-child {
 .push-tg { display:flex; gap:.5rem; align-items:flex-start; margin:.4rem 0; }
 .push-tg[hidden] { display:none; }
 .push-tg input { width:1.3rem; height:1.3rem; margin-top:.15rem; flex:none; }
+
+/* Hari Ini ringkas: muat satu layar HP. Fitur harian dibuka sebagai lembar, tidak ditumpuk. */
+.journal { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); grid-template-areas:'intro now' 'actions daily'; }
+.now-card { grid-area:now; }
+.now-card .next p { margin:.35rem 0 0; }
+.now-letter[hidden] { display:none; }
+.now-letter { display:block; width:100%; margin-top:.75rem; text-align:left; border-radius:var(--mimi-radius-field); background:var(--mimi-journal-rose); color:var(--ink); font-weight:600; }
+.journal-actions { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.daily-tiles { grid-area:daily; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(.45rem,1.5vw,.8rem); }
+.daily-tiles :is(button,a) {
+  position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem;
+  min-height:4.5rem; padding:.45rem .3rem; border-radius:18px; border:1px solid var(--line);
+  background:var(--mimi-surface-container); color:var(--ink); font:inherit; font-size:.875rem; font-weight:600; line-height:1.2; text-align:center; text-decoration:none;
+}
+.daily-tiles img { width:2.5rem; height:auto; }
+.daily-tiles .has-new::after { content:''; position:absolute; top:.45rem; right:.55rem; width:.6rem; height:.6rem; border-radius:50%; background:var(--mimi-primary); box-shadow:0 0 0 2px var(--mimi-surface-container); }
+.daily-tiles :is(button,a):focus-visible { outline:3px solid var(--mimi-primary); outline-offset:2px; }
+@media (hover:hover) { .daily-tiles :is(button,a):hover { border-color:var(--mimi-primary); } }
+
+.day-sheet { position:relative; width:min(34rem,calc(100vw - 2rem)); border:1px solid var(--line); border-top:4px solid var(--mimi-journal-rose); border-radius:var(--mimi-radius-card); padding:1.25rem; background:var(--mimi-surface-container); color:var(--ink); }
+.day-sheet::backdrop { background:rgb(43 23 38 / .52); }
+.day-sheet h2 { margin:0 2.5rem .75rem 0; font:600 1.25rem/1.3 Georgia,serif; }
+.day-sheet .sheet-close { position:absolute; top:.6rem; right:.6rem; width:44px; height:44px; padding:0; border-radius:50%; font-size:1.4rem; line-height:1; background:transparent; color:var(--mimi-on-surface-variant); }
+.day-sheet .mimi-list { border:0; padding:0; background:none; box-shadow:none; }
+.day-sheet .list-heading { padding-right:2.5rem; }
+@media (min-width:601px) and (max-width:860px) {
+  .journal { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:'intro intro' 'now now' 'actions daily'; }
+}
+@media (max-width:600px) {
+  .journal { grid-template-columns:minmax(0,1fr); grid-template-areas:'intro' 'now' 'actions' 'daily'; }
+  .journal .intro { gap:.5rem 1rem; }
+  .journal-actions { gap:.45rem; }
+  .journal-actions button { padding:.45rem .25rem; font-size:.8125rem; }
+  .journal-actions img { width:2.4rem; }
+  .now-card { padding:.85rem 1rem; }
+  .day-sheet[open] { width:100%; max-width:none; margin:auto 0 0; border-radius:24px 24px 0 0; padding-bottom:max(1.25rem,env(safe-area-inset-bottom)); max-height:88dvh; overflow:auto; }
+}
+@media (max-width:600px) and (prefers-reduced-motion:no-preference) {
+  .day-sheet[open] { animation:detail-rise 180ms ease-out; }
+}

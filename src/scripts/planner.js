@@ -44,7 +44,9 @@ if(jump)history.replaceState(null,'',location.pathname+location.search);
 let today=new Date(), day=localDay(today);
 let visitState={enabled:true,lastVisit:'',pets:0};
 try{visitState=visit(localStorage).state}catch{}
-try{items=JSON.parse(localStorage.getItem(key)||'null')||[{title:'Ambil jahitan',note:'Bawa nota waktu mengambil pesanan.',time:day+'T16:00',done:false,demo:true},{title:'Undangan syukuran',note:'Contoh undangan di koleksi Iqlima.',time:'',done:false,demo:true}]}catch{items=[]}
+// Tanpa titipan contoh: ruang Iqlima mulai kosong. Contoh lama yang belum pernah diubah
+// (masih bertanda demo) ikut dibersihkan; contoh yang sudah diubah sudah kehilangan tanda itu.
+try{items=(JSON.parse(localStorage.getItem(key)||'[]')||[]).filter(item=>!item.demo)}catch{items=[]}
 function make(tag,txt){const n=document.createElement(tag);n.textContent=txt;return n}
 function identifyReminders(entries) {
   return entries.map(entry => entry.time && !entry.reminderId ?
@@ -463,11 +465,6 @@ function vaultLine(id){
   else if(v.hint)p.append(make('small',v.hint));
   return p;
 }
-function gallery(node,rows){
- node.replaceChildren();node.className='tiles';
- if(!rows.length)node.append(make('p','Belum ada titipan yang cocok.'));
- for(const x of rows){const tile=make('button','');tile.className='tile';if(art(x)){const im=new Image();im.src=art(x);im.alt='';tile.append(im)}else{tile.append(make('span',kinds[kindOf(x)]))}tile.append(make('b',x.title));if(x.identity)tile.append(make('small',x.identity));tile.onclick=()=>detail(x);node.append(tile)}
-}
 const iqlimaApi={
   addItems:fresh=>{if(!save([...fresh,...items]))return false;render();return true},
   notice:text=>{el('notice').textContent=text},
@@ -517,8 +514,20 @@ function home(p){
  const next=p.querySelector('.next');
  if(first){const info=make('div','');info.append(make('small',first.allDay?'Seharian':first.time.slice(11,16)),make('h3',first.title));next.append(info);
  const open=make('button',art(first)?'Lihat nota':'Lihat agenda');if(art(first)){const img=new Image();img.src=art(first);img.alt='';open.prepend(img)}open.onclick=()=>detail(first);next.append(open)}else next.append(make('p',scheduled.length?'Semua agenda hari ini sudah beres ♡':'Belum ada agenda hari ini.'));
- p.querySelector('.all').onclick=()=>{tab='Koleksi';selectedKind='';search='';render()};
- gallery(p.querySelector('.previews'),items.slice(0,2).reverse())
+ mountSheets(p);
+}
+// Lembar Hari Ini: dibuka dari pintasan, ditutup lewat ×, Escape, atau ketuk di luar lembar.
+function mountSheets(p){
+ for(const tile of p.querySelectorAll('[data-open-sheet]')){
+   tile.onclick=()=>{const sheet=p.querySelector(`dialog[data-sheet="${tile.dataset.openSheet}"]`);if(sheet&&!sheet.open)sheet.showModal()};
+ }
+ for(const sheet of p.querySelectorAll('dialog.day-sheet')){
+   sheet.querySelector('[data-close-sheet]').onclick=()=>sheet.close();
+   sheet.addEventListener('click',event=>{if(event.target===sheet)sheet.close()});
+   sheet.addEventListener('close',()=>p.querySelector(`[data-open-sheet="${sheet.dataset.sheet}"]`)?.focus());
+ }
+ const letter=p.querySelector('[data-now-letter]');
+ if(letter)letter.onclick=()=>p.querySelector('dialog[data-sheet="letters"]')?.showModal();
 }
 
 el('cancel').onclick=()=>el('box').close();

@@ -6,10 +6,23 @@ import write from '../../assets/mimi/v1/write.webp';
 import planner from '../../assets/mimi/v1/planner.webp';
 import privacy from '../../assets/mimi/v1/privacy.webp';
 import letter from '../../assets/mimi/v1/letter.webp';
+import done from '../../assets/mimi/v1/done.webp';
+import remind from '../../assets/mimi/v1/remind.webp';
+import celebrate from '../../assets/mimi/v1/celebrate.webp';
+import linked from '../../assets/mimi/v1/linked.webp';
+import sleep from '../../assets/mimi/v1/sleep.webp';
+// Hari Ini dibuat muat satu layar HP: sapaan, kartu Sekarang, lalu dua baris pintasan.
+// Fitur harian dibuka sebagai lembar dari bawah, bukan ditumpuk ke bawah halaman.
 const shortcuts = [
-  {kind:'note', label:'Tulis catatan', art:write},
-  {kind:'agenda', label:'Buat agenda', art:planner},
-  {kind:'account', label:'Simpan akun', art:privacy}
+  {kind:'note', label:'Catatan', art:write},
+  {kind:'agenda', label:'Agenda', art:planner},
+  {kind:'account', label:'Akun', art:privacy}
+];
+const daily = [
+  {sheet:'todo', label:'To-Do', art:done},
+  {sheet:'out', label:'Cek keluar', art:remind},
+  {sheet:'proud', label:'Bangga', art:celebrate},
+  {sheet:'letters', label:'Surat', art:linked},
 ];
 ---
 <div class="spread journal">
@@ -22,39 +35,53 @@ const shortcuts = [
     <p id="pet-status" class="visually-hidden" role="status"></p>
     <button class="primary quick">Titip sesuatu</button>
   </section>
-  <div class="journal-actions" role="group" aria-label="Pintasan titipan">
+  <section class="sheet agenda now-card" aria-labelledby="now-heading">
+    <h2 id="now-heading">Sekarang</h2>
+    <div class="next"></div>
+    <div class="day-progress" hidden><p></p><progress aria-label="Agenda hari ini yang sudah selesai"></progress></div>
+    <button type="button" class="now-letter" data-now-letter hidden></button>
+  </section>
+  <div class="journal-actions" role="group" aria-label="Titip cepat">
     {shortcuts.map(({kind,label,art}) => <button type="button" data-capture-kind={kind}>
       <Image src={art} width={88} height={88} alt="" /><span>{label}</span>
     </button>)}
-    <button type="button" data-dump><Image src={letter} width={88} height={88} alt="" /><span>Tumpahkan pikiran</span></button>
+    <button type="button" data-dump><Image src={letter} width={88} height={88} alt="" /><span>Tumpahkan</span></button>
   </div>
-  <section class="sheet agenda">
-    <h2>Agenda hari ini</h2>
-    <div class="next"></div>
-    <div class="day-progress" hidden><p></p><progress aria-label="Agenda hari ini yang sudah selesai"></progress></div>
-  </section>
-  <DailyList />
-  <a class="mimi-play-link" href="/kamar-mimi.html">
-    <span class="mimi-play-art"><Image src={welcome} width={88} height={88} alt="" /></span>
-    <span>Main sama Mimi</span>
-    <span class="mimi-play-arrow" aria-hidden="true">→</span>
-  </a>
-  <section class="iqlima-cards" aria-label="Teman harian">
-    <article class="sheet out-card" data-out>
-      <h2>Cek sebelum keluar</h2>
+  <div class="daily-tiles" role="group" aria-label="Teman harian">
+    {daily.map(({sheet,label,art}) => <button type="button" data-open-sheet={sheet} aria-haspopup="dialog">
+      <Image src={art} width={88} height={88} alt="" /><span>{label}</span>
+    </button>)}
+    <button type="button" data-lega aria-haspopup="dialog"><Image src={sleep} width={88} height={88} alt="" /><span>Ruang lega</span></button>
+    <a class="tile-link" href="/kamar-mimi.html"><Image src={welcome} width={88} height={88} alt="" /><span>Main</span></a>
+  </div>
+
+  <dialog class="day-sheet" data-sheet="todo" aria-labelledby="list-heading">
+    <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup To-Do List">×</button>
+    <DailyList />
+  </dialog>
+  <dialog class="day-sheet" data-sheet="out" aria-labelledby="out-heading">
+    <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup cek sebelum keluar">×</button>
+    <article class="out-card" data-out>
+      <h2 id="out-heading">Cek sebelum keluar</h2>
       <p data-out-status role="status"></p>
       <div data-out-list></div>
       <form class="mini-add"><input aria-label="Tambah barang yang perlu dibawa" placeholder="Tambah, misalnya payung" maxlength="40" /><button>Tambah</button></form>
     </article>
-    <article class="sheet proud-card" data-proud>
-      <h2>Dinding bangga <span class="leo-mark" aria-hidden="true">♌</span></h2>
+  </dialog>
+  <dialog class="day-sheet" data-sheet="proud" aria-labelledby="proud-heading">
+    <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup dinding bangga">×</button>
+    <article class="proud-card" data-proud>
+      <h2 id="proud-heading">Dinding bangga <span class="leo-mark" aria-hidden="true">♌</span></h2>
       <p data-proud-stats></p>
       <p class="muted" data-proud-praise></p>
       <ul data-proud-list></ul>
       <form class="mini-add"><input aria-label="Kemenangan kecil hari ini" placeholder="Hari ini aku berhasil…" maxlength="120" /><button>Catat</button></form>
     </article>
-    <article class="sheet letter-card" data-letters>
-      <h2>Surat untukmu <span aria-hidden="true">💌</span></h2>
+  </dialog>
+  <dialog class="day-sheet" data-sheet="letters" aria-labelledby="letters-heading">
+    <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup surat">×</button>
+    <article class="letter-card" data-letters>
+      <h2 id="letters-heading">Surat untukmu <span aria-hidden="true">💌</span></h2>
       <p data-letter-status role="status"></p>
       <p class="letter-latest" data-letter-latest hidden></p>
       <div class="letter-actions">
@@ -62,15 +89,5 @@ const shortcuts = [
         <button type="button" class="quiet" data-letter-write>Tulis surat</button>
       </div>
     </article>
-    <article class="sheet lega-card">
-      <h2>Ruang lega</h2>
-      <p>Tempat menaruh yang berat-berat. Cuma buat kamu, nggak ikut sinkron.</p>
-      <button type="button" data-lega>Buka ruang lega</button>
-    </article>
-  </section>
-  <section class="sheet shelf">
-    <div class="row"><h2>Koleksi</h2><button class="all">Lihat semua</button></div>
-    <div class="previews"></div>
-  </section>
+  </dialog>
 </div>
-

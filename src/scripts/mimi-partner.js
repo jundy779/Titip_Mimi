@@ -65,6 +65,11 @@ export function createPartner({ sync, notify, addItems }) {
     if (latest) { quote.replaceChildren(make('span', latest.sticker + ' ', 'letter-sticker'), document.createTextNode(latest.body.length > 140 ? latest.body.slice(0, 140) + '…' : latest.body)); }
     el.querySelector('[data-letter-open]').hidden = !list.length;
     el.classList.toggle('has-new', unread.length > 0);
+    // Di Hari Ini, surat baru juga muncul di kartu Sekarang dan sebagai titik di pintasan Surat.
+    const page = el.closest('.journal');
+    page?.querySelector('[data-open-sheet="letters"]')?.classList.toggle('has-new', unread.length > 0);
+    const now = page?.querySelector('[data-now-letter]');
+    if (now) { now.hidden = !unread.length; now.textContent = unread.length ? `💌 Ada ${unread.length} surat baru untukmu` : ''; }
   }
   async function openLetters() {
     const box = dialog('Surat untukmu ♡', 'letters');
