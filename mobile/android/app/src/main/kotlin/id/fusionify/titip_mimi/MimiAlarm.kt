@@ -13,6 +13,74 @@ class MimiAlarm : BroadcastReceiver() {
         const val actionDone = "id.fusionify.titip_mimi.DONE"
         const val actionSnooze = "id.fusionify.titip_mimi.SNOOZE"
         const val snoozeMs = 10 * 60 * 1000L
+        // Live Updates: kapsul hitung mundur di status bar (Android 16 QPR1+), 30 menit sebelum agenda.
+        const val livePrefix = "live:"
+        const val liveChannel = "mimi_live"
+        const val liveLeadMs = 30 * 60 * 1000L
+        private fun liveStore(c: Context) = JSONObject(store(c).getString("live", "{}") ?: "{}")
+
+        fun syncLive(c: Context, items: List<Map<String, Any?>>) {
+            val old = liveStore(c)
+            val fresh = JSONObject()
+            for (item in items) {
+                val id = item["id"] as? String ?: continue
+                val at = (item["at"] as? Number)?.toLong() ?: continue
+                fresh.put(id, JSONObject().put("title", item["title"] as? String ?: "Agenda").put("at", at))
+            }
+            val manager = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val notifications = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            for (id in old.keys()) {
+                val was = old.getJSONObject(id)
+                if (!fresh.has(id) || fresh.getJSONObject(id).toString() != was.toString()) {
+                    manager.cancel(alarm(c, livePrefix + id))
+                    notifications.cancel(livePrefix + id, 2)
+                }
+            }
+            val now = System.currentTimeMillis()
+            for (id in fresh.keys()) {
+                val item = fresh.getJSONObject(id)
+                if (old.optJSONObject(id)?.toString() == item.toString()) continue
+                val at = item.getLong("at")
+                if (at <= now) continue
+                if (at - liveLeadMs <= now) showLive(c, id, item) else set(c, livePrefix + id, at - liveLeadMs)
+            }
+            store(c).edit().putString("live", fresh.toString()).commit()
+        }
+
+        fun cancelLive(c: Context, id: String) {
+            (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(livePrefix + id, 2)
+        }
+
+        private fun showLive(c: Context, id: String, item: JSONObject) {
+            val at = item.getLong("at")
+            val left = at - System.currentTimeMillis()
+            if (left <= 0) return
+            val manager = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= 26) {
+                // Tidak boleh IMPORTANCE_MIN agar bisa jadi Live Update; LOW supaya diam.
+                manager.createNotificationChannel(NotificationChannel(liveChannel, "Hitung mundur agenda", NotificationManager.IMPORTANCE_LOW))
+            }
+            if (Build.VERSION.SDK_INT >= 24 && !manager.areNotificationsEnabled()) return
+            val tap = PendingIntent.getActivity(c, 3, Intent(c, MainActivity::class.java)
+                .setData(identity(id)).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), flags)
+            @Suppress("DEPRECATION")
+            val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, liveChannel)
+                else Notification.Builder(c).setPriority(Notification.PRIORITY_LOW)
+            builder.setSmallIcon(android.R.drawable.ic_popup_reminder)
+                .setContentTitle(item.optString("title", "Agenda"))
+                .setContentText("Sebentar lagi ♡ Mimi hitung mundur buat kamu")
+                .setContentIntent(tap)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setWhen(at).setShowWhen(true)
+                .setUsesChronometer(true)
+                .setCategory(Notification.CATEGORY_EVENT)
+            if (Build.VERSION.SDK_INT >= 24) builder.setChronometerCountDown(true)
+            if (Build.VERSION.SDK_INT >= 26) builder.setTimeoutAfter(left + 60_000)
+            // Minta dijadikan Live Update (kapsul status bar). Android lama mengabaikannya.
+            builder.extras.putBoolean("android.requestPromotedOngoing", true)
+            manager.notify(livePrefix + id, 2, builder.build())
+        }
         private val careText = mapOf(
             "water" to Pair("Minum air ♡", "Minum dulu, yuk. Mimi juga lagi minum susu ♡"),
             "meal" to Pair("Makan ♡", "Udah waktunya makan. Kamu juga butuh diurus ♡"),
@@ -82,6 +150,7 @@ class MimiAlarm : BroadcastReceiver() {
         if (intent.action == actionDone || intent.action == actionSnooze) {
             val id = intent.data?.lastPathSegment ?: return
             (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(id, 1)
+            cancelLive(context, id)
             MimiInbox.record(context, id, if (intent.action == actionDone) "done" else "snooze")
             if (intent.action == actionSnooze) set(context, id, System.currentTimeMillis() + snoozeMs)
             return
@@ -92,9 +161,23 @@ class MimiAlarm : BroadcastReceiver() {
                 val time = schedule.getLong(id)
                 if (time > System.currentTimeMillis()) set(context, id, time)
             }
+            val live = liveStore(context)
+            for (id in live.keys()) {
+                val at = live.getJSONObject(id).getLong("at")
+                val now = System.currentTimeMillis()
+                if (at - liveLeadMs > now) set(context, livePrefix + id, at - liveLeadMs)
+                else if (at > now) showLive(context, id, live.getJSONObject(id))
+            }
             return
         }
         val id = intent.data?.lastPathSegment ?: return
+        if (id.startsWith(livePrefix)) {
+            val real = id.removePrefix(livePrefix)
+            liveStore(context).optJSONObject(real)?.let { showLive(context, real, it) }
+            return
+        }
+        // Waktunya tiba: kapsul hitung mundur diganti notifikasi pengingat.
+        cancelLive(context, id)
         if (id != testId && (!schedule.has(id) || schedule.getLong(id) > System.currentTimeMillis())) return
         if (!prepare(context)) return
         val tap = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java)

@@ -21,15 +21,33 @@ Future<void> syncDeviceReminders(SharedPreferences prefs, List<Entry> entries) {
         ? reminderTimes(entries, readCareSettings(prefs.getString(careSettingsKey)), readQuiet(prefs.getString(quietKey)), now)
         : <String, DateTime>{};
     final soonest = due.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+    final chosen = soonest.take(60).toList();
     await reminderChannel.invokeMethod<void>(enabled ? 'sync' : 'disable', {
-      for (final e in soonest.take(60)) e.key: e.value.millisecondsSinceEpoch,
+      for (final e in chosen) e.key: e.value.millisecondsSinceEpoch,
     });
+    // Live Updates (Android 16+): hitung mundur agenda di status bar sejak 30 menit sebelumnya.
+    // HP yang lebih lama menampilkannya sebagai notifikasi biasa yang diam.
+    try {
+      await reminderChannel.invokeMethod<void>('live', liveItems(entries, chosen));
+    } on MissingPluginException {
+      // Bukan Android.
+    }
     reminderProblem.value = null;
   });
   _pending = operation.catchError((Object _) {
     reminderProblem.value = 'Agenda tersimpan. Jadwal notifikasi belum diperbarui.';
   });
   return _pending;
+}
+
+/// Agenda (bukan jaga diri) yang ikut hitung mundur di status bar. Kosong bila pengingat HP mati.
+List<Map<String, Object>> liveItems(List<Entry> entries, List<MapEntry<String, DateTime>> chosen) {
+  final byId = {for (final e in entries) e.id: e};
+  return [
+    for (final c in chosen)
+      if (byId[c.key] case final e? when e.kind == 'Agenda')
+        {'id': c.key, 'title': e.title.length > 60 ? '${e.title.substring(0, 59)}…' : e.title, 'at': c.value.millisecondsSinceEpoch},
+  ];
 }
 
 const quietKey = 'quiet_hours';

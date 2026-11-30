@@ -35,6 +35,11 @@ class MainActivity : FlutterFragmentActivity() {
                             }
                         } else result.success(MimiAlarm.prepare(this))
                     }
+                    "live" -> {
+                        @Suppress("UNCHECKED_CAST")
+                        MimiAlarm.syncLive(this, (call.arguments as? List<Map<String, Any?>>) ?: emptyList())
+                        result.success(null)
+                    }
                     "sync", "disable" -> {
                         MimiAlarm.sync(this, call.arguments<Map<String, Number>>() ?: emptyMap(), call.method == "disable")
                         result.success(null)

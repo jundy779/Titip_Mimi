@@ -246,4 +246,32 @@ void main() {
     expect(find.text('✓ Tidak dibatasi hemat baterai'), findsOneWidget);
     expect(find.text('Buka pengaturan baterai Titip Mimi'), findsNothing);
   });
+
+  test('hitung mundur status bar: hanya agenda, judul dipendekkan, ikut jadwal yang dititipkan', () async {
+    final at = DateTime(2026, 12, 1, 9);
+    final entries = [
+      Entry(id: 'ag1', kind: 'Agenda', title: 'Bimbingan skripsi ${'panjang ' * 10}', time: at),
+      Entry(id: 'n1', kind: 'Catatan', title: 'Catatan biasa'),
+    ];
+    final items = liveItems(entries, [MapEntry('ag1', at), MapEntry('care:water-09:00:2026-12-01', at), MapEntry('n1', at)]);
+    expect(items, hasLength(1));
+    expect(items.single['id'], 'ag1');
+    expect((items.single['title'] as String).length, 60);
+    expect(items.single['at'], at.millisecondsSinceEpoch);
+
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(reminderChannel, (call) async { calls.add(call); return null; });
+    addTearDown(() => messenger.setMockMethodCallHandler(reminderChannel, null));
+    SharedPreferences.setMockInitialValues({reminderPreference: true});
+    final prefs = await SharedPreferences.getInstance();
+    final soon = DateTime.now().add(const Duration(hours: 1));
+    await syncDeviceReminders(prefs, [Entry(id: 'ag2', kind: 'Agenda', title: 'Ambil paket', time: soon)]);
+    expect(calls.map((c) => c.method), ['sync', 'live']);
+    expect((calls.last.arguments as List).single, {'id': 'ag2', 'title': 'Ambil paket', 'at': soon.millisecondsSinceEpoch});
+    calls.clear();
+    await prefs.setBool(reminderPreference, false);
+    await syncDeviceReminders(prefs, [Entry(id: 'ag2', kind: 'Agenda', title: 'Ambil paket', time: soon)]);
+    expect(calls.map((c) => c.method), ['disable', 'live']);
+    expect(calls.last.arguments, isEmpty);
+  });
 }
