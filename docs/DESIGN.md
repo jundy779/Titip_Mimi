@@ -81,10 +81,10 @@ Gunakan kertas petak sebagai latar halaman. Letakkan teks panjang dan kolom masu
 
 | Permukaan | Pose dan aksen | Tindakan utama |
 |---|---|---|
-| Hari Ini | Mimi menyapa, kartu taman di web, tiga pintasan berstiker | Titip sesuatu |
+| Hari Ini | Mimi menyapa, kartu Sekarang, empat pintasan titip, ubin fitur | Titip sesuatu, buka ubin |
 | Koleksi | Mimi membawa surat, panel rose | Cari, filter, buka titipan |
-| Agenda | Mimi membawa planner, panel mint | Tambah agenda, tandai selesai |
-| Profil | Mimi menyapa, panel lilac | Ubah mode gelap, periksa koneksi |
+| Agenda | Mimi membawa planner, panel mint, daftar langsung tampil | Tambah agenda, tandai selesai, Atur pengingat |
+| Profil | Mimi menyapa, panel lilac, daftar menu | Buka satu pengaturan |
 | Form dan detail | Rose untuk catatan, mint untuk agenda, lilac untuk akun. Web memakai pita warna, Flutter memakai ilustrasi jenis titipan | Baca judul, ubah isian, simpan atau batal |
 | Konfirmasi | Dialog ringkas berisi konsekuensi dan nama tindakan. Pada Flutter gunakan pose privasi untuk konfirmasi akun | Pilih batal atau konfirmasi |
 | Pengingat dan hasil kosong | Gunakan pose pengingat atau pencarian dengan pesan singkat | Buka, tunda, selesaikan, atau atur ulang |
@@ -109,9 +109,15 @@ Mimi memakai enam pose yang dihubungkan dengan mekanik bermain. Saat santai ia m
 
 Di browser WebGL, karakter utama kembali memakai tubuh 3D dengan gerak mata dan kaki depan terpisah. Perangkat tanpa WebGL memakai pose ilustrasi utuh agar sambungan segitiga tidak tampak. Usapan, cilukba, dan tos tersedia langsung dari teras.
 
-Pintasan Main sama Mimi di Hari Ini berupa satu tautan kartu dengan maskot menyapa, label singkat, dan panah. Seluruh kartu bisa diketuk atau dibuka lewat keyboard.
+### Satu layar per halaman (30 November)
 
-Di web, Atur pengingat dan Selesai berbagi satu panel Agenda. Gunakan tinggi minimum 48 piksel, tepi kiri yang sama, ikon lonceng atau centang di kiri, serta panah buka-tutup di kanan. Isi tampil ketika baris dibuka. Animasi panah mengikuti preferensi gerakan perangkat.
+Feminin dan manja boleh, tapi tetap rapi: tidak ada halaman yang memaksa Iqlima menggulir jauh untuk menemukan fitur. Ukuran acuan ponsel 390×844 dan 320 lebar.
+
+- **Hari Ini** memuat sapaan Mimi, kartu **Sekarang** (agenda terdekat hari ini, jumlah selesai, tanda surat baru), empat pintasan titip, lalu ubin **To-Do, Cek keluar, Bangga, Surat, Ruang lega, Main**. Ubin membuka lembar bawah di ponsel atau jendela tengah di layar lebar. Lembar tertutup lewat ×, Escape, atau ketuk di luar, lalu fokus kembali ke ubin. Ubin Surat diberi titik saat ada surat baru.
+- **Profil** berupa daftar menu: Akun dan sinkron, Pengingat dan jam tenang, Telegram, Pasangan, Tampilan dan Mimi manja, Kontak Jundy. Di web tiap menu membuka lembar, di aplikasi HP membuka halaman kecil dengan tombol kembali. Setelah masuk Google, Profil dipasang ulang dan lembar yang terbuka tetap terbuka.
+- **Agenda** langsung menampilkan daftar. Notifikasi browser, push, dan pengingat HP pindah ke Profil > Pengingat; Agenda menyisakan tautan Atur pengingat dan Impor kalender di bawah daftar.
+- Tinggi terukur web: Hari Ini, Koleksi, Profil 1 layar di 390 dan 320; Agenda 1 layar di 390, 1,1 layar di 320 saat ada kartu Rencana berdua.
+- Tidak ada lagi titipan contoh. Browser dan HP baru mulai kosong.
 
 ### Jurnal Mimi v1.3
 
@@ -182,12 +188,12 @@ Iqlima gampang lupa, anak pertama, berzodiak Leo, dan terbiasa menanggung semuan
 | Fitur | Tempat | Perilaku |
 |---|---|---|
 | Tumpahkan pikiran | Pintasan keempat di Hari Ini | Satu baris satu hal. Mimi mengenali “besok”, “lusa”, “hari ini”, nama hari, “tgl 5”, “12 des”, “jam 4 sore”, “13.30”. Pratinjau bercentang sebelum disimpan. Tanpa waktu menjadi catatan. |
-| Cek sebelum keluar | Kartu di Hari Ini | Dompet, HP, Kunci, Charger bisa ditambah atau dihapus. Centang kembali kosong setiap hari. |
+| Cek sebelum keluar | Ubin di Hari Ini | Dompet, HP, Kunci, Charger bisa ditambah atau dihapus. Centang kembali kosong setiap hari. |
 | Rutinitas | Pilihan Ulangi di form agenda | Setiap hari, minggu, atau bulan. Saat ditandai selesai, jadwal berikutnya dibuat otomatis; tanggal 31 tetap mengikuti akhir bulan. |
 | Minta tolong Jundy | Tombol di detail catatan dan agenda | Pesan bisa disunting lalu dikirim lewat WhatsApp, disalin, atau disalin otomatis lalu membuka DM Instagram (ig.me tidak mendukung isi pesan). Tidak ada yang terkirim otomatis. Kartu akun tidak bisa dibagikan dari sini. |
-| Ruang lega | Kartu di Hari Ini | Pilih perasaan, tulis, Mimi menanggapi tanpa menilai. Hanya tersimpan di perangkat dan tidak ikut sinkron. Kalimat yang mengkhawatirkan memunculkan bantuan Healing119 Kemenkes (telepon 119 ekstensi 8, chat healing119.id). |
-| Dinding bangga | Kartu di Hari Ini | Agenda selesai, To-Do dicentang, jaga diri, dan kemenangan kecil yang ditulis sendiri dihitung per minggu mulai Senin. |
-| Jaga diri | Profil | Minum air, makan, istirahat sebentar, waktunya tidur. Muncul sekali per jadwal selama 45 menit saat web terbuka, bisa dimatikan satu per satu. |
+| Ruang lega | Ubin di Hari Ini | Pilih perasaan, tulis, Mimi menanggapi tanpa menilai. Hanya tersimpan di perangkat dan tidak ikut sinkron. Kalimat yang mengkhawatirkan memunculkan bantuan Healing119 Kemenkes (telepon 119 ekstensi 8, chat healing119.id). |
+| Dinding bangga | Ubin Bangga di Hari Ini | Agenda selesai, To-Do dicentang, jaga diri, dan kemenangan kecil yang ditulis sendiri dihitung per minggu mulai Senin. |
+| Jaga diri | Profil > Pengingat | Minum air, makan, istirahat sebentar, waktunya tidur. Muncul sekali per jadwal selama 45 menit saat web terbuka, bisa dimatikan satu per satu. |
 | Leo dan ulang tahun | Hari Ini dan Kamar Mimi | 23 Juli–22 Agustus: lencana “Musim Leo” dan Mimi memakai surai singa. Ulang tahun (diisi di Profil): lencana, perayaan Mimi, dan surai singa. |
 
 **Kontak Jundy hanya di perangkat.** Nomor WhatsApp dan username Instagram Jundy tidak boleh ditulis di repo atau hasil build karena repo dan web bersifat publik. Isi di Profil, atau buka tautan atur sekali `https://<alamat-web>/#atur?wa=62xxxxxxxxxx&ig=username` di HP Iqlima. Bagian setelah `#` tidak dikirim ke server web; Titip Mimi menyimpannya di perangkat lalu menghapusnya dari alamat. Bagikan tautan ini secara pribadi.

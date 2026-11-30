@@ -383,3 +383,22 @@ Run Actions `46277010573`: server 63, web 44, Flutter 45 tes lulus, build Androi
 - Flutter (`harian_test.dart`): pilih dari galeri, header dan isi permintaan benar, lampiran terpasang, pesan dari server ditampilkan, 20 MB ditolak di HP, tebakan tipe file.
 
 **Belum teruji:** Telegram sungguhan (batas ukuran dan kompresi foto oleh Telegram), kamera dan pemilih file di HP nyata, unggahan lewat jaringan seluler yang lambat.
+
+## Satu layar per halaman dan demo dihapus (30 November)
+
+Run Actions `46385984693`: web dan server hijau, Flutter 45 tes lulus (analisis tanpa error atau warning), build Android dan iOS berhasil.
+
+- Tinggi halaman web (Chrome headless, akun uji masuk):
+  - 390×844: Hari Ini 844, Koleksi 844, Agenda 878, Profil 844 piksel.
+  - 320 lebar: Hari Ini 844, Koleksi 844, Agenda 951 (kartu Rencana berdua), Profil 844.
+  - Sebelumnya Hari Ini 2546 dan Profil 2671 piksel di 390.
+- Lembar Hari Ini dan Profil (`sheets`, `profsheets`): semua lembar terbuka, tertutup lewat Escape, × dan ketuk luar, fokus kembali ke ubin atau menu, tanpa error JavaScript, di 320 dan 1280.
+- Agenda > Atur pengingat membuka Profil > Pengingat dengan status push yang sama.
+- Uji browser lama diperbarui untuk membuka lembar lebih dulu, lalu lulus di 390 dan 320: `push-e2e` 26/26, `partner-e2e` 50/50, `telegram-e2e`, `upload-e2e`, `botsetup-e2e`, `sync-e2e` tanpa FAIL.
+- Flutter: uji Hari Ini (ubin Cek keluar, Bangga, Surat), Profil menu (enam menu, halaman Akun, Pengingat, Kontak, Pasangan) dan jam tenang diperbarui.
+- Artefak demo publik "Ruang Iqlima · Demo" dihapus. Titipan contoh dan gambar nota/undangan contoh tidak ada lagi di web.
+
+**Risiko tersisa:**
+- Kartu jaga diri (toast) di ponsel bisa menutup sebagian ubin bawah sampai ditutup.
+- Lembar Pengingat di 320 lebih tinggi dari layar (872 piksel) sehingga digulir di dalam lembar.
+- Tata letak Flutter belum dicek di HP sungguhan; ukuran teks besar bisa memotong label ubin.
