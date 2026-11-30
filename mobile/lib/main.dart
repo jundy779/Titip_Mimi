@@ -1062,7 +1062,10 @@ class _RoomState extends ConsumerState<Room> {
         title: Row(mainAxisSize: MainAxisSize.min, children: [
           Image.asset('assets/mimi/v1/bow.webp', height: 26, cacheHeight: 78, excludeFromSemantics: true),
           const SizedBox(width: 10),
-          Text('Ruang Iqlima', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'serif', fontWeight: FontWeight.w700)),
+          Flexible(
+            child: Text('Ruang Iqlima', maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'serif', fontWeight: FontWeight.w700)),
+          ),
         ]),
       ),
       bottomNavigationBar: wide

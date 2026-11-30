@@ -67,6 +67,8 @@ void main() {
           if (!result.passed) problems.add('$name: ${result.reason}');
         }
         semantics.dispose();
+        // Kembalikan penangkap galat sebelum expect, supaya tes yang gagal tidak macet.
+        FlutterError.onError = original;
         if (problems.isNotEmpty) {
           debugPrint('=== AUDIT $page ${scale}x ===\n${problems.join('\n')}\n=== AKHIR ===');
         }
