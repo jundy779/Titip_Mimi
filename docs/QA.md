@@ -411,3 +411,15 @@ Run Actions `46385984693`: web dan server hijau, Flutter 45 tes lulus (analisis 
 - Salinan sekarang satu file mandiri (journal DELETE), tanpa `-wal`/`-shm` yang tertinggal.
 
 **Belum teruji:** kirim sungguhan ke Telegram dan pemulihan di server Ptero. Itu baru terbukti setelah `BACKUP_PASSPHRASE` diisi dan satu file `.mimibak` dipulihkan di salinan uji.
+
+## Fitur khusus HP Android (30 November)
+
+Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lulus, APK debug dan rilis (R8) jadi, iOS tanpa tanda tangan jadi.
+
+- **Bagikan ke Titip Mimi** (`hp_test.dart`): judul dari subjek, tautan ("Tautan dari shopee.co.id"), atau baris pertama; teks panjang tetap utuh di isi. Kiriman native dibaca aman: pintasan asing dan kiriman kosong diabaikan. File dibagikan diunggah ke Telegram pemilik dengan caption judul titipan; Telegram belum tersambung dan file hilang dijelaskan.
+- Native: maksimal 5 file, 20 MB per file, nama file dibersihkan, disalin ke cache di luar thread layar.
+- **Tombol notifikasi:** Selesai menandai agenda selesai, Tunda menjadwalkan ulang 10 menit; id yang tidak ada diabaikan.
+- **Pintasan ikon:** Titip catatan membuka form; isi Bagikan membuka form terisi; diproses sekali.
+- **Kunci aplikasi:** terkunci saat dibuka, gagal tetap tertutup, berhasil membuka isi; ditinggal 10 detik tidak terkunci, 31 detik terkunci; tanpa kunci layar HP pengaturan ditolak; di luar Android pemilik tidak terkurung.
+
+**Belum teruji di HP sungguhan:** lembar Bagikan dari WhatsApp/Shopee/galeri, tombol di notifikasi, menu pintasan, dan sidik jari. Uji di HP Iqlima sebelum dianggap selesai.

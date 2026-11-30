@@ -35,3 +35,10 @@ base64 -w0 mimi.jks   # tempel hasilnya ke MIMI_KEYSTORE_BASE64
 | `MIMI_KEY_PASSWORD` | kata sandi kunci (boleh sama) |
 
 Kunci yang hilang berarti aplikasi harus dihapus lalu dipasang ulang. Jangan commit `mimi.jks`. Tanpa rahasia ini APK tetap terbit, tapi ditandatangani kunci debug yang berganti tiap build.
+
+## Fitur khusus Android
+
+- **Bagikan ke Titip Mimi:** dari aplikasi lain pilih Bagikan > Titip Mimi. Teks dan tautan jadi titipan; foto, video, dan PDF (maks 5 file, 20 MB) diunggah ke Telegram pemilik bila akun dan Telegram tersambung.
+- **Pintasan ikon:** tekan lama ikon untuk Titip catatan, Tumpahkan pikiran, Cek sebelum keluar.
+- **Tombol notifikasi:** Selesai dan Tunda 10 menit pada pengingat agenda.
+- **Kunci aplikasi:** Profil > Kunci aplikasi. Memakai sidik jari, wajah, atau kunci layar HP (androidx.biometric), terkunci lagi setelah ditinggal 30 detik.
