@@ -423,3 +423,11 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - **Kunci aplikasi:** terkunci saat dibuka, gagal tetap tertutup, berhasil membuka isi; ditinggal 10 detik tidak terkunci, 31 detik terkunci; tanpa kunci layar HP pengaturan ditolak; di luar Android pemilik tidak terkurung.
 
 **Belum teruji di HP sungguhan:** lembar Bagikan dari WhatsApp/Shopee/galeri, tombol di notifikasi, menu pintasan, dan sidik jari. Uji di HP Iqlima sebelum dianggap selesai.
+
+## Aksesibilitas untuk pemakai (30 November)
+
+- **Aplikasi HP** (`aksesibilitas_test.dart`, run Actions di bawah): Hari Ini, Koleksi, Agenda, Profil di layar 360×780 dengan huruf 1×, 1,3× dan 2×. Diperiksa: tidak meluber, area sentuh minimal 48 dp (pedoman Android), tombol berlabel untuk pembaca layar, kontras teks. Semua 12 kombinasi lulus. Tes kontrol memastikan pemeriksa memang menangkap tombol 20 dp tanpa label dan teks pucat.
+- **Web** (axe-core 4.14.1, aturan WCAG 2.0/2.1/2.2 A–AA dan praktik baik): empat halaman, 4 lembar Hari Ini, 6 lembar Profil, mode gelap, di 390 dan 1280 piksel: 0 pelanggaran. Beberapa butir "tak tentu" (kontras di atas gambar) perlu dilihat manusia.
+- Sebelumnya sudah ada: navigasi keyboard dan fokus kembali di lembar web, mengikuti "kurangi animasi" di web dan HP.
+
+**Belum:** uji dengan TalkBack sungguhan di HP Iqlima.

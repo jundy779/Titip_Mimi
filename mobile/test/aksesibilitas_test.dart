@@ -20,6 +20,19 @@ void main() {
     Entry(id: 'k1', kind: 'Akun', title: 'Canva', method: 'Google', updatedAt: 1),
   ];
 
+  // Kontrol: pemeriksaan benar-benar bisa menangkap masalah (tombol kecil tanpa label, teks pucat).
+  testWidgets('pemeriksa audit menangkap pelanggaran', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      GestureDetector(onTap: () {}, child: const SizedBox(width: 20, height: 20)),
+      const Text('pucat', style: TextStyle(color: Color(0xFFEDEDED))),
+    ])))));
+    expect((await androidTapTargetGuideline.evaluate(tester)).passed, isFalse);
+    expect((await labeledTapTargetGuideline.evaluate(tester)).passed, isFalse);
+    expect((await textContrastGuideline.evaluate(tester)).passed, isFalse);
+    semantics.dispose();
+  });
+
   for (final scale in [1.0, 1.3, 2.0]) {
     for (final (page, path) in [('Hari Ini', '/'), ('Koleksi', '/koleksi'), ('Agenda', '/agenda'), ('Profil', '/profil')]) {
       testWidgets('$page, huruf ${scale}x, layar 360×780', (tester) async {
