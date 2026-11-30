@@ -884,7 +884,10 @@ dialog #form > .row:last-child, .iqlima-dialog .row:last-child {
 .push-tg input { width:1.3rem; height:1.3rem; margin-top:.15rem; flex:none; }
 
 /* Hari Ini ringkas: muat satu layar HP. Fitur harian dibuka sebagai lembar, tidak ditumpuk. */
-.journal { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); grid-template-areas:'intro now' 'actions daily'; }
+/* Layar lebar: sapaan di kiri, Sekarang dan ubin di kanan, pintasan titip satu baris penuh di bawah
+   supaya labelnya tidak terpotong. */
+.journal { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); grid-template-areas:'intro now' 'intro daily' 'actions actions'; align-items:start; }
+.journal .intro { align-self:stretch; }
 .now-card { grid-area:now; }
 .now-card .next p { margin:.35rem 0 0; }
 .now-letter[hidden] { display:none; }
@@ -909,6 +912,7 @@ dialog #form > .row:last-child, .iqlima-dialog .row:last-child {
 .day-sheet .list-heading { padding-right:2.5rem; }
 @media (min-width:601px) and (max-width:860px) {
   .journal { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:'intro intro' 'now now' 'actions daily'; }
+  .journal-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (max-width:600px) {
   .journal { grid-template-columns:minmax(0,1fr); grid-template-areas:'intro' 'now' 'actions' 'daily'; }
@@ -941,3 +945,7 @@ dialog #form > .row:last-child, .iqlima-dialog .row:last-child {
 .contact-fields { display:grid; gap:.75rem; }
 .agenda-links { display:flex; flex-wrap:wrap; gap:.25rem 1.25rem; margin-top:.75rem; padding:.25rem 1rem 0; border-top:1px dashed var(--line); }
 .reminder-link { display:inline-block; margin:0; min-height:44px; border:0; background:none; padding:.5rem 0; color:var(--mimi-primary); font:inherit; box-shadow:none; cursor:pointer; }
+
+/* Label pintasan tidak boleh terpotong: di lebar sedang ikon dikecilkan dan kata tidak dipatah. */
+.journal-actions button { overflow-wrap:normal; word-break:normal; hyphens:none; }
+@media (min-width:601px) and (max-width:1200px) { .journal-actions img { width:2.5rem; } .journal-actions button { gap:.5rem; padding-inline:.6rem; } }
