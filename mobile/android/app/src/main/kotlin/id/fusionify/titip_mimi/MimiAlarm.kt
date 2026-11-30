@@ -78,7 +78,8 @@ class MimiAlarm : BroadcastReceiver() {
             if (Build.VERSION.SDK_INT >= 24) builder.setChronometerCountDown(true)
             if (Build.VERSION.SDK_INT >= 26) builder.setTimeoutAfter(left + 60_000)
             // Minta dijadikan Live Update (kapsul status bar). Android lama mengabaikannya.
-            builder.extras.putBoolean("android.requestPromotedOngoing", true)
+            // Konstanta resmi Android 16 (bukan string tebakan), supaya kunci ekstranya pasti benar.
+            if (Build.VERSION.SDK_INT >= 36) builder.extras.putBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING, true)
             manager.notify(livePrefix + id, 2, builder.build())
         }
         private val careText = mapOf(
