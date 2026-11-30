@@ -1,2 +1,5 @@
-<link rel="stylesheet" href="/mimi-palette.css" />
+---
+import { v } from '../lib/asset-version';
+---
+<link rel="stylesheet" href={"/mimi-palette.css" + v("mimi-palette.css", "design/tokens.json")} />
 <script is:inline src="/mimi-theme.js"></script>
