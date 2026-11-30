@@ -213,8 +213,9 @@ void main() {
     });
 
     testWidgets('di luar Android (kanal tidak ada) pemilik tidak terkurung', (tester) async {
+      messenger.setMockMethodCallHandler(inboxChannel, (call) async => throw MissingPluginException());
       final prefs = await prefsWith(true);
-      await tester.pumpWidget(MaterialApp(home: LockGate(prefs: prefs, channel: const MethodChannel('tidak-ada'), child: const Text('isi rahasia'))));
+      await tester.pumpWidget(MaterialApp(home: LockGate(prefs: prefs, child: const Text('isi rahasia'))));
       await tester.pumpAndSettle();
       expect(find.text('Ruang Iqlima terkunci'), findsNothing);
     });
