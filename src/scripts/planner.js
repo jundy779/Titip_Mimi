@@ -198,16 +198,19 @@ const p=el('page');p.replaceChildren();if(tab==='Profil'){
   p.append(el('profile-template').content.cloneNode(true));
   document.dispatchEvent(new Event('mimi-theme-mounted'));
   p.querySelector('[data-test-popup]').onclick=()=>{
+    p.querySelector('dialog[open]')?.close();
     previewReminder=true;
     refreshReminder();
     el('due-close').focus();
   };
-  p.querySelector('[data-open-agenda]').onclick=()=>{tab='Agenda';render()};
+  p.querySelector('[data-open-agenda]').onclick=()=>{p.querySelector('dialog[open]')?.close();tab='Agenda';render()};
+  mountSystemSettings(p.querySelector('[data-system-settings]'));
+  mountSheets(p);
   sync.mountProfile(p.querySelector('[data-account]'));
   sync.mountTelegram(p.querySelector('[data-telegram]'));
   partner.mountProfile(p.querySelector('[data-partner]'));
   push.mount(p.querySelector('[data-push]'));
-  mountCare(p.querySelector('[data-care-section]'),iqlimaApi);
+  mountCare(p,iqlimaApi);
   const manja=p.querySelector('[data-manja-switch]');
   manja.checked=readState(localStorage).enabled;
   manja.onchange=()=>{
@@ -220,8 +223,8 @@ const p=el('page');p.replaceChildren();if(tab==='Profil'){
 if(tab==='Hari Ini'){home(p);return}
 if(tab==='Koleksi'){collection(p);return}
 p.append(el('agenda-template').content.cloneNode(true));
-mountSystemSettings(p.querySelector('[data-system-settings]'));
-push.mount(p.querySelector('[data-system-settings] [data-push]'));
+mountSheets(p);
+p.querySelector('[data-reminder-settings]').onclick=()=>openProfileSheet('remind');
 addImport(p.querySelector('[data-calendar-import]'));
 partner.mountAgenda(p.querySelector('[data-together]'));
 p.querySelector('[data-add]').onclick=()=>capture('agenda');
@@ -302,11 +305,6 @@ function collection(page){
     for(const item of rows){
       const button=make('button','');
       button.className='collection-item';button.dataset.kind=kindOf(item);
-      const thumbnail=art(item);
-      if(thumbnail){
-        const img=new Image();img.src=thumbnail;img.alt='';img.loading='lazy';img.width=72;img.height=72;
-        button.append(img);
-      }
       const copy=make('div','');
       copy.append(make('small',kinds[kindOf(item)]+(item.attachments?.length?' · 📎 '+item.attachments.length+' lampiran':'')+(item.source==='telegram'?' · dari Telegram':'')),make('b',item.title));
       const preview=kindOf(item)==='account'?[item.identity,item.method].filter(Boolean).join(' · '):item.note;
@@ -319,11 +317,6 @@ function collection(page){
   field.oninput=refresh;
   reset.onclick=()=>{selectedKind='';field.value='';refresh();field.focus()};
   refresh();
-}
-function art(x){
- if(x.title==='Ambil jahitan')return 'receipt.webp';
- if(x.title==='Undangan syukuran')return 'invite.webp';
- return '';
 }
 function recordEvent(card, label){
   return {...card,history:[...(card.history || []),{label,at:new Date().toISOString()}]};
@@ -407,7 +400,6 @@ function detail(x){
  dlg.className='item-detail';dlg.dataset.kind=kindOf(x);
  const title=make('h2',x.title);
  dlg.append(title);
- if(art(x)){const img=new Image();img.src=art(x);img.alt=x.title;img.className='full';dlg.append(img)}
  dlg.setAttribute('aria-label',x.title);
  if(kindOf(x)==='account'){dlg.append(make('p',x.identity),make('p','Cara masuk: '+x.method));if(x.vault&&vaults[x.vault])dlg.append(vaultLine(x.vault));accountActions(dlg,x)}
  else {const note=make('p',x.note);note.className='note-body';dlg.append(note)}
@@ -513,7 +505,7 @@ function home(p){
  const first=scheduled.filter(x=>!x.done).sort((a,b)=>a.time.localeCompare(b.time))[0];
  const next=p.querySelector('.next');
  if(first){const info=make('div','');info.append(make('small',first.allDay?'Seharian':first.time.slice(11,16)),make('h3',first.title));next.append(info);
- const open=make('button',art(first)?'Lihat nota':'Lihat agenda');if(art(first)){const img=new Image();img.src=art(first);img.alt='';open.prepend(img)}open.onclick=()=>detail(first);next.append(open)}else next.append(make('p',scheduled.length?'Semua agenda hari ini sudah beres ♡':'Belum ada agenda hari ini.'));
+ const open=make('button','Lihat agenda');open.onclick=()=>detail(first);next.append(open)}else next.append(make('p',scheduled.length?'Semua agenda hari ini sudah beres ♡':'Belum ada agenda hari ini.'));
  mountSheets(p);
 }
 // Lembar Hari Ini: dibuka dari pintasan, ditutup lewat ×, Escape, atau ketuk di luar lembar.
@@ -611,11 +603,22 @@ render();ready=true;
 applySetupLink(iqlimaApi);
 partner.handleHash();
 
+// Setelah masuk, Profil dipasang ulang supaya Telegram, pasangan, dan push ikut tahu. Lembar yang terbuka tetap terbuka.
+document.addEventListener('mimi-login',()=>{
+  if(tab!=='Profil')return;
+  const open=document.querySelector('#page dialog[open]')?.dataset.sheet;
+  if(open)openProfileSheet(open);else render();
+});
+function openProfileSheet(name){
+  document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
+  tab='Profil';render();
+  document.querySelector(`dialog[data-sheet="${name}"]`)?.showModal();
+}
 function openReminder(id) {
   el('box').open && el('box').close();
+  if(id==='test'){openProfileSheet('remind');return}
   document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
   tab='Agenda';render();
-  if(id==='test'){document.querySelector('[data-system-settings]').open=true;return}
   const item=items.find(entry=>entry.reminderId===id);
   if(item)detail(item);
   else el('notice').textContent='Agenda ini sudah tidak ada di perangkat ini.';

@@ -7,20 +7,8 @@ import ThemeChoice from './ThemeChoice.astro';
     <JournalHeading section="agenda" title="Agenda"><button class="primary" data-add>Tambah agenda</button></JournalHeading>
     <div class="planner-columns">
       <div class="sheet timeline">
-        <details class="reminder-settings" data-system-settings>
-          <summary>Atur pengingat</summary>
-          <div class="reminder-content">
-            <p role="status" aria-live="polite"></p>
-            <div class="agenda-actions">
-              <button type="button" data-enable>Aktifkan notifikasi browser</button>
-              <button type="button" data-test>Coba notifikasi</button>
-            </div>
-            <p>Notifikasi browser di atas berjalan selama web terbuka.</p>
-            <div class="push-box" data-push></div>
-            <p class="muted">Tanpa akun, pengingat saat web ditutup tetap bisa lewat “Ingatkan lewat kalender HP” di agenda mendatang.</p>
-          </div>
-        </details>
         <div data-schedule></div>
+        <div class="agenda-links"><button type="button" class="reminder-link" data-reminder-settings>🔔 Atur pengingat</button><button type="button" class="reminder-link" data-open-sheet="import">📅 Impor kalender</button></div>
       </div>
       <div class="side-stack">
         <section class="sheet together" data-together>
@@ -29,103 +17,141 @@ import ThemeChoice from './ThemeChoice.astro';
           <ul class="plan-list" data-plan-list></ul>
           <button type="button" class="primary" data-plan-add>Ajak bikin rencana</button>
         </section>
-        <aside class="sheet import-calendar"><h2>Kalender lain</h2><div data-calendar-import></div></aside>
       </div>
     </div>
+    <dialog class="day-sheet profile-sheet" data-sheet="import" aria-labelledby="sheet-import">
+      <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup">×</button>
+      <h2 id="sheet-import">Impor kalender</h2>
+      <div data-calendar-import></div>
+    </dialog>
   </section>
 </template>
 <template id="profile-template">
   <section class="page-frame">
     <JournalHeading section="profile" title="Profil Iqlima" />
-    <div class="planner-columns">
-      <section class="sheet preferences">
-        <h2>Ruang pribadimu</h2>
-        <ThemeChoice />
-        <fieldset class="theme-choice manja-choice">
-          <legend>Mimi manja</legend>
-          <label class="theme-row">
-            Mimi nyapa sesuai jam, ikut seneng, dan minta dielus
-            <input type="checkbox" role="switch" data-manja-switch />
-          </label>
-          <p>Kalau dimatikan, Mimi tetap kasih kabar simpan dan pengingat dengan kalimat biasa.</p>
-        </fieldset>
-        <div class="profile-reminder">
-          <h3>Pengingat Mimi</h3>
-          <p>Titipanmu tersimpan di browser ini. Coba lihat pengingat yang akan muncul di halamanmu.</p>
-          <button type="button" data-test-popup>Coba pop-up Mimi</button>
+    <div class="profile-menu sheet">
+      <ul class="menu-list">
+        <li><button type="button" class="menu-row" data-open-sheet="account"><span class="menu-icon" aria-hidden="true">👤</span><span class="menu-text"><strong>Akun dan sinkron</strong><small>Masuk Google, aplikasi HP, kalender</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
+        <li><button type="button" class="menu-row" data-open-sheet="remind"><span class="menu-icon" aria-hidden="true">🔔</span><span class="menu-text"><strong>Pengingat dan jam tenang</strong><small>Notifikasi, push, pengingat jaga diri</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
+        <li><button type="button" class="menu-row" data-open-sheet="telegram"><span class="menu-icon" aria-hidden="true">✈️</span><span class="menu-text"><strong>Telegram</strong><small>Bot, simpan file, jam tenang</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
+        <li><button type="button" class="menu-row" data-open-sheet="partner"><span class="menu-icon" aria-hidden="true">💞</span><span class="menu-text"><strong>Pasangan</strong><small>Surat dan rencana berdua</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
+        <li><button type="button" class="menu-row" data-open-sheet="look"><span class="menu-icon" aria-hidden="true">🎀</span><span class="menu-text"><strong>Tampilan dan Mimi manja</strong><small>Mode gelap, sapaan Mimi</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
+        <li><button type="button" class="menu-row" data-open-sheet="contact"><span class="menu-icon" aria-hidden="true">📞</span><span class="menu-text"><strong>Kontak Jundy</strong><small>WhatsApp, Instagram, ulang tahun</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
+      </ul>
+    </div>
+    <dialog class="day-sheet profile-sheet" data-sheet="account" aria-labelledby="sheet-account">
+      <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup">×</button>
+      <h2 id="sheet-account">Akun dan sinkron</h2>
+      <div data-account>
+      <h3>Akun Titip Mimi</h3>
+      <p data-account-status role="status"></p>
+      <div data-google-button></div>
+      <div data-migrate hidden>
+      <p data-migrate-text></p>
+      <button type="button" class="primary" data-migrate-yes>Pindahkan titipan</button>
+      <button type="button" class="quiet" data-migrate-later>Nanti saja</button>
+      </div>
+      <div class="app-link" data-app-link hidden>
+      <button type="button" data-app-code>Sambungkan aplikasi HP</button>
+      <p class="app-out" data-app-out role="status" hidden></p>
+      </div>
+      <button type="button" class="quiet" data-logout hidden>Keluar</button>
+      </div>
+      <div><h3>Google Kalender</h3><p>Ambil agenda dari file kalender, atau kirim satu agenda ke Google Kalender.</p><button data-open-agenda>Buka Agenda</button></div>
+    </dialog>
+    <dialog class="day-sheet profile-sheet" data-sheet="remind" aria-labelledby="sheet-remind">
+      <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup">×</button>
+      <h2 id="sheet-remind">Pengingat dan jam tenang</h2>
+      <div class="reminder-settings" data-system-settings>
+        <p role="status" aria-live="polite"></p>
+        <div class="agenda-actions">
+          <button type="button" data-enable>Aktifkan notifikasi browser</button>
+          <button type="button" data-test>Coba notifikasi</button>
         </div>
-      </section>
-      <section class="sheet care-settings" data-care-section>
-        <h2>Jaga diri & orang tersayang</h2>
-        <p>Pengingat lembut muncul saat Titip Mimi terbuka. Matikan yang nggak perlu.</p>
-        <fieldset class="theme-choice"><legend>Pengingat jaga diri</legend><div data-care-list></div></fieldset>
+        <p class="muted">Notifikasi browser berjalan selama web terbuka. Tanpa akun, pakai “Ingatkan lewat kalender HP” di agenda.</p>
+      </div>
+      <div class="push-box" data-push></div>
+      <div class="profile-reminder">
+        <h3>Pop-up Mimi</h3>
+        <p>Lihat contoh pengingat yang muncul di halamanmu.</p>
+        <button type="button" data-test-popup>Coba pop-up Mimi</button>
+      </div>
+      <div data-care-section>
+      <fieldset class="theme-choice"><legend>Pengingat jaga diri</legend><div data-care-list></div></fieldset>
+      </div>
+    </dialog>
+    <dialog class="day-sheet profile-sheet" data-sheet="telegram" aria-labelledby="sheet-telegram">
+      <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup">×</button>
+      <h2 id="sheet-telegram">Telegram</h2>
+      <div data-telegram>
+      <p data-telegram-status role="status"></p>
+      <form class="bot-form" data-bot-form hidden>
+      <label>Token bot dari BotFather
+      <span class="token-field"><input type="password" data-bot-token autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="123456789:AAH…" /><button type="button" class="quiet" data-bot-peek aria-pressed="false">Lihat</button></span>
+      </label>
+      <p class="bot-hint">Token itu seperti kunci rumah bot. Cukup ditempel di sini, jangan dikirim ke siapa pun ♡</p>
+      <button type="submit" class="primary" data-bot-save>Pasang bot</button>
+      </form>
+      <p class="bot-line" data-bot-line hidden></p>
+      <button type="button" class="primary" data-telegram-link hidden>Hubungkan Telegram</button>
+      <fieldset class="theme-choice telegram-quiet" data-telegram-quiet hidden>
+      <legend>Jam tenang</legend>
+      <p>Pengingat di jam ini Mimi tahan sampai jam tenang selesai.</p>
+      <div class="quiet-times">
+      <label>Mulai<input type="time" data-quiet-start /></label>
+      <label>Sampai<input type="time" data-quiet-end /></label>
+      </div>
+      <label class="quiet-off"><input type="checkbox" data-quiet-off /> Matikan jam tenang</label>
+      </fieldset>
+      <button type="button" class="quiet" data-telegram-unlink hidden>Putuskan Telegram</button>
+      <details class="bot-manage" data-bot-manage hidden>
+      <summary>Ganti atau lepas bot</summary>
+      <p>Ganti kalau token bocor atau kamu bikin bot baru. Setelah ganti, tekan Hubungkan Telegram lagi.</p>
+      <button type="button" data-bot-replace>Ganti token</button>
+      <button type="button" class="quiet" data-bot-remove>Lepas bot</button>
+      </details>
+      <a class="quiet-link guide-link" href="/panduan-telegram">📖 Panduan Telegram dari nol</a>
+      </div>
+    </dialog>
+    <dialog class="day-sheet profile-sheet" data-sheet="partner" aria-labelledby="sheet-partner">
+      <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup">×</button>
+      <h2 id="sheet-partner">Pasangan</h2>
+      <div class="partner" data-partner>
+      <p data-partner-status role="status"></p>
+      <div data-partner-invite hidden>
+      <button type="button" data-partner-make>Buat kode pasangan</button>
+      <p class="partner-code" data-partner-code hidden></p>
+      <form class="mini-add" data-partner-accept>
+      <input aria-label="Kode dari pasangan" placeholder="Kode dari pasangan, misal ABCD-2345" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+      <button>Sambungkan</button>
+      </form>
+      </div>
+      <button type="button" class="quiet" data-partner-leave hidden>Putuskan pasangan</button>
+      <p class="muted">Yang terbagi hanya surat dan rencana berdua. Koleksi, akun digital, catatan, dan ruang lega tetap milikmu sendiri.</p>
+      </div>
+    </dialog>
+    <dialog class="day-sheet profile-sheet" data-sheet="look" aria-labelledby="sheet-look">
+      <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup">×</button>
+      <h2 id="sheet-look">Tampilan dan Mimi manja</h2>
+      <ThemeChoice />
+      <fieldset class="theme-choice manja-choice">
+      <legend>Mimi manja</legend>
+      <label class="theme-row">
+      Mimi nyapa sesuai jam, ikut seneng, dan minta dielus
+      <input type="checkbox" role="switch" data-manja-switch />
+      </label>
+      <p>Kalau dimatikan, Mimi tetap kasih kabar simpan dan pengingat dengan kalimat biasa.</p>
+      </fieldset>
+    </dialog>
+    <dialog class="day-sheet profile-sheet" data-sheet="contact" aria-labelledby="sheet-contact">
+      <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup">×</button>
+      <h2 id="sheet-contact">Kontak Jundy</h2>
+      <p class="muted">Tersimpan di perangkat ini saja, dipakai tombol Minta tolong Jundy.</p>
+      <div class="contact-fields">
         <label>Nomor WhatsApp Jundy<input data-wa inputmode="tel" autocomplete="off" placeholder="08xx xxxx xxxx" maxlength="20" /></label>
         <label>Instagram Jundy<input data-ig autocomplete="off" placeholder="@username" maxlength="40" /></label>
         <label>Ulang tahun Iqlima<input type="date" data-birthday /></label>
-      </section>
-      <section class="sheet connections"><h2>Koneksi Mimi</h2>
-        <div data-account>
-          <h3>Akun Titip Mimi</h3>
-          <p data-account-status role="status"></p>
-          <div data-google-button></div>
-          <div data-migrate hidden>
-            <p data-migrate-text></p>
-            <button type="button" class="primary" data-migrate-yes>Pindahkan titipan</button>
-            <button type="button" class="quiet" data-migrate-later>Nanti saja</button>
-          </div>
-          <div class="app-link" data-app-link hidden>
-            <button type="button" data-app-code>Sambungkan aplikasi HP</button>
-            <p class="app-out" data-app-out role="status" hidden></p>
-          </div>
-          <button type="button" class="quiet" data-logout hidden>Keluar</button>
-        </div>
-        <div><h3>Google Kalender</h3><p>Ambil agenda dari file kalender, atau kirim satu agenda ke Google Kalender.</p><button data-open-agenda>Buka Agenda</button></div>
-        <div data-telegram>
-          <h3>Telegram</h3>
-          <p data-telegram-status role="status"></p>
-          <form class="bot-form" data-bot-form hidden>
-            <label>Token bot dari BotFather
-              <span class="token-field"><input type="password" data-bot-token autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="123456789:AAH…" /><button type="button" class="quiet" data-bot-peek aria-pressed="false">Lihat</button></span>
-            </label>
-            <p class="bot-hint">Token itu seperti kunci rumah bot. Cukup ditempel di sini, jangan dikirim ke siapa pun ♡</p>
-            <button type="submit" class="primary" data-bot-save>Pasang bot</button>
-          </form>
-          <p class="bot-line" data-bot-line hidden></p>
-          <button type="button" class="primary" data-telegram-link hidden>Hubungkan Telegram</button>
-          <fieldset class="theme-choice telegram-quiet" data-telegram-quiet hidden>
-            <legend>Jam tenang</legend>
-            <p>Pengingat di jam ini Mimi tahan sampai jam tenang selesai.</p>
-            <div class="quiet-times">
-              <label>Mulai<input type="time" data-quiet-start /></label>
-              <label>Sampai<input type="time" data-quiet-end /></label>
-            </div>
-            <label class="quiet-off"><input type="checkbox" data-quiet-off /> Matikan jam tenang</label>
-          </fieldset>
-          <button type="button" class="quiet" data-telegram-unlink hidden>Putuskan Telegram</button>
-          <details class="bot-manage" data-bot-manage hidden>
-            <summary>Ganti atau lepas bot</summary>
-            <p>Ganti kalau token bocor atau kamu bikin bot baru. Setelah ganti, tekan Hubungkan Telegram lagi.</p>
-            <button type="button" data-bot-replace>Ganti token</button>
-            <button type="button" class="quiet" data-bot-remove>Lepas bot</button>
-          </details>
-          <a class="quiet-link guide-link" href="/panduan-telegram">📖 Panduan Telegram dari nol</a>
-        </div>
-        <div class="push-box" data-push></div>
-        <div class="partner" data-partner>
-          <h3>Pasangan</h3>
-          <p data-partner-status role="status"></p>
-          <div data-partner-invite hidden>
-            <button type="button" data-partner-make>Buat kode pasangan</button>
-            <p class="partner-code" data-partner-code hidden></p>
-            <form class="mini-add" data-partner-accept>
-              <input aria-label="Kode dari pasangan" placeholder="Kode dari pasangan, misal ABCD-2345" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-              <button>Sambungkan</button>
-            </form>
-          </div>
-          <button type="button" class="quiet" data-partner-leave hidden>Putuskan pasangan</button>
-          <p class="muted">Yang terbagi hanya surat dan rencana berdua. Koleksi, akun digital, catatan, dan ruang lega tetap milikmu sendiri.</p>
-        </div>
-      </section>
-    </div>
+      </div>
+    </dialog>
   </section>
 </template>

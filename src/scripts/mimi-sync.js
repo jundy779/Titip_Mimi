@@ -143,6 +143,7 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
       setStatus('');
       notify(state.migrated ? 'Akun tersambung. Mimi ambil titipanmu dari akun ♡' : 'Akun tersambung ♡');
       if (state.migrated) await sync();
+      document.dispatchEvent(new Event('mimi-login'));
     } catch (error) {
       setStatus(error.message || 'Belum bisa masuk. Coba lagi, ya.');
     }
