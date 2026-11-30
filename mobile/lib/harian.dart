@@ -4,6 +4,7 @@
 // kecuali jam tenang yang ikut ke server bila akun tersambung.
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bantu.dart';
@@ -209,7 +210,7 @@ class _ProudCardState extends State<ProudCard> {
 
 // ---------- Ruang lega ----------
 Future<void> openLega(BuildContext context, SharedPreferences prefs, void Function(String kind) say) =>
-    showModalBottomSheet<void>(
+    showMimiSheet<void>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,

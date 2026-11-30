@@ -30,7 +30,7 @@ void main() {
 
   testWidgets('tumpahkan pikiran: dua baris jadi dua titipan, satu terjadwal', (tester) async {
     final prefs = await boot(tester);
-    await tester.tap(find.text('Tumpahkan pikiran'));
+    await tester.tap(find.text('Tumpahkan'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'bayar kos besok\nbeli kado ibu');
     await tester.pumpAndSettle();

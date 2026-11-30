@@ -1,5 +1,6 @@
 import 'journal.dart';
 import 'package:flutter/material.dart';
+import 'sheet.dart';
 import 'bantu.dart';
 import 'entry.dart';
 import 'iqlima.dart';
@@ -45,7 +46,7 @@ class _EditorState extends State<EntryEditor> {
 
   // Foto undangan: dibaca di HP ini, lalu judul, tanggal, jam, dan tempat diisikan. Iqlima tinggal cek.
   Future<void> readPhoto() async {
-    final camera = await showModalBottomSheet<bool>(
+    final camera = await showMimiSheet<bool>(
       context: context,
       showDragHandle: true,
       builder: (sheet) => SafeArea(

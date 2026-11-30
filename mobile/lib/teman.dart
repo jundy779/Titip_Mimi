@@ -2,6 +2,7 @@
 // Jaga diri, ulang tahun, Kamar Mimi, akun Mimi, dan lampiran dari Telegram.
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -434,7 +435,7 @@ class _AttachmentUploadState extends State<AttachmentUpload> {
   String note = '';
 
   Future<void> pick() async {
-    final from = await showModalBottomSheet<String>(
+    final from = await showMimiSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (sheet) => SafeArea(

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'sheet.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -211,7 +213,21 @@ class MimiApp extends ConsumerWidget {
     darkTheme: theme(Brightness.dark),
     themeMode: ref.watch(themeProvider),
     routerConfig: router,
-    builder: (context, child) => LockGate(prefs: ref.read(prefsProvider), child: child ?? const SizedBox.shrink()),
+    // Bilah status dan navigasi HP ikut warna aplikasi (tidak abu-abu terang di mode gelap).
+    builder: (context, child) {
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor: Color(dark ? 0xff241c23 : 0xfffbf3f4),
+          systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+          systemNavigationBarContrastEnforced: false,
+        ),
+        child: LockGate(prefs: ref.read(prefsProvider), child: child ?? const SizedBox.shrink()),
+      );
+    },
   );
 }
 
@@ -539,7 +555,7 @@ class _RoomState extends ConsumerState<Room> {
   }
 
   void dump() {
-    showModalBottomSheet<void>(
+    showMimiSheet<void>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -554,7 +570,7 @@ class _RoomState extends ConsumerState<Room> {
   }
 
   void help(Entry e) {
-    showModalBottomSheet<void>(
+    showMimiSheet<void>(
       context: context,
       useSafeArea: true,
       showDragHandle: true,
@@ -570,7 +586,7 @@ class _RoomState extends ConsumerState<Room> {
   }
 
   void detail(Entry e) {
-    showModalBottomSheet<void>(
+    showMimiSheet<void>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -750,7 +766,7 @@ class _RoomState extends ConsumerState<Room> {
   }
 
   // Lembar bawah untuk fitur Hari Ini: layar utama cukup satu layar, isinya dibuka saat perlu.
-  Future<void> openSheet(Widget Function() body) => showModalBottomSheet<void>(
+  Future<void> openSheet(Widget Function() body) => showMimiSheet<void>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
@@ -907,6 +923,43 @@ class _RoomState extends ConsumerState<Room> {
     );
   }
 
+  // Pintasan titip seperti di web: stiker Mimi di atas warna lembut, label di bawahnya.
+  Widget quickActions() {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    Widget action(String pose, String label, Color wash, String hint, VoidCallback onTap) => Expanded(
+          child: Semantics(
+            button: true,
+            label: hint,
+            excludeSemantics: true,
+            child: Card(
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+                  child: Column(children: [
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(color: wash, borderRadius: BorderRadius.circular(14)),
+                      child: Image.asset('assets/mimi/v1/$pose.webp', width: 42, height: 42, cacheWidth: 126, excludeFromSemantics: true),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelLarge),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      action('write', 'Catatan', JournalStyle.note.color(context), 'Titip catatan', () => edit(null, 'Catatan')),
+      action('planner', 'Agenda', JournalStyle.agenda.color(context), 'Titip agenda', () => edit(null, 'Agenda')),
+      action('privacy', 'Akun', JournalStyle.account.color(context), 'Titip akun', () => edit(null, 'Akun')),
+      action('letter', 'Tumpahkan', Color(dark ? 0xff4a3f2a : 0xfff7e3b5), 'Tumpahkan pikiran', dump),
+    ]);
+  }
+
   Widget tile(Widget icon, String label, VoidCallback onTap) => Card(
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
@@ -925,7 +978,7 @@ class _RoomState extends ConsumerState<Room> {
 
   Widget dayTiles() {
     final prefs = ref.read(prefsProvider), partner = ref.read(partnerProvider);
-    const emoji = TextStyle(fontSize: 24);
+    Widget sticker(String pose) => Image.asset('assets/mimi/v1/$pose.webp', width: 44, height: 44, cacheWidth: 132, excludeFromSemantics: true);
     return GridView.count(
       crossAxisCount: 3,
       shrinkWrap: true,
@@ -934,13 +987,13 @@ class _RoomState extends ConsumerState<Room> {
       crossAxisSpacing: 8,
       childAspectRatio: 1.3,
       children: [
-        tile(const Text('✅', style: emoji), 'To-Do', () => openSheet(() => DailyList(prefs: prefs))),
-        tile(const Text('🎒', style: emoji), 'Cek keluar', () => openSheet(() => OutCard(prefs: prefs, onAllPacked: () => say('task')))),
-        tile(const Text('✦', style: emoji), 'Bangga', () => openSheet(() => ProudCard(prefs: prefs, onWin: () => say('allDone')))),
+        tile(sticker('done'), 'To-Do', () => openSheet(() => DailyList(prefs: prefs))),
+        tile(sticker('remind'), 'Cek keluar', () => openSheet(() => OutCard(prefs: prefs, onAllPacked: () => say('task')))),
+        tile(sticker('celebrate'), 'Bangga', () => openSheet(() => ProudCard(prefs: prefs, onWin: () => say('allDone')))),
         tile(
           ListenableBuilder(
             listenable: partner,
-            builder: (ctx, child) => Badge(isLabelVisible: partner.unread > 0, child: const Text('💌', style: emoji)),
+            builder: (ctx, child) => Badge(isLabelVisible: partner.unread > 0, child: sticker('linked')),
           ),
           'Surat',
           () => openSheet(() => ListenableBuilder(
@@ -953,8 +1006,8 @@ class _RoomState extends ConsumerState<Room> {
                       ),
               )),
         ),
-        tile(const Text('🌿', style: emoji), 'Ruang lega', () => openLega(context, prefs, say)),
-        tile(const Text('🧶', style: emoji), 'Main', () => openKamar(context, ref.read(syncProvider))),
+        tile(sticker('sleep'), 'Ruang lega', () => openLega(context, prefs, say)),
+        tile(sticker('welcome'), 'Main', () => openKamar(context, ref.read(syncProvider))),
       ],
     );
   }
@@ -1002,7 +1055,16 @@ class _RoomState extends ConsumerState<Room> {
     final hello = mimiGreeting(now, daysAway: ref.watch(daysAwayProvider));
     final celebrate = celebrateLine(ref.read(prefsProvider).getString(birthdayKey), now);
     return Scaffold(
-      appBar: AppBar(title: const Text('Ruang Iqlima')),
+      appBar: AppBar(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        surfaceTintColor: Colors.transparent,
+        titleSpacing: 16,
+        title: Row(mainAxisSize: MainAxisSize.min, children: [
+          Image.asset('assets/mimi/v1/bow.webp', height: 26, cacheHeight: 78, excludeFromSemantics: true),
+          const SizedBox(width: 10),
+          Text('Ruang Iqlima', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'serif', fontWeight: FontWeight.w700)),
+        ]),
+      ),
       bottomNavigationBar: wide
           ? null
           : SafeArea(
@@ -1025,7 +1087,7 @@ class _RoomState extends ConsumerState<Room> {
                 ),
               ),
             ),
-      floatingActionButton: widget.index == 3
+      floatingActionButton: widget.index == 3 || widget.index == 0
           ? null
           : FloatingActionButton.extended(
               onPressed: () => edit(),
@@ -1072,6 +1134,16 @@ class _RoomState extends ConsumerState<Room> {
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(18, 8, 18, 100),
                       children: [
+                        if (widget.index == 0)
+                          HomeHero(
+                            now: now,
+                            title: manja ? hello.title : 'Hai, Iqlima\u00a0♡',
+                            line: manja ? hello.line : 'Titip apa saja ke Mimi, nanti Mimi ingetin ♡',
+                            pose: manja ? hello.pose : 'welcome',
+                            onPet: pet,
+                            onAdd: () => edit(),
+                          )
+                        else
                         JournalHeading(
                           [
                             manja ? hello.title : 'Hai, Iqlima\u00a0♡',
@@ -1086,12 +1158,6 @@ class _RoomState extends ConsumerState<Room> {
                             JournalStyle.profile,
                           ][widget.index],
                         ),
-                        if (widget.index == 0)
-                          MimiHello(
-                            line: manja ? hello.line : null,
-                            pose: manja ? hello.pose : 'welcome',
-                            onPet: pet,
-                          ),
                         if (widget.index == 0 && celebrate.isNotEmpty)
                           Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(celebrate))),
                         if (widget.index == 0)
@@ -1140,33 +1206,7 @@ class _RoomState extends ConsumerState<Room> {
                           if (widget.index == 0) ...[
                             nowCard(agenda.where((e) => DateUtils.isSameDay(e.time, now)).toList()),
                             const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                for (final (kind, label) in const [
-                                  ('Catatan', 'Catatan'),
-                                  ('Agenda', 'Agenda'),
-                                  ('Akun', 'Akun'),
-                                ])
-                                  ActionChip(
-                                    avatar: JournalStyle.forKind(
-                                      kind,
-                                    ).sticker(24),
-                                    label: Text(label),
-                                    tooltip: 'Titip ${label.toLowerCase()}',
-                                    backgroundColor: JournalStyle.forKind(
-                                      kind,
-                                    ).color(context),
-                                    onPressed: () => edit(null, kind),
-                                  ),
-                                ActionChip(
-                                  avatar: const Text('💭'),
-                                  label: const Text('Tumpahkan pikiran'),
-                                  onPressed: dump,
-                                ),
-                              ],
-                            ),
+                            quickActions(),
                             const SizedBox(height: 12),
                             dayTiles(),
                           ],
@@ -1370,4 +1410,71 @@ Rect? verticalHinge(BuildContext context) {
     if (b.width > 0 && b.left > 0 && b.height >= height * .9) return b;
   }
   return null;
+}
+
+
+/// Sapaan Hari Ini seperti di web: kartu taman berwarna lembut, tanggal, sapaan, Mimi, dan tombol titip.
+class HomeHero extends StatelessWidget {
+  const HomeHero({required this.now, required this.title, required this.line, required this.pose, required this.onPet, required this.onAdd, super.key});
+  final DateTime now;
+  final String title, line, pose;
+  final VoidCallback onPet, onAdd;
+  static const _days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+  static const _months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final text = Theme.of(context).textTheme;
+    final ink = Color(dark ? 0xfffaecf2 : 0xff4a2b3b);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark ? const [Color(0xff4a2c3e), Color(0xff3b2b2c)] : const [Color(0xfff9d6df), Color(0xfffde6cf)],
+        ),
+      ),
+      child: Stack(children: [
+        Positioned(right: -40, bottom: -70, child: _blob(dark ? 0xff3c4a3a : 0xffc5d8a9, 200)),
+        Positioned(right: -10, bottom: -90, child: _blob(dark ? 0xff33402f : 0xff9fbf97, 170)),
+        Positioned(right: 22, top: 16, child: _blob(dark ? 0xffc9a650 : 0xffffd47a, 34)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 12, 18),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${_days[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}', style: text.labelLarge?.copyWith(color: ink.withAlpha(200))),
+                const SizedBox(height: 4),
+                Text(title, style: text.headlineSmall?.copyWith(fontFamily: 'serif', fontWeight: FontWeight.w700, color: ink)),
+                const SizedBox(height: 6),
+                Text(line, style: text.bodyMedium?.copyWith(color: ink.withAlpha(220))),
+                const SizedBox(height: 14),
+                FilledButton.icon(onPressed: onAdd, icon: const Icon(Icons.add), label: const Text('Titip sesuatu')),
+              ]),
+            ),
+            Semantics(
+              button: true,
+              label: 'Elus Mimi',
+              child: InkResponse(
+                onTap: onPet,
+                radius: 56,
+                child: Image.asset('assets/mimi/v1/$pose.webp', width: 108, height: 108, cacheWidth: 324, excludeFromSemantics: true),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  static Widget _blob(int color, double size) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: Color(color), shape: BoxShape.circle),
+      );
 }

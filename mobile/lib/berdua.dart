@@ -2,6 +2,7 @@
 // Yang dibagi dengan pasangan hanya surat dan rencana. Koleksi, akun, dan catatan tetap milik Iqlima.
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'sheet.dart';
 import 'package:flutter/services.dart';
 import 'entry.dart';
 import 'iqlima.dart';
@@ -156,7 +157,7 @@ class LetterCard extends StatelessWidget {
 }
 
 Future<void> showLetters(BuildContext context, Partner partner) async {
-  await showModalBottomSheet<void>(
+  await showMimiSheet<void>(
     context: context,
     useSafeArea: true,
     isScrollControlled: true,
@@ -201,7 +202,7 @@ Future<void> showLetters(BuildContext context, Partner partner) async {
   await partner.markRead();
 }
 
-Future<void> writeLetter(BuildContext context, Partner partner) => showModalBottomSheet<void>(
+Future<void> writeLetter(BuildContext context, Partner partner) => showMimiSheet<void>(
   context: context,
   useSafeArea: true,
   isScrollControlled: true,
@@ -330,7 +331,7 @@ class TogetherSection extends StatelessWidget {
   );
 }
 
-Future<void> addPlan(BuildContext context, Partner partner) => showModalBottomSheet<void>(
+Future<void> addPlan(BuildContext context, Partner partner) => showMimiSheet<void>(
   context: context,
   useSafeArea: true,
   isScrollControlled: true,
