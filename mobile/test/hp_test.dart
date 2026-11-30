@@ -1,0 +1,222 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:titip_mimi/entry.dart';
+import 'package:titip_mimi/hp.dart';
+import 'package:titip_mimi/main.dart';
+import 'package:titip_mimi/server.dart';
+
+// Fitur khusus HP: Bagikan ke Titip Mimi, pintasan ikon, tombol notifikasi, dan Kunci aplikasi.
+// Kanal Android ditiru; data dan akun fiktif.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  tearDown(() => messenger.setMockMethodCallHandler(inboxChannel, null));
+
+  group('isi Bagikan', () {
+    test('tautan saja jadi "Tautan dari situs"', () {
+      final d = shareDraft('https://www.tokopedia.com/toko/sepatu-putih?x=1', '');
+      expect(d.title, 'Tautan dari tokopedia.com');
+      expect(d.body, 'https://www.tokopedia.com/toko/sepatu-putih?x=1');
+    });
+    test('subjek dipakai sebagai judul, teks jadi isi', () {
+      final d = shareDraft('Cek ini https://contoh.id/a', 'Resep bolu pandan');
+      expect(d.title, 'Resep bolu pandan');
+      expect(d.body, 'Cek ini https://contoh.id/a');
+    });
+    test('baris pertama jadi judul, sisanya isi; judul panjang dipotong dan teks utuh di isi', () {
+      final d = shareDraft('Beli kado buat Rina\nwarna lilac\nukuran M', '');
+      expect(d.title, 'Beli kado buat Rina');
+      expect(d.body, 'warna lilac\nukuran M');
+      final long = 'a' * 120;
+      final l = shareDraft(long, '');
+      expect(l.title.length, 80);
+      expect(l.title.endsWith('…'), isTrue);
+      expect(l.body, long);
+    });
+    test('hanya file: judul menyebut jumlahnya', () {
+      expect(shareDraft('', '', files: 1).title, 'File dari HP');
+      expect(shareDraft('', '', files: 3).title, '3 file dari HP');
+    });
+    test('kiriman native dibaca aman; pintasan tak dikenal dan kiriman kosong diabaikan', () {
+      final i = parseInbox({'text': ' halo ', 'subject': '', 'files': [{'path': '/cache/0-nota.jpg', 'name': '0-nota.jpg', 'type': 'image/jpeg'}, {'name': 'tanpa-path'}], 'skipped': 1})!;
+      expect(i.text, 'halo');
+      expect(i.files.single.type, 'image/jpeg');
+      expect(i.skipped, 1);
+      expect(parseInbox({'shortcut': 'catatan'})!.shortcut, 'catatan');
+      expect(parseInbox({'shortcut': 'hapus-semua'}), isNull);
+      expect(parseInbox({'text': '', 'files': []}), isNull);
+      expect(parseInbox(null), isNull);
+    });
+  });
+
+  test('file yang dibagikan diunggah ke Telegram pemilik; Telegram belum tersambung dijelaskan', () async {
+    final dir = await Directory.systemTemp.createTemp('mimi-share');
+    final f = File('${dir.path}/0-nota.jpg')..writeAsBytesSync([9, 8, 7]);
+    var unlinked = false;
+    final sent = <http.Request>[];
+    final client = MockClient((req) async {
+      sent.add(req);
+      if (unlinked) {
+        return http.Response(jsonEncode({'code': 'telegram_unlinked', 'message': 'x'}), 409, headers: {'content-type': 'application/json'});
+      }
+      return http.Response(jsonEncode({'kind': 'photo', 'id': 'up77', 'name': '0-nota.jpg'}), 200, headers: {'content-type': 'application/json'});
+    });
+    SharedPreferences.setMockInitialValues({
+      'mimi_server': 'https://mimi.contoh.id',
+      'mimi_token': 'tok-iqlima',
+      'mimi_user': jsonEncode({'id': 'iqlima', 'name': 'Iqlima Uji', 'email': 'iqlima.uji@contoh.id'}),
+      'mimi_migrated': true,
+    });
+    final sync = MimiSync(await SharedPreferences.getInstance(), client: client);
+    final files = [SharedFile(f.path, '0-nota.jpg', 'image/jpeg')];
+    final ok = await uploadShared(sync, files, 'Nota sepatu');
+    expect(ok.problem, isNull);
+    expect(ok.added.single['id'], 'up77');
+    expect(sent.single.bodyBytes, [9, 8, 7]);
+    expect(sent.single.headers['X-Caption'], Uri.encodeComponent('Nota sepatu'));
+    unlinked = true;
+    final bad = await uploadShared(sync, files, 'Nota sepatu');
+    expect(bad.added, isEmpty);
+    expect(bad.problem, contains('Hubungkan Telegram'));
+    final missing = await uploadShared(sync, [SharedFile('${dir.path}/hilang.jpg', 'hilang.jpg', 'image/jpeg')], '');
+    expect(missing.problem, 'Ada file yang belum bisa dibaca.');
+    await dir.delete(recursive: true);
+  });
+
+  Future<SharedPreferences> boot(WidgetTester tester, {List<Entry> entries = const [], Map<String, Object> extra = const {}}) async {
+    SharedPreferences.setMockInitialValues({'entries': jsonEncode(entries.map((e) => e.toJson()).toList()), ...extra});
+    final prefs = await SharedPreferences.getInstance();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(900, 4000);
+    addTearDown(tester.view.reset);
+    router.go('/');
+    await tester.pumpWidget(ProviderScope(overrides: [prefsProvider.overrideWithValue(prefs)], child: const MimiApp()));
+    await tester.pumpAndSettle();
+    return prefs;
+  }
+
+  testWidgets('tombol Selesai dan Tunda di notifikasi diterapkan saat aplikasi dibuka', (tester) async {
+    final soon = DateTime.now().add(const Duration(minutes: 5));
+    var actions = <Map<String, Object>>[
+      {'id': 'agenda-1', 'action': 'done', 'at': 1},
+      {'id': 'agenda-2', 'action': 'snooze', 'at': 1},
+      {'id': 'tidak-ada', 'action': 'done', 'at': 1},
+    ];
+    messenger.setMockMethodCallHandler(inboxChannel, (call) async {
+      if (call.method == 'actions') { final a = actions; actions = []; return a; }
+      return null;
+    });
+    final prefs = await boot(tester, entries: [
+      Entry(id: 'agenda-1', kind: 'Agenda', title: 'Ambil paket', time: soon, updatedAt: 1),
+      Entry(id: 'agenda-2', kind: 'Agenda', title: 'Telepon Ibu', time: soon, updatedAt: 1),
+    ]);
+    final saved = {for (final e in Entries(prefs).current) e.id: e};
+    expect(saved['agenda-1']!.done, isTrue);
+    expect(saved['agenda-2']!.done, isFalse);
+    expect(saved['agenda-2']!.snooze, isNotNull);
+    expect(saved.length, 2);
+  });
+
+  testWidgets('pintasan Titip catatan membuka form; Bagikan membuka form terisi', (tester) async {
+    await boot(tester);
+    inboxNotifier.value = const Inbox(shortcut: 'catatan');
+    await tester.pumpAndSettle();
+    expect(find.text('Titip ke Mimi ♡'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Titip ke Mimi ♡'))).pop();
+    await tester.pumpAndSettle();
+    inboxNotifier.value = const Inbox(text: 'https://shopee.co.id/kado-lilac');
+    await tester.pumpAndSettle();
+    expect(find.text('Tautan dari shopee.co.id'), findsOneWidget);
+    expect(find.text('https://shopee.co.id/kado-lilac'), findsOneWidget);
+    expect(inboxNotifier.value, isNull);
+  });
+
+  group('Kunci aplikasi', () {
+    Future<SharedPreferences> prefsWith(bool lock) async {
+      SharedPreferences.setMockInitialValues({if (lock) lockKey: true});
+      return SharedPreferences.getInstance();
+    }
+
+    testWidgets('terkunci saat dibuka; gagal tetap tertutup, berhasil memperlihatkan isi', (tester) async {
+      final results = [false, true];
+      var calls = 0;
+      messenger.setMockMethodCallHandler(inboxChannel, (call) async {
+        if (call.method == 'unlock') return results[calls++];
+        return null;
+      });
+      final prefs = await prefsWith(true);
+      await tester.pumpWidget(MaterialApp(home: LockGate(prefs: prefs, child: const Text('isi rahasia'))));
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+      expect(find.text('Ruang Iqlima terkunci'), findsOneWidget);
+      expect(find.text('Belum terbuka. Coba lagi, ya.'), findsOneWidget);
+      await tester.tap(find.text('Buka'));
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+      expect(find.text('Ruang Iqlima terkunci'), findsNothing);
+      expect(find.text('isi rahasia'), findsOneWidget);
+    });
+
+    testWidgets('mengunci lagi setelah ditinggal 30 detik, tidak bila sebentar', (tester) async {
+      var unlocks = 0;
+      messenger.setMockMethodCallHandler(inboxChannel, (call) async {
+        if (call.method == 'unlock') { unlocks++; return false; }
+        return null;
+      });
+      var clock = DateTime(2026, 11, 30, 21);
+      final prefs = await prefsWith(false);
+      await tester.pumpWidget(MaterialApp(home: LockGate(prefs: prefs, clock: () => clock, child: const Text('isi rahasia'))));
+      await prefs.setBool(lockKey, true);
+      Future<void> away(Duration d) async {
+        for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+          tester.binding.handleAppLifecycleStateChanged(s);
+        }
+        clock = clock.add(d);
+        for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+          tester.binding.handleAppLifecycleStateChanged(s);
+        }
+        await tester.pumpAndSettle();
+      }
+      await away(const Duration(seconds: 10));
+      expect(find.text('Ruang Iqlima terkunci'), findsNothing);
+      expect(unlocks, 0);
+      await away(const Duration(seconds: 31));
+      expect(find.text('Ruang Iqlima terkunci'), findsOneWidget);
+      expect(unlocks, 1);
+    });
+
+    testWidgets('pengaturan: tanpa kunci layar HP ditolak; dengan kunci, harus berhasil buka dulu', (tester) async {
+      var secure = false;
+      messenger.setMockMethodCallHandler(inboxChannel, (call) async {
+        if (call.method == 'lockAvailable') return secure;
+        if (call.method == 'unlock') return true;
+        return null;
+      });
+      final prefs = await prefsWith(false);
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: LockSettings(prefs: prefs))));
+      await tester.tap(find.text('Kunci aplikasi'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Pasang kunci layar'), findsOneWidget);
+      expect(prefs.getBool(lockKey), isNull);
+      secure = true;
+      await tester.tap(find.text('Kunci aplikasi'));
+      await tester.pumpAndSettle();
+      expect(prefs.getBool(lockKey), isTrue);
+      expect(find.textContaining('30 detik'), findsOneWidget);
+    });
+
+    testWidgets('di luar Android (kanal tidak ada) pemilik tidak terkurung', (tester) async {
+      final prefs = await prefsWith(true);
+      await tester.pumpWidget(MaterialApp(home: LockGate(prefs: prefs, channel: const MethodChannel('tidak-ada'), child: const Text('isi rahasia'))));
+      await tester.pumpAndSettle();
+      expect(find.text('Ruang Iqlima terkunci'), findsNothing);
+    });
+  });
+}

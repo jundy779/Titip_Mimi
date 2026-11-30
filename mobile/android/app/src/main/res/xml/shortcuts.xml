@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tekan lama ikon Titip Mimi. Tiap pintasan membuka aplikasi dengan alamat mimi://shortcut/<nama>. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="catatan" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_catatan" android:shortcutLongLabel="@string/shortcut_catatan">
+        <intent android:action="android.intent.action.VIEW" android:data="mimi://shortcut/catatan"
+            android:targetPackage="id.fusionify.titip_mimi" android:targetClass="id.fusionify.titip_mimi.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="tumpahkan" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_tumpahkan" android:shortcutLongLabel="@string/shortcut_tumpahkan">
+        <intent android:action="android.intent.action.VIEW" android:data="mimi://shortcut/tumpahkan"
+            android:targetPackage="id.fusionify.titip_mimi" android:targetClass="id.fusionify.titip_mimi.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="keluar" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_keluar" android:shortcutLongLabel="@string/shortcut_keluar">
+        <intent android:action="android.intent.action.VIEW" android:data="mimi://shortcut/keluar"
+            android:targetPackage="id.fusionify.titip_mimi" android:targetClass="id.fusionify.titip_mimi.MainActivity" />
+    </shortcut>
+</shortcuts>

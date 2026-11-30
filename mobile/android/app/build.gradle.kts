@@ -56,3 +56,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Kunci aplikasi: sidik jari, wajah, atau kunci layar HP.
+    implementation("androidx.biometric:biometric:1.1.0")
+}

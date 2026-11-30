@@ -16,6 +16,7 @@ import 'server.dart';
 import 'teman.dart';
 import 'berdua.dart';
 import 'harian.dart';
+import 'hp.dart';
 
 final prefsProvider = Provider<SharedPreferences>(
   (ref) => throw StateError('Penyimpanan belum siap'),
@@ -134,8 +135,19 @@ Future<void> main() async {
   reminderChannel.setMethodCallHandler((call) async {
     if (call.method == 'available') await openPending();
   });
+  // Bagikan ke Titip Mimi dan pintasan ikon: diserahkan ke Hari Ini.
+  Future<void> pullInbox() async {
+    final inbox = await takeInbox();
+    if (inbox == null) return;
+    router.go('/');
+    inboxNotifier.value = inbox;
+  }
+  inboxChannel.setMethodCallHandler((call) async {
+    if (call.method == 'available') await pullInbox();
+  });
   WidgetsBinding.instance.addPostFrameCallback((_) async {
     try { await openPending(); } on Exception { /* Unsupported host. */ }
+    await pullInbox();
     if (prefs.getBool(reminderPreference) == true) {
       await syncDeviceReminders(prefs, Entries.readStored(prefs));
     }
@@ -199,6 +211,7 @@ class MimiApp extends ConsumerWidget {
     darkTheme: theme(Brightness.dark),
     themeMode: ref.watch(themeProvider),
     routerConfig: router,
+    builder: (context, child) => LockGate(prefs: ref.read(prefsProvider), child: child ?? const SizedBox.shrink()),
   );
 }
 
@@ -215,11 +228,81 @@ class _RoomState extends ConsumerState<Room> {
   MimiSaid? bubble;
   final searchField = TextEditingController();
   String query = '', filter = 'Semua';
+  AppLifecycleListener? lifecycle;
   @override
   void initState() {
     super.initState();
     openReminder();
     timer = Timer.periodic(const Duration(seconds: 5), (_) => setState(() {}));
+    inboxNotifier.addListener(handleInbox);
+    lifecycle = AppLifecycleListener(onResume: applyActions);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      handleInbox();
+      applyActions();
+    });
+  }
+
+  // Tombol Selesai / Tunda di notifikasi, ditekan saat aplikasi tertutup.
+  Future<void> applyActions() async {
+    final actions = await takeActions();
+    for (final a in actions) {
+      if (!mounted) return;
+      final e = ref.read(entriesProvider).where((x) => x.id == a.id).firstOrNull;
+      if (e == null || e.done) continue;
+      await update(e, snooze: a.action == 'snooze');
+    }
+  }
+
+  // Pintasan ikon dan Bagikan ke Titip Mimi. Hanya Hari Ini yang memproses, sekali saja.
+  void handleInbox() {
+    final inbox = inboxNotifier.value;
+    if (inbox == null || widget.index != 0 || !mounted) return;
+    inboxNotifier.value = null;
+    switch (inbox.shortcut) {
+      case 'catatan':
+        edit(null, 'Catatan');
+      case 'tumpahkan':
+        dump();
+      case 'keluar':
+        openSheet(() => OutCard(prefs: ref.read(prefsProvider), onAllPacked: () => say('task')));
+      default:
+        shareIn(inbox);
+    }
+  }
+
+  void shareIn(Inbox inbox) {
+    final sync = ref.read(syncProvider);
+    final draft = shareDraft(inbox.text, inbox.subject, files: inbox.files.length);
+    final notes = [
+      if (inbox.files.isNotEmpty && !sync.signedIn) 'Foto dan file disimpan lewat akun dan Telegram. Sambungkan di Profil dulu, ya. Teksnya tetap Mimi catat.',
+      if (inbox.skipped > 0) '${inbox.skipped} file dilewati (lebih dari 20 MB, lebih dari 5 file, atau tidak terbaca).',
+    ];
+    if (notes.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(notes.join(' '))));
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => EntryEditor(
+          draft: Entry(id: '', kind: 'Catatan', title: draft.title, body: draft.body),
+          initialKind: 'Catatan',
+          save: (entry) async {
+            final store = ref.read(entriesProvider.notifier);
+            await store.put(entry);
+            say(entry.time != null ? 'agenda' : 'saved');
+            if (inbox.files.isEmpty || !sync.signedIn) return;
+            final result = await uploadShared(sync, inbox.files, entry.title);
+            if (result.added.isNotEmpty) {
+              final current = ref.read(entriesProvider).where((x) => x.id == entry.id).firstOrNull ?? entry;
+              await store.put(Entry.fromJson({...current.toJson(), 'attachments': [...current.attachments, ...result.added]}));
+            }
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.problem ??
+                '${result.added.length} file tersimpan di Telegram-mu dan menempel di titipan ini ♡')));
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -251,6 +334,8 @@ class _RoomState extends ConsumerState<Room> {
 
   @override
   void dispose() {
+    inboxNotifier.removeListener(handleInbox);
+    lifecycle?.dispose();
     searchField.dispose();
     timer?.cancel();
     bubbleTimer?.cancel();
@@ -757,6 +842,7 @@ class _RoomState extends ConsumerState<Room> {
                 ),
               ]),
             )),
+        (Icons.lock_outline, 'Kunci aplikasi', 'Sidik jari atau kunci layar HP', () => openSetting('Kunci aplikasi', (r) => LockSettings(prefs: r.read(prefsProvider)))),
         (Icons.contact_phone_outlined, 'Kontak dan ulang tahun', 'WhatsApp Jundy, ulang tahunmu', () => openSetting('Kontak dan ulang tahun', (r) => PersonalSettings(prefs: r.read(prefsProvider)))),
         (Icons.send_outlined, 'Telegram dan kalender', 'Yang diatur dari web', () => openSetting(
               'Telegram dan kalender',

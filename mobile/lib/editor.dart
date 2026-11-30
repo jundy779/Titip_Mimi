@@ -8,10 +8,13 @@ class EntryEditor extends StatefulWidget {
   const EntryEditor({
     super.key,
     this.entry,
+    this.draft,
     required this.initialKind,
     required this.save,
   });
   final Entry? entry;
+  /// Isi awal untuk titipan baru (misalnya dari Bagikan ke Titip Mimi). Disimpan sebagai titipan baru.
+  final Entry? draft;
   final String initialKind;
   final Future<void> Function(Entry) save;
   @override
@@ -20,8 +23,8 @@ class EntryEditor extends StatefulWidget {
 
 class _EditorState extends State<EntryEditor> {
   final form = GlobalKey<FormState>();
-  late final title = TextEditingController(text: widget.entry?.title);
-  late final body = TextEditingController(text: widget.entry?.body);
+  late final title = TextEditingController(text: widget.entry?.title ?? widget.draft?.title);
+  late final body = TextEditingController(text: widget.entry?.body ?? widget.draft?.body);
   late String kind = widget.entry?.kind ?? widget.initialKind;
   late String method = widget.entry?.method ?? 'Google';
   late DateTime? time = widget.entry?.time;

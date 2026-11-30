@@ -10,6 +10,9 @@ class MimiAlarm : BroadcastReceiver() {
     companion object {
         const val channelId = "mimi_agenda"
         const val testId = "__test__"
+        const val actionDone = "id.fusionify.titip_mimi.DONE"
+        const val actionSnooze = "id.fusionify.titip_mimi.SNOOZE"
+        const val snoozeMs = 10 * 60 * 1000L
         private val careText = mapOf(
             "water" to Pair("Minum air ♡", "Minum dulu, yuk. Mimi juga lagi minum susu ♡"),
             "meal" to Pair("Makan ♡", "Udah waktunya makan. Kamu juga butuh diurus ♡"),
@@ -64,6 +67,14 @@ class MimiAlarm : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        // Tombol Selesai / Tunda di notifikasi: dicatat untuk Flutter, tunda langsung dijadwalkan ulang.
+        if (intent.action == actionDone || intent.action == actionSnooze) {
+            val id = intent.data?.lastPathSegment ?: return
+            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(id, 1)
+            MimiInbox.record(context, id, if (intent.action == actionDone) "done" else "snooze")
+            if (intent.action == actionSnooze) set(context, id, System.currentTimeMillis() + snoozeMs)
+            return
+        }
         val schedule = current(context)
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             for (id in schedule.keys()) {
@@ -83,6 +94,14 @@ class MimiAlarm : BroadcastReceiver() {
             else Notification.Builder(context).setPriority(Notification.PRIORITY_HIGH)
         // Jaga diri ("care:water-09:00:2026-11-29") punya judul dan kalimatnya sendiri, sama dengan web.
         val care = careText[if (id.startsWith("care:")) id.removePrefix("care:").substringBefore('-') else ""]
+        // Agenda (bukan jaga diri, bukan tes) dapat tombol Selesai dan Tunda 10 menit.
+        if (care == null && id != testId) {
+            fun button(action: String) = PendingIntent.getBroadcast(context, if (action == actionDone) 1 else 2,
+                Intent(context, MimiAlarm::class.java).setAction(action).setData(identity(id)), flags)
+            @Suppress("DEPRECATION")
+            builder.addAction(Notification.Action.Builder(0, "Selesai ♡", button(actionDone)).build())
+                .addAction(Notification.Action.Builder(0, "Tunda 10 menit", button(actionSnooze)).build())
+        }
         manager.notify(id, 1, builder.setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle(care?.first ?: if (id == testId) "Tes pengingat Mimi" else "Mimi mau ingetin ♡")
             .setContentText(care?.second ?: "Ketuk untuk membuka Agenda.").setContentIntent(tap).setAutoCancel(true).build())

@@ -1,15 +1,23 @@
 package id.fusionify.titip_mimi
 
 import android.Manifest
+import android.app.KeyguardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import io.flutter.embedding.android.FlutterActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+// FragmentActivity dibutuhkan BiometricPrompt untuk Kunci aplikasi.
+class MainActivity : FlutterFragmentActivity() {
     private lateinit var channel: MethodChannel
+    private lateinit var inbox: MethodChannel
+    private var unlocking: MethodChannel.Result? = null
     private var permissionResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
@@ -46,12 +54,56 @@ class MainActivity : FlutterActivity() {
                 }
             } catch (e: Exception) { result.error("reminder", e.message, null) }
         }
+        inbox = MethodChannel(engine.dartExecutor.binaryMessenger, "id.fusionify.titip_mimi/inbox")
+        inbox.setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    // Satu kali ambil: kiriman yang sudah diambil tidak muncul lagi.
+                    "take" -> {
+                        val current = intent
+                        val shortcut = MimiInbox.shortcut(current)
+                        if (shortcut != null || current?.action == Intent.ACTION_SEND || current?.action == Intent.ACTION_SEND_MULTIPLE) {
+                            setIntent(Intent(this, MainActivity::class.java))
+                        }
+                        if (shortcut != null) result.success(mapOf("shortcut" to shortcut))
+                        else Thread {
+                            // Menyalin file bisa lama; jangan di thread layar.
+                            val shared = try { MimiInbox.share(this, current) } catch (e: Exception) { null }
+                            runOnUiThread { result.success(shared) }
+                        }.start()
+                    }
+                    "actions" -> result.success(MimiInbox.takeActions(this))
+                    "lockAvailable" -> result.success((getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceSecure)
+                    "unlock" -> unlock(result)
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) { result.error("inbox", e.message, null) }
+        }
+    }
+
+    private fun unlock(result: MethodChannel.Result) {
+        if (unlocking != null) { result.error("busy", "Sedang membuka", null); return }
+        unlocking = result
+        val done: (Boolean) -> Unit = { ok -> unlocking?.success(ok); unlocking = null }
+        val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) = done(true)
+            override fun onAuthenticationError(code: Int, message: CharSequence) = done(false)
+        })
+        val info = BiometricPrompt.PromptInfo.Builder().setTitle("Buka Titip Mimi").setSubtitle("Pakai sidik jari, wajah, atau kunci layar HP")
+        if (Build.VERSION.SDK_INT >= 30) {
+            info.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+        } else {
+            @Suppress("DEPRECATION")
+            info.setDeviceCredentialAllowed(true)
+        }
+        prompt.authenticate(info.build())
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         if (::channel.isInitialized) channel.invokeMethod("available", null)
+        if (::inbox.isInitialized) inbox.invokeMethod("available", null)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
