@@ -21,6 +21,6 @@ Extension Chrome dan Edge (Manifest V3) untuk menitipkan **petunjuk akun** ke Mi
 - Kalau isian email/label terlihat seperti kata sandi (angka + simbol, tanpa @ atau spasi), Mimi memberi peringatan dulu.
 - Antrean tersimpan di `chrome.storage.local` di perangkat ini dan dihapus per kartu setelah halaman Titip Mimi mengonfirmasi simpan. Kartu bisa dibatalkan dari popup.
 - Alamat `localhost:4321` dan `127.0.0.1:4321` di `manifest.json` hanya untuk uji. Hapus keduanya sebelum dipasang permanen atau dipublikasikan, supaya antrean tidak dikirim ke server lokal lain.
-- Skrip pengantar hanya berjalan di alamat Titip Mimi yang tercantum di `manifest.json` (`content_scripts.matches`). Kalau web pindah domain, ubah daftar itu dan `mimiUrl` di `lib.js`.
+- Skrip pengantar hanya berjalan di alamat Titip Mimi yang tercantum di `manifest.json` (`content_scripts.matches`). Alamat utamanya `https://mimi.iqlimafasha.my.id`. Kalau web pindah domain, ubah daftar itu dan `mimiUrl` di `lib.js`.
 - Web Titip Mimi saat ini menyimpan titipan di browser, jadi kartu hanya muncul di browser tempat extension terpasang. Sinkron ke HP menunggu backend tahap 1.
 - Belum diuji di Firefox dan Safari. Publikasi ke Chrome Web Store membutuhkan keputusan Jundy.

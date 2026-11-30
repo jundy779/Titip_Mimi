@@ -1,6 +1,6 @@
 // Logika murni extension Titip ke Mimi. Tidak menyentuh API chrome agar bisa dites di Node.
 
-export const mimiUrl = 'https://ruang-iqlima-mimi.oakrose8.chatgpt.site/';
+export const mimiUrl = 'https://mimi.iqlimafasha.my.id/';
 export const queueKey = 'mimiQueue';
 export const maxQueue = 50;
 export const methods = ['Google', 'Email dan kata sandi', 'Apple', 'Nomor HP', 'Lainnya', 'Belum diisi'];
