@@ -206,7 +206,7 @@ class CareBanner extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Image.asset('assets/mimi/v1/$pose.webp', width: 48, height: 48, excludeFromSemantics: true),
+            Image.asset('assets/mimi/v1/$pose.webp', width: 48, height: 48, cacheWidth: 144, excludeFromSemantics: true),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

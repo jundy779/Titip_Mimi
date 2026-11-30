@@ -96,11 +96,14 @@ jobs:
           MIMI_KEYSTORE_PASSWORD: ${{ secrets.MIMI_KEYSTORE_PASSWORD }}
           MIMI_KEY_ALIAS: ${{ secrets.MIMI_KEY_ALIAS }}
           MIMI_KEY_PASSWORD: ${{ secrets.MIMI_KEY_PASSWORD }}
-        run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=MIMI_API=https://mimi.iqlimafasha.my.id
+        # Satu APK per jenis prosesor: jauh lebih kecil daripada APK gabungan, cocok untuk HP RAM kecil.
+        run: |
+          flutter build apk --release --split-per-abi --build-number=${{ github.run_number }} --dart-define=MIMI_API=https://mimi.iqlimafasha.my.id
+          ls -la build/app/outputs/flutter-apk/
       - uses: actions/upload-artifact@v6
         with:
           name: titip-mimi-apk
-          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          path: mobile/build/app/outputs/flutter-apk/app-*-release.apk
           retention-days: 14
       # Setiap push ke main: APK masuk GitHub Releases, tautan unduh tetap dan tidak kedaluwarsa.
       - name: Terbitkan APK ke Releases
@@ -109,15 +112,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="hp-${{ github.run_number }}"
-          cp build/app/outputs/flutter-apk/app-release.apk "ruang-iqlima-$tag.apk"
+          out=build/app/outputs/flutter-apk
+          cp $out/app-arm64-v8a-release.apk "ruang-iqlima-$tag.apk"
+          cp $out/app-armeabi-v7a-release.apk "ruang-iqlima-$tag-hp-lama-32bit.apk"
+          size() { du -m "$1" | cut -f1; }
           {
             echo "Aplikasi Ruang Iqlima untuk Android, build ${{ github.run_number }}."
             echo
             echo "Perubahan terakhir: $(git log -1 --pretty=%s)"
             echo
+            echo "Pilih file:"
+            echo "- ruang-iqlima-$tag.apk ($(size ruang-iqlima-$tag.apk) MB): hampir semua HP Android 2017 ke atas."
+            echo "- ruang-iqlima-$tag-hp-lama-32bit.apk ($(size ruang-iqlima-$tag-hp-lama-32bit.apk) MB): kalau yang pertama ditolak (\"aplikasi tidak kompatibel\")."
+            echo
             if [ "$HAS_KEY" = "true" ]; then echo "Bisa dipasang menimpa versi sebelumnya."; else echo "Masih memakai kunci debug: kalau gagal menimpa, hapus aplikasi lama dulu (titipan yang sudah sinkron ke akun tetap aman)."; fi
           } > notes.md
-          gh release create "$tag" "ruang-iqlima-$tag.apk" --target "$GITHUB_SHA" --title "Aplikasi HP #${{ github.run_number }}" --notes-file notes.md --latest
+          gh release create "$tag" "ruang-iqlima-$tag.apk" "ruang-iqlima-$tag-hp-lama-32bit.apk" --target "$GITHUB_SHA" --title "Aplikasi HP #${{ github.run_number }}" --notes-file notes.md --latest
 
   # iPhone: hanya memastikan kode Swift, plugin (ML Kit, mikrofon, kamera) dan pengaturan
   # proyek bisa dikompilasi. Tanpa tanda tangan, jadi hasilnya tidak bisa dipasang.

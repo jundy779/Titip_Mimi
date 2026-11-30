@@ -21,10 +21,12 @@ enum JournalStyle {
   Color color(BuildContext context) =>
       Color(Theme.of(context).brightness == Brightness.dark ? dark : light);
 
+  // Gambar sumber 512 px; didekode seukuran tampilan supaya hemat RAM di HP kecil.
   Widget sticker(double size) => Image.asset(
     'assets/mimi/v1/$pose.webp',
     width: size,
     height: size,
+    cacheWidth: (size * 3).clamp(48, 512).round(),
     excludeFromSemantics: true,
   );
 }

@@ -233,7 +233,8 @@ class _RoomState extends ConsumerState<Room> {
   void initState() {
     super.initState();
     openReminder();
-    timer = Timer.periodic(const Duration(seconds: 5), (_) => setState(() {}));
+    // Jam di layar cukup diperbarui tiap 30 detik; lebih jarang berarti lebih hemat baterai di HP kecil.
+    timer = Timer.periodic(const Duration(seconds: 30), (_) { if (mounted) setState(() {}); });
     inboxNotifier.addListener(handleInbox);
     lifecycle = AppLifecycleListener(onResume: applyActions);
     WidgetsBinding.instance.addPostFrameCallback((_) {
