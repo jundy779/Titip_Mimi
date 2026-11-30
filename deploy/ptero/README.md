@@ -42,4 +42,22 @@ Buat bot di @BotFather, lalu tempel tokennya di Profil web (Profil → Telegram)
 
 ## Cadangan
 
-Yang perlu dicadangkan hanya folder `data/` server ini (atau pakai fitur Backups panel). Pulihkan dengan mematikan server, mengganti `data/mimi.sqlite`, lalu menyalakan lagi. Lihat juga [runbook](../../docs/runbooks/README.md).
+Server membuat backup sendiri **setiap hari jam 03.00 WIB**, dan sekali saat dinyalakan bila belum ada backup 24 jam terakhir. Tujuh salinan terakhir disimpan di `data/backup/`. Tiap salinan diperiksa (`integrity_check` dan jumlah baris) sebelum dianggap jadi.
+
+Supaya ada salinan di luar VPS, isi kata sandi backup. Salinan lalu dikunci (AES-256-GCM) dan dikirim ke Telegram, tanpa bunyi, ke chat akun yang memasang bot dari Profil:
+
+1. Di panel buka **Files**, masuk folder `data`, buat file `mimi.env` berisi satu baris (pakai tanda kutip):
+   `BACKUP_PASSPHRASE="kalimat-panjang-yang-cuma-kamu-tahu"`
+2. Simpan kalimat itu juga di pengelola sandi. **Tanpa kalimat ini file backup di Telegram tidak bisa dibuka.**
+3. Restart server. Konsol akan menampilkan baris `{"backup":true,...,"sent":"telegram"}`.
+
+Opsional di `mimi.env`: `BACKUP_TELEGRAM_CHAT_ID` (chat lain), `BACKUP_HOUR` (jam WIB), `BACKUP_KEEP` (jumlah salinan lokal), `BACKUP=off`.
+
+**Memulihkan:**
+
+1. Matikan server. Simpan dulu `data/mimi.sqlite` yang lama dengan nama lain.
+2. Salinan dari disk: salin `data/backup/mimi-<waktu>.sqlite` menjadi `data/mimi.sqlite`.
+   Salinan dari Telegram: unggah file `.mimibak` ke `data/`, lalu di konsol atau SSH:
+   `cd server && BACKUP_PASSPHRASE="..." npm run restore -- ../data/<file>.mimibak ../data/pulih.sqlite`
+   Perintah memeriksa hasilnya dan keluar dengan kode 0 bila sehat; lalu ganti nama `pulih.sqlite` menjadi `mimi.sqlite`.
+3. Nyalakan server, masuk, cek jumlah titipan. Lihat juga [runbook](../../docs/runbooks/README.md).

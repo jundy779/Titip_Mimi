@@ -18,6 +18,14 @@ export interface Config {
     publicUrl: string;        // alamat HTTPS server, untuk setWebhook
     reminderEveryMs: number;
   };
+  backup: {
+    folder: string;           // kosong = <folder database>/backup
+    keep: number;
+    hourWib: number;
+    passphrase: string;       // rahasia; tanpa ini salinan tidak dikirim keluar server
+    telegramChatId: number | null; // kosong = obrolan Telegram milik pemasang bot
+    enabled: boolean;
+  };
   push: {
     vapidPublicKey: string;   // kosong = dibuat sekali dan disimpan di database
     vapidPrivateKey: string;  // rahasia
@@ -44,6 +52,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       mode: env.TELEGRAM_MODE === 'polling' ? 'polling' : env.TELEGRAM_BOT_TOKEN || /^https:/.test(env.PUBLIC_URL || '') ? 'webhook' : 'polling',
       publicUrl: (env.PUBLIC_URL || '').replace(/\/$/, ''),
       reminderEveryMs: Number(env.REMINDER_EVERY_MS) || 30000,
+    },
+    backup: {
+      folder: env.BACKUP_DIR || '',
+      keep: Math.max(1, Number(env.BACKUP_KEEP) || 7),
+      hourWib: Number.isInteger(Number(env.BACKUP_HOUR)) && env.BACKUP_HOUR !== '' && env.BACKUP_HOUR !== undefined ? Math.min(23, Math.max(0, Number(env.BACKUP_HOUR))) : 3,
+      passphrase: env.BACKUP_PASSPHRASE || '',
+      telegramChatId: /^-?\d+$/.test(env.BACKUP_TELEGRAM_CHAT_ID || '') ? Number(env.BACKUP_TELEGRAM_CHAT_ID) : null,
+      enabled: env.BACKUP !== 'off',
     },
     push: {
       vapidPublicKey: env.VAPID_PUBLIC_KEY || '',

@@ -87,6 +87,26 @@
             "user_editable": true,
             "rules": "required|string|max:200",
             "field_type": "text"
+        },
+        {
+            "name": "Kata sandi backup",
+            "description": "Mengunci salinan backup harian yang dikirim ke Telegram. Simpan juga di tempat lain: tanpa ini backup tidak bisa dibuka. Kosong = backup hanya di server.",
+            "env_variable": "BACKUP_PASSPHRASE",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:200",
+            "field_type": "text"
+        },
+        {
+            "name": "Chat Telegram untuk backup",
+            "description": "ID chat tujuan backup. Kosong = chat Telegram akun yang memasang bot dari Profil.",
+            "env_variable": "BACKUP_TELEGRAM_CHAT_ID",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|regex:/^-?[0-9]*$/",
+            "field_type": "text"
         }
     ]
 }

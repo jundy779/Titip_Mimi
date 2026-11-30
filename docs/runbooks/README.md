@@ -71,8 +71,11 @@ Data prototipe tersimpan di browser pada alamat demo lama (`*.chatgpt.site`). Br
 
 ## Backup dan pemulihan
 
-- Harian: `cd server && npm run backup -- /data/mimi.sqlite /data/backup`. Perintah gagal (kode keluar 1) bila salinan tidak lolos `integrity_check` atau jumlah baris berbeda.
-- Simpan salinan di luar server (misalnya Google Drive pribadi Jundy). Hapus salinan lebih dari 30 hari.
+- Otomatis: server membuat backup harian jam 03.00 WIB (`BACKUP_HOUR`) ke `<folder database>/backup` (`BACKUP_DIR`), menyimpan 7 salinan (`BACKUP_KEEP`). Salinan gagal pemeriksaan dihapus dan dicatat `ok:false` di log.
+- Di luar server: isi `BACKUP_PASSPHRASE`. Salinan dikompres, dienkripsi AES-256-GCM (kunci dari scrypt), lalu dikirim sebagai dokumen `.mimibak` tanpa notifikasi ke chat Telegram pemasang bot atau `BACKUP_TELEGRAM_CHAT_ID`. Kosong = tidak dikirim keluar.
+- Manual: `cd server && npm run backup -- /data/mimi.sqlite /data/backup`. Gagal (kode keluar 1) bila salinan tidak lolos `integrity_check` atau jumlah baris berbeda.
+- Pulihkan dari Telegram: `BACKUP_PASSPHRASE=... npm run restore -- file.mimibak hasil.sqlite`. Sandi salah atau file rusak ditolak sebelum menulis apa pun.
+- Privasi: file di Telegram berisi seluruh database (termasuk titipan Iqlima) tapi tidak terbaca tanpa kata sandi. Log hanya memuat nama file, jumlah titipan, dan status.
 - Uji pulih tiap bulan: jalankan server uji dengan `DATABASE_PATH=<salinan>` di port lain, masuk dengan akun uji, cek jumlah titipan.
 
 ## Jika ada masalah

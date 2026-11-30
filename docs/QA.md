@@ -402,3 +402,12 @@ Run Actions `46385984693`: web dan server hijau, Flutter 45 tes lulus (analisis 
 - Kartu jaga diri (toast) di ponsel bisa menutup sebagian ubin bawah sampai ditutup.
 - Lembar Pengingat di 320 lebih tinggi dari layar (872 piksel) sehingga digulir di dalam lembar.
 - Tata letak Flutter belum dicek di HP sungguhan; ukuran teks besar bisa memotong label ubin.
+
+## Backup harian otomatis (30 November)
+
+- `npm test` server: 69 lulus, 0 gagal. Tes baru: enkripsi (sandi benar/salah/file asing), backup harian ke Telegram lalu pulih dengan kepemilikan dua akun uji sama, batas 3 salinan setelah 5 hari, tanpa sandi tidak keluar server, Telegram gagal tetap menyimpan salinan lokal, jadwal 03.00 WIB.
+- Latihan pulih memakai salinan uji 50 titipan: `npm run restore` dengan sandi salah keluar kode 1; dengan sandi benar keluar kode 0, `integrity_check ok`, 50/50 titipan.
+- Server dinyalakan dengan database baru: langsung membuat salinan pertama (`data/backup/mimi-…sqlite`), log `sent: skipped` karena sandi belum diisi.
+- Salinan sekarang satu file mandiri (journal DELETE), tanpa `-wal`/`-shm` yang tertinggal.
+
+**Belum teruji:** kirim sungguhan ke Telegram dan pemulihan di server Ptero. Itu baru terbukti setelah `BACKUP_PASSPHRASE` diisi dan satu file `.mimibak` dipulihkan di salinan uji.

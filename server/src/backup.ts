@@ -12,6 +12,10 @@ export async function backup(source: string, folder: string, now = new Date()) {
   const counts = (d: Database.Database) => d.prepare("SELECT (SELECT COUNT(*) FROM users) users, (SELECT COUNT(*) FROM items) items, (SELECT COUNT(*) FROM items WHERE deleted = 0) live").get() as Record<string, number>;
   const original = counts(db);
   db.close();
+  // Jadikan satu file mandiri (tanpa -wal/-shm) supaya aman disalin atau dikirim sendirian.
+  const solid = new Database(target);
+  solid.pragma('journal_mode = DELETE');
+  solid.close();
   const copy = new Database(target, { readonly: true });
   const integrity = (copy.prepare('PRAGMA integrity_check').get() as { integrity_check: string }).integrity_check;
   const restored = counts(copy);

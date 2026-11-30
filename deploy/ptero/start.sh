@@ -25,6 +25,11 @@ if [[ ! -f dist/src/main.js || "$(cat .built 2>/dev/null || true)" != "$head" ]]
 fi
 
 mkdir -p /home/container/data
+# Rahasia tambahan (mis. BACKUP_PASSPHRASE) boleh ditaruh di data/mimi.env lewat File Manager panel.
+# Folder data tidak ikut git, jadi isinya tidak pernah ter-commit.
+if [[ -f /home/container/data/mimi.env ]]; then
+  set -a; source /home/container/data/mimi.env; set +a
+fi
 export NODE_ENV=production
 export PORT="${SERVER_PORT:-3000}"
 export DATABASE_PATH=/home/container/data/mimi.sqlite

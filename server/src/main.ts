@@ -1,3 +1,5 @@
+import { dirname, join } from 'node:path';
+import { BackupJob } from './backup-job';
 import { loadConfig } from './config';
 import { openDatabase } from './db';
 import { OAuthGoogleVerifier } from './google';
@@ -23,6 +25,25 @@ async function main() {
   // Notifikasi walau web ditutup: jalan untuk siapa pun yang mendaftarkan perangkat di Profil.
   app.get(Push).start(config.push.everyMs);
   const rt = app.get(TelegramRuntime);
+  // Backup harian: di disk server, dan terenkripsi ke Telegram bila BACKUP_PASSPHRASE diisi.
+  const b = config.backup;
+  if (b.enabled && config.databasePath !== ':memory:') {
+    const ownerChat = () => {
+      if (!rt.owner) return null;
+      const row = db.prepare('SELECT chat_id FROM telegram_links WHERE owner_id = ?').get(rt.owner) as { chat_id: number } | undefined;
+      return row?.chat_id ?? null;
+    };
+    new BackupJob({
+      databasePath: config.databasePath,
+      folder: b.folder || join(dirname(config.databasePath), 'backup'),
+      keep: b.keep,
+      hourWib: b.hourWib,
+      passphrase: b.passphrase,
+      chatId: () => b.telegramChatId ?? ownerChat(),
+      telegram: () => rt.api,
+    }).start();
+    if (!b.passphrase) console.warn('BACKUP_PASSPHRASE kosong: backup harian hanya disimpan di server, tidak dikirim ke Telegram.');
+  }
   console.log(JSON.stringify({ started: true, port: config.port, telegram: rt.source ? { source: rt.source, bot: rt.username, receiving: rt.receiving } : 'menunggu dipasang dari Profil' }));
 }
 main().catch(error => { console.error('Gagal menyalakan server', error instanceof Error ? error.message : error); process.exit(1); });
