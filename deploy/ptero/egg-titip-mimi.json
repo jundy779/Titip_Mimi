@@ -1,0 +1,92 @@
+{
+    "_comment": "Egg Titip Mimi (Ruang Iqlima). Impor di Admin > Nests > Import Egg.",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-11-30T07:00:00+00:00",
+    "name": "Titip Mimi",
+    "author": "jundy779@users.noreply.github.com",
+    "description": "Server Titip Mimi (web + API + bot Telegram). Data SQLite di /home/container/data. Butuh HTTPS di depannya (nginx atau Cloudflare).",
+    "features": [],
+    "docker_images": {
+        "Nodejs 22": "ghcr.io/pelican-eggs/yolks:nodejs_22"
+    },
+    "file_denylist": [],
+    "startup": "bash deploy/ptero/start.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\": \"\\\"started\\\":true\"}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\n# Instalasi Titip Mimi: clone repo, pasang dan bangun server. Web sudah jadi di dist/.\nset -e\napt update && apt install -y git ca-certificates python3 make g++\nmkdir -p /mnt/server && cd /mnt/server\nif [ -d .git ]; then\n  git pull --ff-only\nelse\n  git clone --single-branch --branch \"${BRANCH:-main}\" \"${GIT_ADDRESS:-https://github.com/jundy779/Titip_Mimi}\" .\nfi\ncd server\nnpm ci --no-audit --no-fund\nsha1sum package-lock.json | cut -c1-12 > .lock\nnpm run build\ngit rev-parse HEAD > .built\nmkdir -p /mnt/server/data\necho \"Titip Mimi siap. Isi variabel di tab Startup, lalu nyalakan.\"\n",
+            "container": "node:22-bookworm-slim",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Client ID Google",
+            "description": "OAuth Client ID tipe Web application. Wajib untuk login.",
+            "env_variable": "GOOGLE_CLIENT_ID",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:200",
+            "field_type": "text"
+        },
+        {
+            "name": "Email yang boleh masuk",
+            "description": "Pisahkan dengan koma. Wajib: tanpa ini siapa pun yang punya akun Google bisa masuk.",
+            "env_variable": "ALLOWED_EMAILS",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:500",
+            "field_type": "text"
+        },
+        {
+            "name": "Alamat publik",
+            "description": "Alamat HTTPS web Mimi, misalnya https://mimi.iqlimafasha.my.id",
+            "env_variable": "PUBLIC_URL",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:200",
+            "field_type": "text"
+        },
+        {
+            "name": "Perbarui otomatis",
+            "description": "1 = ambil versi terbaru dari GitHub setiap dinyalakan.",
+            "env_variable": "AUTO_UPDATE",
+            "default_value": "1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "Branch",
+            "description": "Branch repo yang dipasang.",
+            "env_variable": "BRANCH",
+            "default_value": "main",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:100",
+            "field_type": "text"
+        },
+        {
+            "name": "Repo Git",
+            "description": "Alamat repo Titip Mimi.",
+            "env_variable": "GIT_ADDRESS",
+            "default_value": "https://github.com/jundy779/Titip_Mimi",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:200",
+            "field_type": "text"
+        }
+    ]
+}

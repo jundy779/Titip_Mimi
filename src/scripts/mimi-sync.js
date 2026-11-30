@@ -5,7 +5,8 @@
 const stateKey = 'titip-mimi-sync-v1';
 const tokenKey = 'titip-mimi-session';
 const apiBase = (import.meta.env.PUBLIC_MIMI_API || '').replace(/\/$/, '');
-const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
+// Client ID dari build, atau dari server yang mengisi <meta name="mimi-google"> saat halaman dikirim.
+const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || globalThis.document?.querySelector('meta[name="mimi-google"]')?.getAttribute('content') || '';
 const crossOrigin = Boolean(apiBase) && new URL(apiBase, location.href).origin !== location.origin;
 const uuid = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
 const strip = ({ seq, deleted, ...item }) => item;

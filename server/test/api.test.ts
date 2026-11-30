@@ -5,7 +5,7 @@ import type { INestApplication } from '@nestjs/common';
 import { createApp } from '../src/app';
 import { loadConfig } from '../src/config';
 import { openDatabase, Db, SCHEMA_VERSION } from '../src/db';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GoogleVerifier, OAuthGoogleVerifier } from '../src/google';
@@ -234,4 +234,25 @@ test('kolom rutinitas dan minta tolong ikut tersimpan dan divalidasi', async () 
   assert.equal(kos.repeat, 'monthly'); assert.equal(kos.repeatDay, 31); assert.equal(kos.helpAskedAt, '2026-11-28T03:00:00.000Z');
   const aneh = items.find((i: { clientId: string }) => i.clientId === 'aneh-0001');
   assert.equal(aneh.repeat, undefined); assert.equal(aneh.repeatDay, undefined);
+});
+
+test('Client ID Google diisi ke halaman saat dikirim, tanpa membangun ulang web', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mimi-web-'));
+  writeFileSync(join(dir, 'index.html'), '<head><meta name="mimi-google" content=""></head><body>Mimi</body>');
+  writeFileSync(join(dir, 'panduan.html'), '<p>panduan</p>');
+  const s = await setup({ STATIC_DIR: dir, GOOGLE_CLIENT_ID: '123-uji.apps.googleusercontent.com' });
+  try {
+    for (const path of ['/', '/index.html']) {
+      const res = await s.http.get(path);
+      assert.equal(res.status, 200);
+      assert.match(res.text, /<meta name="mimi-google" content="123-uji.apps.googleusercontent.com">/);
+      assert.equal(res.headers['cache-control'], 'no-cache');
+    }
+    assert.equal((await s.http.get('/panduan')).text, '<p>panduan</p>', 'halaman lain tetap file biasa');
+  } finally { await s.app.close(); }
+  // ID dengan karakter aneh tidak pernah masuk ke HTML.
+  const bad = await setup({ STATIC_DIR: dir, GOOGLE_CLIENT_ID: '"><script>x</script>' });
+  try {
+    assert.match((await bad.http.get('/')).text, /content=""/);
+  } finally { await bad.app.close(); rmSync(dir, { recursive: true, force: true }); }
 });

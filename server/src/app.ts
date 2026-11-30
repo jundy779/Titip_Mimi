@@ -3,8 +3,8 @@ import { Module, DynamicModule, INestApplication, NestMiddleware, Injectable, Mi
 import { NestFactory } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
 import express from 'express';
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import type { NextFunction, Request, Response } from 'express';
 import { CONFIG, Config } from './config';
 import { DB, Db } from './db';
@@ -84,6 +84,14 @@ export async function createApp(config: Config, db: Db, google: GoogleVerifier, 
   });
   if (config.staticDir) {
     const dir = resolve(config.staticDir);
+    // Client ID Google diisi saat halaman dikirim, jadi web yang sudah jadi (dist/) tidak perlu
+    // dibangun ulang di server hanya untuk memasukkan ID. ID dibatasi ke karakter aman.
+    const index = join(dir, 'index.html');
+    const clientId = config.googleClientIds.find(id => /^[\w.-]{1,200}$/.test(id)) || '';
+    if (clientId && existsSync(index)) {
+      const html = readFileSync(index, 'utf8').replace(/<meta name="mimi-google"[^>]*>/, `<meta name="mimi-google" content="${clientId}">`);
+      server.get(['/', '/index.html'], (_req, res) => { res.type('html').set('Cache-Control', 'no-cache').send(html); });
+    }
     if (existsSync(dir)) app.use(express.static(dir, { extensions: ['html'], maxAge: '1h' }));
   }
   return app;
