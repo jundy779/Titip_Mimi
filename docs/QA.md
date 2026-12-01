@@ -448,3 +448,9 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Kembali di Hari Ini: tekan pertama memunculkan "Tekan Kembali sekali lagi untuk keluar ♡", tekan kedua dalam 2 detik keluar. Halaman lain pulang ke Hari Ini. Lembar yang terbuka ditutup dulu.
 - Layar pembuka Mimi di dalam aplikasi (sekitar 1,1 detik + pudar 0,35 detik), warnanya sama dengan splash Android. Hanya menyala dari `main()`, jadi tes yang memakai `MimiApp()` tidak terpengaruh.
 - Tes: `keluar_splash_test.dart`. Belum dicoba di HP sungguhan.
+
+## 1 Desember 2026: kerapian semua menu
+
+- CI kini memotret 47 layar (terang dan gelap: empat halaman, enam lembar Hari Ini, form Catatan/Agenda/Akun, detail, tujuh pengaturan Profil, layar pembuka) lewat `test/layar_test.dart`, diterbitkan ke rilis pra-terbit `foto-layar`.
+- Diperbaiki dari foto: label isian menimpa kotak di atasnya (jarak seragam 14), hitungan huruf 0/100 selalu tampil (kini hanya saat hampir penuh), garis tebal ExpansionTile di To-Do, prioritas To-Do jadi chip, detail titipan berikon, pengaturan Profil dalam kartu, stiker daftar beralas warna jenis, judul Surat.
+- Catatan foto: ♡ tampil kotak dan bayangan tampil garis hitam hanya karena aturan uji Flutter, bukan di HP.
