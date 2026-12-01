@@ -197,6 +197,12 @@ class MimiApp extends ConsumerWidget {
         indicatorColor: Color(dark ? 0xff593348 : 0xfff8dfe8),
         elevation: 0,
       ),
+      // Tanpa garis atas-bawah saat dibuka: di HP garis itu menumpuk jadi garis tebal.
+      expansionTileTheme: const ExpansionTileThemeData(shape: Border(), collapsedShape: Border()),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: colors.surface,

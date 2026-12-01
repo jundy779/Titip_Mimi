@@ -214,18 +214,18 @@ class _EditorState extends State<EntryEditor> {
             key: form,
             child: ListView(
               padding: const EdgeInsets.all(20),
-              children: [
+              children: spaced([
                 JournalHeading(kind, JournalStyle.forKind(kind)),
-                if (widget.entry == null && kind != 'Akun') ...[
+                if (widget.entry == null && kind != 'Akun') ...
                   OutlinedButton.icon(
                     onPressed: reading ? null : readPhoto,
                     icon: const Icon(Icons.photo_camera_outlined),
                     label: const Text('Baca dari foto undangan'),
                   ),
-                  if (photoNote.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(photoNote)),
-                  const SizedBox(height: 12),
+                  if (photoNote.isNotEmpty) Text(photoNote),
                 ],
                 DropdownButtonFormField<String>(
+                  borderRadius: BorderRadius.circular(16),
                   // Foto undangan bisa mengubah jenis jadi Agenda: kunci baru supaya pilihan ikut berganti.
                   key: ValueKey(kind),
                   initialValue: kind,
@@ -241,10 +241,10 @@ class _EditorState extends State<EntryEditor> {
                           body.clear();
                         }),
                 ),
-                const SizedBox(height: 16),
                 TextFormField(
                   controller: title,
                   maxLength: 100,
+                  buildCounter: nearLimit,
                   decoration: InputDecoration(
                     labelText: kind == 'Akun'
                         ? 'Nama layanan'
@@ -284,11 +284,13 @@ class _EditorState extends State<EntryEditor> {
                   TextFormField(
                     controller: place,
                     maxLength: 160,
+                    buildCounter: nearLimit,
                     decoration: const InputDecoration(labelText: 'Tempat (boleh kosong)', hintText: 'Misalnya, Gedung Serbaguna Melati'),
                   ),
                 if (kind == 'Akun') ...[
                   DropdownButtonFormField<String>(
                     initialValue: method,
+                    borderRadius: BorderRadius.circular(16),
                     decoration: const InputDecoration(labelText: 'Cara masuk'),
                     // Kartu dari web atau impor CSV bisa punya cara masuk lain (misalnya "Belum diisi").
                     items:
@@ -308,6 +310,7 @@ class _EditorState extends State<EntryEditor> {
                   ),
                   DropdownButtonFormField<String>(
                     initialValue: vault,
+                    borderRadius: BorderRadius.circular(16),
                     decoration: const InputDecoration(labelText: 'Kata sandinya disimpan di'),
                     items: [
                       const DropdownMenuItem(value: '', child: Text('Belum dipilih')),
@@ -319,6 +322,10 @@ class _EditorState extends State<EntryEditor> {
                     'Mimi cuma mencatat petunjuknya. Kata sandi, PIN, dan kode pemulihan tetap di pengelola kata sandimu.',
                   ),
                 ] else ...[
+                  Text(
+                    kind == 'Agenda' ? 'Kapan?' : 'Jadwal (boleh kosong)',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                   Wrap(
                     spacing: 8,
                     children: [
@@ -346,6 +353,7 @@ class _EditorState extends State<EntryEditor> {
                   if (kind == 'Agenda')
                     DropdownButtonFormField<String>(
                       initialValue: repeat,
+                      borderRadius: BorderRadius.circular(16),
                       decoration: const InputDecoration(labelText: 'Ulangi'),
                       items: [
                         const DropdownMenuItem(value: '', child: Text('Tidak')),
@@ -366,12 +374,12 @@ class _EditorState extends State<EntryEditor> {
                       color: Theme.of(context).colorScheme.error,
                     ),
                   ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 4),
                 FilledButton(
                   onPressed: saving ? null : submit,
                   child: const Text('Simpan titipan'),
                 ),
-              ],
+              ]),
             ),
           ),
         ),
@@ -389,3 +397,13 @@ String historyStamp(BuildContext context, DateTime date) {
   final local = MaterialLocalizations.of(context);
   return '${local.formatFullDate(date)} · ${local.formatTimeOfDay(TimeOfDay.fromDateTime(date), alwaysUse24HourFormat: true)}';
 }
+
+/// Jarak yang sama di antara isian form, supaya label yang mengambang tidak
+/// menimpa kotak di atasnya.
+List<Widget> spaced(List<Widget> items, [double gap = 14]) => [
+      for (final (i, w) in items.indexed) ...[if (i > 0) SizedBox(height: gap), w],
+    ];
+
+/// Hitungan huruf baru muncul saat isian hampir penuh.
+Widget? nearLimit(BuildContext context, {required int currentLength, required bool isFocused, required int? maxLength}) =>
+    maxLength != null && currentLength >= maxLength * .8 ? Text('$currentLength/$maxLength') : null;

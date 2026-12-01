@@ -146,15 +146,23 @@ class _DailyListState extends State<DailyList> {
     padding: const EdgeInsets.all(16),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('To-Do List', style: Theme.of(context).textTheme.titleLarge),
-      Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        TextButton.icon(onPressed: chooseDay, icon: const Icon(Icons.calendar_month_outlined),
-          label: Text(MaterialLocalizations.of(context).formatCompactDate(day))),
-        DropdownButton<String>(
-          hint: const Text('Prioritas'), value: data['priority'] as String?,
-          items: ['Santai', 'Penting', 'Utama'].map((p) => DropdownMenuItem(value:p, child:Text(p))).toList(),
-          onChanged: (value) { setState(() => data['priority'] = value); save(); }),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        ActionChip(
+          avatar: const Icon(Icons.calendar_month_outlined, size: 18),
+          label: Text(MaterialLocalizations.of(context).formatMediumDate(day)),
+          onPressed: chooseDay,
+        ),
+        for (final p in ['Santai', 'Penting', 'Utama'])
+          ChoiceChip(
+            label: Text(p),
+            selected: data['priority'] == p,
+            onSelected: (on) { setState(() => data['priority'] = on ? p : null); save(); },
+          ),
       ]),
+      const SizedBox(height: 14),
       Text('Tugasku', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8),
       ...groupFields('Tugasku'),
       for (final group in groups.skip(1))
         ExpansionTile(title: Text(group), tilePadding: EdgeInsets.zero,
