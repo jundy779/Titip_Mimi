@@ -197,3 +197,7 @@ Iqlima gampang lupa, anak pertama, berzodiak Leo, dan terbiasa menanggung semuan
 | Leo dan ulang tahun | Hari Ini dan Kamar Mimi | 23 Juli–22 Agustus: lencana “Musim Leo” dan Mimi memakai surai singa. Ulang tahun (diisi di Profil): lencana, perayaan Mimi, dan surai singa. |
 
 **Kontak Jundy hanya di perangkat.** Nomor WhatsApp dan username Instagram Jundy tidak boleh ditulis di repo atau hasil build karena repo dan web bersifat publik. Isi di Profil, atau buka tautan atur sekali `https://<alamat-web>/#atur?wa=62xxxxxxxxxx&ig=username` di HP Iqlima. Bagian setelah `#` tidak dikirim ke server web; Titip Mimi menyimpannya di perangkat lalu menghapusnya dari alamat. Bagikan tautan ini secara pribadi.
+
+### Aplikasi HP tanpa emoji (1 Desember)
+
+Aplikasi HP tidak memakai emoji. Ikon dan hiasan memakai gambar Mimi (`assets/mimi/v1`). Hati teks ♡ boleh untuk suara Mimi. Kode stiker surat disimpan sama dengan web, tapi di HP ditampilkan sebagai gambar Mimi bernama (Sayang, Bunga, Ngopi, Malam, Peluk, Semangat). `mobile/test/tanpa_emoji_test.dart` menggagalkan CI bila emoji masuk lagi.

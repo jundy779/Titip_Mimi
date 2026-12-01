@@ -431,3 +431,14 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Sebelumnya sudah ada: navigasi keyboard dan fokus kembali di lembar web, mengikuti "kurangi animasi" di web dan HP.
 
 **Belum:** uji dengan TalkBack sungguhan di HP Iqlima.
+
+## Tampilan Mimi di HP, ikon, layar pembuka, tanpa emoji, Live Updates (1 Desember)
+
+- Laporan dari HP Iqlima (Redmi, mode gelap): isi lembar bawah tertutup bilah navigasi, ikon masih bawaan Flutter, tanpa layar pembuka, tampilan polos. Diperbaiki:
+  - Semua lembar lewat `showMimiSheet` (SafeArea bawah); bilah status/navigasi ikut warna aplikasi.
+  - Ikon Mimi (biasa, bulat, adaptif), layar pembuka Android ≤11 dan 12+ (terang/gelap), ikon web dan manifest. Dicek di APK hp-62 dengan androguard.
+  - Hari Ini mengikuti web: kartu taman, pintasan dan ubin bergambar Mimi.
+- Audit aksesibilitas menangkap judul meluber 58 px di huruf 1,3×; diperbaiki. Tes audit kini mengembalikan penangkap galat sebelum expect (sebelumnya macet 10 menit). CI memberi batas 2 menit per tes.
+- Tanpa emoji di aplikasi HP: stiker surat tampil sebagai gambar Mimi; `tanpa_emoji_test.dart` menjaga aturan ini. ♡ (hati teks) tetap dipakai.
+- Live Updates: hitung mundur 30 menit sebelum agenda; Android <16 QPR1 tampil sebagai notifikasi diam. Belum dilihat di HP sungguhan.
+- Run Actions 46594717192: Flutter 73 tes lulus.
