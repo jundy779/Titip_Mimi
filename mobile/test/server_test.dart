@@ -14,11 +14,24 @@ class FakeServer {
   final codes = <String, String>{'ABCD2345': 'iqlima'};
   int seq = 0;
   int calls = 0;
+  int polls = 0, approveAfter = 2;
   bool down = false;
   late final client = MockClient((req) async {
     calls++;
     if (down) throw http.ClientException('offline');
     final body = req.body.isEmpty ? <String, dynamic>{} : jsonDecode(req.body) as Map<String, dynamic>;
+    // Masuk dengan Google/Telegram: disetujui setelah [approveAfter] kali tanya.
+    if (req.url.path == '/v1/auth/app-login') {
+      return http.Response(jsonEncode({'id': 'a' * 24, 'secret': 'rahasia-hp', 'pin': '4821', 'method': body['method'],
+        'url': body['method'] == 'google' ? '/masuk-hp/#${'a' * 24}' : 'https://t.me/TitipMimiBot?start=login_${'a' * 24}',
+        'expiresAt': DateTime.now().add(const Duration(minutes: 10)).millisecondsSinceEpoch}), 200);
+    }
+    if (req.url.path == '/v1/auth/app-login/poll') {
+      if (body['secret'] != 'rahasia-hp' || polls < 0) return http.Response(jsonEncode({'code': 'login_gone', 'message': 'Permintaan masuk sudah kedaluwarsa.'}), 410);
+      if (++polls < approveAfter) return http.Response(jsonEncode({'status': 'pending'}), 200);
+      polls = -1;
+      return http.Response(jsonEncode({'status': 'ok', 'token': 'tok-iqlima', 'user': {'id': 'iqlima', 'name': 'Uji', 'email': 'iqlima.uji@contoh.id'}}), 200);
+    }
     if (req.url.path == '/v1/auth/device-code/redeem') {
       final owner = codes.remove((body['code'] as String).toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), ''));
       if (owner == null) return http.Response(jsonEncode({'code': 'bad_code', 'message': 'Kodenya salah atau sudah kedaluwarsa.'}), 400);
@@ -189,5 +202,28 @@ void main() {
     expect(a.read().single.title, 'dari HP B');
     expect(b.read().single.title, 'dari HP B');
     expect(server.items['iqlima']!['sama0001']!['title'], 'dari HP B');
+  });
+
+  test('masuk dengan Google: alamat halaman lengkap, menunggu, lalu sesi dipakai seperti kode web', () async {
+    final server = FakeServer();
+    final d = device(server);
+    final login = await d.sync.startLogin('google', rawServer: 'https://mimi.contoh.id/');
+    expect(login.pin, '4821');
+    expect(login.url, 'https://mimi.contoh.id/masuk-hp/#${'a' * 24}');
+    expect(await d.sync.pollLogin(login), isFalse);
+    expect(d.sync.signedIn, isFalse);
+    expect(await d.sync.pollLogin(login), isTrue);
+    expect(d.sync.signedIn, isTrue);
+    expect(d.sync.user?['email'], 'iqlima.uji@contoh.id');
+    // Sekali pakai: tanya lagi ditolak, sesi yang sudah ada tetap.
+    await expectLater(d.sync.pollLogin(login), throwsA(isA<ApiError>().having((e) => e.status, 'status', 410)));
+  });
+
+  test('masuk dengan Telegram memakai tautan bot apa adanya; alamat server http ditolak', () async {
+    final server = FakeServer();
+    final d = device(server);
+    final login = await d.sync.startLogin('telegram', rawServer: 'https://mimi.contoh.id');
+    expect(login.url, startsWith('https://t.me/TitipMimiBot?start=login_'));
+    await expectLater(d.sync.startLogin('google', rawServer: 'http://mimi.contoh.id'), throwsA(isA<ApiError>()));
   });
 }

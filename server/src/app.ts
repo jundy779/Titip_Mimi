@@ -9,6 +9,8 @@ import type { NextFunction, Request, Response } from 'express';
 import { CONFIG, Config } from './config';
 import { DB, Db } from './db';
 import { GOOGLE_VERIFIER, GoogleVerifier } from './google';
+import { AppLogins } from './app-login';
+import { AppLoginController } from './app-login.controller';
 import { Sessions } from './sessions';
 import { AuthController, AuthGuard } from './auth';
 import { Items, ItemsController } from './items';
@@ -42,7 +44,7 @@ export function appModule(config: Config, db: Db, google: GoogleVerifier, telegr
   }
   return {
     module: Root,
-    controllers: [AuthController, ItemsController, TelegramController, MediaController, PartnerController, PushController],
+    controllers: [AuthController, AppLoginController, ItemsController, TelegramController, MediaController, PartnerController, PushController],
     providers: [
       { provide: CONFIG, useValue: config },
       { provide: DB, useValue: db },
@@ -50,7 +52,7 @@ export function appModule(config: Config, db: Db, google: GoogleVerifier, telegr
       { provide: TELEGRAM_API, useValue: telegram },
       { provide: TELEGRAM_FACTORY, useValue: factory },
       { provide: PUSH_SENDER, useValue: push },
-      Sessions, Items, AuthGuard, TelegramRuntime, TelegramBot, Reminders, TelegramService, Partner, Push,
+      Sessions, AppLogins, Items, AuthGuard, TelegramRuntime, TelegramBot, Reminders, TelegramService, Partner, Push,
     ],
   };
 }
@@ -91,6 +93,12 @@ export async function createApp(config: Config, db: Db, google: GoogleVerifier, 
     if (clientId && existsSync(index)) {
       const html = readFileSync(index, 'utf8').replace(/<meta name="mimi-google"[^>]*>/, `<meta name="mimi-google" content="${clientId}">`);
       server.get(['/', '/index.html'], (_req, res) => { res.type('html').set('Cache-Control', 'no-cache').send(html); });
+    }
+    // Halaman masuk untuk aplikasi HP juga butuh client ID yang sama.
+    const hp = join(dir, 'masuk-hp', 'index.html');
+    if (clientId && existsSync(hp)) {
+      const html = readFileSync(hp, 'utf8').replace(/<meta name="mimi-google"[^>]*>/, `<meta name="mimi-google" content="${clientId}">`);
+      server.get(['/masuk-hp', '/masuk-hp/', '/masuk-hp/index.html'], (_req, res) => { res.type('html').set('Cache-Control', 'no-cache').send(html); });
     }
     if (existsSync(dir)) app.use(express.static(dir, { extensions: ['html'], maxAge: '1h' }));
   }

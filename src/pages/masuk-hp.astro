@@ -1,0 +1,85 @@
+---
+// Halaman persetujuan masuk untuk aplikasi HP: dibuka dari tombol "Masuk dengan Google" di aplikasi.
+// Halaman ini tidak pernah menerima token sesi. Ia hanya menyetujui permintaan; aplikasi HP yang
+// memegang secret dan menukarnya jadi sesi.
+import { v } from '../lib/asset-version';
+import MimiTheme from '../components/MimiTheme.astro';
+import privacy from '../../assets/mimi/v1/privacy.webp?url';
+---
+<!doctype html>
+<html lang="id"><head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" /><meta name="robots" content="noindex, nofollow" /><meta name="mimi-google" content="" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Masuk ke aplikasi HP · Ruang Iqlima</title>
+  <link rel="icon" type="image/png" href="/favicon.png" /><link rel="apple-touch-icon" href="/apple-touch-icon.png" /><meta name="theme-color" content="#96395f" />
+  <link rel="stylesheet" href={"/base.css" + v("base.css")} />
+  <MimiTheme />
+  <style>
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: var(--mimi-surface, #fbf3f4); color: var(--ink, #402e39); font-family: system-ui, sans-serif; }
+    main { width: min(26rem, 100% - 2rem); padding: 1.5rem; margin: 1rem; border-radius: 1.5rem; background: var(--mimi-surface-container, #fffcf8); border: 1px solid var(--line, #e9d5da); text-align: center; }
+    img { width: 7rem; height: 7rem; }
+    h1 { font-family: Georgia, 'Noto Serif', serif; font-size: 1.5rem; margin: .5rem 0; }
+    p { line-height: 1.5; margin: .5rem 0; color: var(--mimi-on-surface-variant, #705965); }
+    .pin { font-size: 2.25rem; letter-spacing: .4em; font-weight: 700; color: var(--mimi-primary, #96395f); margin: .5rem 0 1rem; padding-left: .4em; }
+    [data-google] { display: flex; justify-content: center; min-height: 44px; margin: 1rem 0 .5rem; }
+    [data-state="done"] [data-ask], [data-state="gone"] [data-ask] { display: none; }
+    .note { font-weight: 600; color: var(--ink, #402e39); }
+  </style>
+</head><body>
+<main data-state="ask">
+  <img src={privacy} alt="Mimi menjaga gembok" width="112" height="112" />
+  <h1>Masuk ke aplikasi HP</h1>
+  <div data-ask>
+    <p>Pastikan kode di aplikasi Ruang Iqlima di HP-mu sama dengan ini:</p>
+    <div class="pin" data-pin aria-live="polite">····</div>
+    <p>Kalau kodenya beda, atau kamu tidak sedang masuk di aplikasi, tutup saja halaman ini.</p>
+    <div data-google></div>
+  </div>
+  <p class="note" data-note role="status" aria-live="polite"></p>
+</main>
+<script>
+  const main = document.querySelector('main')!;
+  const note = document.querySelector<HTMLElement>('[data-note]')!;
+  const pinBox = document.querySelector<HTMLElement>('[data-pin]')!;
+  const button = document.querySelector<HTMLElement>('[data-google]')!;
+  const clientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || document.querySelector('meta[name="mimi-google"]')?.getAttribute('content') || '';
+  const id = location.hash.slice(1);
+  const finish = (state: string, text: string) => { main.dataset.state = state; note.textContent = text; };
+
+  async function approve(credential: string) {
+    note.textContent = 'Mimi lagi cek…';
+    try {
+      const res = await fetch('/v1/auth/app-login/google', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Mimi': '1' }, credentials: 'omit', body: JSON.stringify({ id, credential }) });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        history.replaceState(null, '', location.pathname);
+        finish('done', `Sip${data.name ? ', ' + data.name : ''} ♡ Aplikasi HP-mu sudah masuk. Kembali ke Ruang Iqlima di HP, ya.`);
+      } else if (res.status === 410) finish('gone', data.message || 'Permintaan ini sudah kedaluwarsa. Mulai lagi dari aplikasi, ya.');
+      else note.textContent = data.message || 'Belum bisa masuk. Coba lagi, ya.';
+    } catch { note.textContent = 'Internetnya lagi putus. Coba lagi, ya.'; }
+  }
+
+  async function boot() {
+    if (!/^[\w-]{24}$/.test(id)) return finish('gone', 'Tautan masuk ini tidak lengkap. Tekan Masuk dengan Google lagi di aplikasi, ya.');
+    if (!clientId) return finish('gone', 'Login Google belum diaktifkan di server.');
+    try {
+      const res = await fetch('/v1/auth/app-login/' + id, { credentials: 'omit' });
+      if (!res.ok) return finish('gone', 'Permintaan masuk ini sudah kedaluwarsa. Tekan Masuk dengan Google lagi di aplikasi, ya.');
+      const info = await res.json();
+      if (info.approved) return finish('done', 'Permintaan ini sudah disetujui. Kembali ke aplikasi, ya ♡');
+      pinBox.textContent = info.pin;
+    } catch { return finish('gone', 'Internetnya lagi putus. Muat ulang halaman ini, ya.'); }
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = () => {
+      const g = (globalThis as any).google;
+      g.accounts.id.initialize({ client_id: clientId, callback: (r: { credential: string }) => approve(r.credential), auto_select: false });
+      g.accounts.id.renderButton(button, { theme: 'outline', shape: 'pill', text: 'signin_with', locale: 'id' });
+    };
+    script.onerror = () => { note.textContent = 'Tombol Google belum bisa dimuat. Cek internet lalu muat ulang, ya.'; };
+    document.head.append(script);
+  }
+  boot();
+</script>
+</body></html>

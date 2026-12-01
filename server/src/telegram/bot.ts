@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { CONFIG, Config } from '../config';
 import { DB, Db } from '../db';
+import { AppLogins, APP_LOGIN_ID } from '../app-login';
 import { Attachment, ItemData, Items } from '../items';
 import { TelegramError, TgCallback, TgMessage, TgUpdate } from './api';
 import { TelegramRuntime } from './runtime';
@@ -47,6 +48,7 @@ export class TelegramBot {
     @Inject(CONFIG) private config: Config,
     private items: Items,
     private rt: TelegramRuntime,
+    private appLogins: AppLogins,
   ) {}
 
   private get api() { return this.rt.api; }
@@ -61,6 +63,9 @@ export class TelegramBot {
     })();
     return { url: `https://t.me/${this.rt.username}?start=${code}`, expiresAt: now + CODE_MS };
   }
+  /** Tautan bot untuk masuk dari aplikasi HP. */
+  loginUrl(id: string) { return `https://t.me/${this.rt.username}?start=login_${id}`; }
+
   status(ownerId: string) {
     const link = this.db.prepare('SELECT username, linked_at FROM telegram_links WHERE owner_id = ?').get(ownerId) as { username: string; linked_at: number } | undefined;
     const user = this.db.prepare('SELECT timezone, quiet_start, quiet_end FROM users WHERE id = ?').get(ownerId) as { timezone: string; quiet_start: number | null; quiet_end: number | null };
@@ -128,6 +133,7 @@ export class TelegramBot {
 
     if (command?.[1].toLowerCase() === 'start') {
       const code = (command[2] || '').trim();
+      if (code.startsWith('login_')) return [this.askLogin(code.slice(6), link, chat, now)];
       if (code) return [this.link(code, msg, now)];
       return [this.say(chat, link ? 'Kita udah nyambung kok ♡\n\n' + HELP : LINK_HELP)];
     }
@@ -169,6 +175,15 @@ export class TelegramBot {
     if (file) return this.saveMedia(owner, chat, msg, file, wall, now);
     if (!text) return [this.say(chat, 'Mimi baru bisa simpan teks, foto, video, dan dokumen. Yang ini belum bisa, maaf ya ♡', {}, owner)];
     return this.saveText(owner, chat, text, wall, now);
+  }
+
+  // Masuk dari aplikasi HP: hanya Telegram yang sudah tersambung ke akun yang bisa menyetujui.
+  private askLogin(id: string, link: Link | undefined, chat: number, now: number): Outgoing {
+    if (!link) return this.say(chat, 'Telegram ini belum tersambung ke akun Ruang Iqlima, jadi belum bisa dipakai masuk.\n\nMasuk dulu di aplikasi pakai Google, lalu di Profil tekan Hubungkan Telegram. Setelah itu masuk lewat Telegram bisa dipakai ♡');
+    const info = this.appLogins.peek(id, now);
+    if (!info || info.method !== 'telegram' || info.approved) return this.say(chat, 'Permintaan masuk ini sudah kedaluwarsa atau sudah dipakai. Tekan Masuk dengan Telegram lagi di aplikasi, ya.', {}, link.owner_id);
+    return this.say(chat, `Ada yang mau masuk ke Ruang Iqlima di aplikasi HP.\n\nKode di HP harus: ${info.pin}\n\nKalau itu kamu dan kodenya sama, tekan Ya, masuk. Kalau bukan, tekan Bukan aku.`,
+      this.keyboard([[{ text: 'Ya, masuk', callback_data: `login:${id}:y` }, { text: 'Bukan aku', callback_data: `login:${id}:n` }]]), link.owner_id);
   }
 
   private link(code: string, msg: TgMessage, now: number): Outgoing {
@@ -290,6 +305,16 @@ export class TelegramBot {
     const link = this.linkOf(cb.from.id);
     if (!link) return [answer('Telegram ini belum tersambung ke Ruang Iqlima.')];
     const owner = link.owner_id;
+    const login = /^login:([\w-]{24}):([yn])$/.exec(cb.data || '');
+    if (login && APP_LOGIN_ID.test(login[1])) {
+      const clearLogin: Outgoing[] = cb.message ? [{ method: 'editMessageReplyMarkup', params: { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } }, ownerId: owner }] : [];
+      if (login[2] === 'n') {
+        this.appLogins.cancel(login[1]);
+        return [answer('Oke, dibatalkan.'), ...clearLogin, this.say(cb.message?.chat.id ?? link.chat_id, 'Permintaan masuk itu Mimi batalkan. Akunmu tetap aman ♡', {}, owner)];
+      }
+      if (!this.appLogins.approve(login[1], owner, 'telegram', now)) return [answer('Permintaan ini sudah kedaluwarsa atau sudah dipakai.'), ...clearLogin];
+      return [answer('Masuk ♡'), ...clearLogin, this.say(cb.message?.chat.id ?? link.chat_id, 'Sip, aplikasi HP-mu sudah masuk. Kembali ke Ruang Iqlima, ya ♡', {}, owner)];
+    }
     const m = /^([tndsf]):([\w-]{8,64})(?::(\d{1,12}))?$/.exec(cb.data || '');
     if (!m) return [answer('Tombol ini sudah tidak berlaku.')];
     const [, action, clientId, arg] = m;

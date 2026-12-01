@@ -603,3 +603,50 @@ test('unggah: lebih dari 20 MB ditolak, dan unggahan beruntun dibatasi', async (
   }
   assert.ok(limited);
 });
+
+// ---------- Masuk dari aplikasi HP lewat Telegram ----------
+async function startTelegramLogin() {
+  const res = await ctx.http.post('/v1/auth/app-login').set('X-Mimi', '1').send({ method: 'telegram' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.url, `https://t.me/TitipMimiBot?start=login_${res.body.id}`);
+  return res.body as { id: string; secret: string; pin: string };
+}
+const pollLogin = (id: string, secret: string) => ctx.http.post('/v1/auth/app-login/poll').set('X-Mimi', '1').send({ id, secret });
+
+test('masuk HP lewat Telegram: bot menunjukkan PIN, Ya masuk membuat sesi pemilik Telegram itu', async () => {
+  await linkBoth();
+  const { id, secret, pin } = await startTelegramLogin();
+  await ctx.bot.handle(text(TG_B, '/start login_' + id), Date.now());
+  const ask = ctx.tg.last();
+  assert.match(ask.text, new RegExp(`Kode di HP harus: ${pin}`));
+  assert.deepEqual(buttons(ask).map(b => b.callback_data), [`login:${id}:y`, `login:${id}:n`]);
+  assert.deepEqual((await pollLogin(id, secret)).body, { status: 'pending' });
+  await ctx.bot.handle(press(TG_B, `login:${id}:y`), Date.now());
+  assert.match(ctx.tg.last().text, /sudah masuk/);
+  const got = await pollLogin(id, secret);
+  assert.equal(got.body.status, 'ok');
+  assert.equal(got.body.user.email, 'jundy.uji@contoh.id');
+  // Tombol yang sama ditekan lagi (atau oleh akun lain) tidak membuat apa pun.
+  await ctx.bot.handle(press(TG_A, `login:${id}:y`), Date.now());
+  assert.equal((await pollLogin(id, secret)).status, 410);
+});
+
+test('masuk HP lewat Telegram: belum tersambung ditolak, Bukan aku membatalkan, permintaan Google tidak bisa disetujui bot', async () => {
+  const { id, secret } = await startTelegramLogin();
+  await ctx.bot.handle(text(TG_A, '/start login_' + id), Date.now());
+  assert.match(ctx.tg.last().text, /belum tersambung/);
+  assert.equal(buttons(ctx.tg.last()).length, 0);
+  await ctx.bot.handle(press(TG_A, `login:${id}:y`), Date.now());
+  assert.deepEqual((await pollLogin(id, secret)).body, { status: 'pending' });
+  await linkBoth();
+  await ctx.bot.handle(press(TG_A, `login:${id}:n`), Date.now());
+  assert.match(ctx.tg.last().text, /batalkan/);
+  assert.equal((await pollLogin(id, secret)).status, 410);
+  // Permintaan dengan metode Google tidak bisa disetujui lewat bot.
+  ctx.db.prepare("INSERT INTO app_logins (id_hash, secret_hash, method, pin, created_at, expires_at) SELECT id_hash, secret_hash, 'google', pin, created_at, expires_at FROM app_logins WHERE 0").run();
+  const g = ctx.bot['appLogins'].start('google');
+  await ctx.bot.handle(text(TG_A, '/start login_' + g.id), Date.now());
+  assert.match(ctx.tg.last().text, /kedaluwarsa atau sudah dipakai/);
+  await ctx.bot.handle(press(TG_A, `login:${g.id}:y`), Date.now());
+  assert.deepEqual((await pollLogin(g.id, g.secret)).body, { status: 'pending' });
+});

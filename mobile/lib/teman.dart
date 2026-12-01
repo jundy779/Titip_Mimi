@@ -1,5 +1,6 @@
 // Teman harian Iqlima di HP, sama dengan web: Tumpahkan pikiran, Minta tolong Jundy,
 // Jaga diri, ulang tahun, Kamar Mimi, akun Mimi, dan lampiran dari Telegram.
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'sheet.dart';
@@ -26,7 +27,8 @@ Future<void> openLink(BuildContext context, String url) async {
   var ok = false;
   try {
     ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-  } on PlatformException {
+  } on Exception {
+    // PlatformException di HP, MissingPluginException di uji atau perangkat tanpa browser.
     ok = false;
   }
   if (!ok && context.mounted) _say(context, 'Belum bisa dibuka di HP ini.');
@@ -330,15 +332,84 @@ class AccountCard extends StatefulWidget {
 class _AccountCardState extends State<AccountCard> {
   late final server = TextEditingController(text: widget.sync.server);
   final code = TextEditingController();
-  bool busy = false;
+  bool busy = false, checking = false;
   String note = '';
+  /// Permintaan masuk Google/Telegram yang sedang menunggu persetujuan.
+  AppLogin? waiting;
+  String method = '';
+  Timer? ticker;
+  /// Alamat server bawaan aplikasi rilis; kolom alamat hanya muncul bila kosong (build uji).
+  late final bool askServer = widget.sync.server.isEmpty;
+
   @override
-  void dispose() { server.dispose(); code.dispose(); super.dispose(); }
+  void dispose() { ticker?.cancel(); server.dispose(); code.dispose(); super.dispose(); }
 
   Future<void> run(Future<void> Function() work) async {
     setState(() { busy = true; note = ''; });
     try { await work(); } on ApiError catch (e) { note = e.message; }
     if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> begin(String how) async {
+    setState(() { busy = true; note = ''; });
+    try {
+      final login = await widget.sync.startLogin(how, rawServer: server.text);
+      if (!mounted) return;
+      setState(() { waiting = login; method = how; busy = false; });
+      ticker?.cancel();
+      ticker = Timer.periodic(const Duration(seconds: 2), (_) => check());
+      await openLink(context, login.url);
+    } on ApiError catch (e) {
+      if (mounted) setState(() { busy = false; note = e.message; });
+    }
+  }
+
+  Future<void> check() async {
+    final login = waiting;
+    if (login == null || checking) return;
+    checking = true;
+    try {
+      if (DateTime.now().isAfter(login.expiresAt)) return stop('Waktunya habis. Coba masuk lagi, ya.');
+      if (await widget.sync.pollLogin(login)) stop('Masuk ♡');
+    } on ApiError catch (e) {
+      // Internet putus sebentar: terus menunggu. Kedaluwarsa atau dibatalkan: berhenti.
+      if (e.status != 0 && e.status != 429) stop(e.message);
+    } finally {
+      checking = false;
+    }
+  }
+
+  void stop([String message = '']) {
+    ticker?.cancel();
+    ticker = null;
+    if (mounted) setState(() { waiting = null; note = message; });
+  }
+
+  Widget waitingCard(BuildContext context, AppLogin login) {
+    final text = Theme.of(context).textTheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Kode di HP ini', style: text.labelLarge, textAlign: TextAlign.center),
+      Semantics(
+        label: 'Kode ${login.pin.split('').join(' ')}',
+        excludeSemantics: true,
+        child: Text(login.pin, textAlign: TextAlign.center,
+            style: text.displaySmall?.copyWith(letterSpacing: 10, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        method == 'google'
+            ? 'Masuk dengan Google di browser yang terbuka. Pastikan kode di sana sama, lalu kembali ke sini.'
+            : 'Di Telegram, tekan Mulai, cek kodenya sama, lalu tekan Ya, masuk. Setelah itu kembali ke sini.',
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 12),
+      const LinearProgressIndicator(),
+      const SizedBox(height: 4),
+      Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+        TextButton(onPressed: () => openLink(context, login.url), child: Text(method == 'google' ? 'Buka browser lagi' : 'Buka Telegram lagi')),
+        TextButton(onPressed: () => stop(), child: const Text('Batal')),
+      ]),
+    ]);
   }
 
   @override
@@ -347,25 +418,57 @@ class _AccountCardState extends State<AccountCard> {
     builder: (context, _) {
       final s = widget.sync;
       final when = s.lastSync == 0 ? '' : TimeOfDay.fromDateTime(DateTime.fromMillisecondsSinceEpoch(s.lastSync)).format(context);
+      final soft = TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant);
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Akun Titip Mimi', style: Theme.of(context).textTheme.titleMedium),
-        if (!s.signedIn) ...[
-          const Text('Sambungkan supaya titipan sama dengan web, foto nota dari Telegram ikut muncul, dan pengingat sampai di semua perangkat.'),
-          const Text('Di web: Profil > Sambungkan aplikasi HP. Salin alamat server dan kodenya ke sini.'),
-          const SizedBox(height: 8),
-          TextField(controller: server, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Alamat server', hintText: 'https://…')),
-          const SizedBox(height: 8),
-          TextField(controller: code, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Kode dari web', hintText: 'ABCD-2345')),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton(
-              onPressed: busy ? null : () => run(() async {
-                await s.connect(server.text, code.text);
-                code.clear();
-                note = 'Tersambung ♡';
-              }),
-              child: const Text('Sambungkan'),
+        const SizedBox(height: 6),
+        if (!s.signedIn && waiting != null)
+          waitingCard(context, waiting!)
+        else if (!s.signedIn) ...[
+          const Text('Masuk dengan akun yang sama seperti di web supaya titipan, foto nota dari Telegram, dan pengingat ikut sama di semua perangkat.'),
+          const SizedBox(height: 12),
+          if (askServer) ...[
+            TextField(controller: server, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Alamat server', hintText: 'https://…')),
+            const SizedBox(height: 12),
+          ],
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: busy ? null : () => begin('google'),
+              icon: const Icon(Icons.account_circle_outlined),
+              label: const Text('Masuk dengan Google'),
             ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: busy ? null : () => begin('telegram'),
+              icon: const Icon(Icons.send_outlined),
+              label: const Text('Masuk dengan Telegram'),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text('Telegram bisa dipakai kalau akunnya sudah pernah dihubungkan ke Ruang Iqlima.', style: soft),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: const Text('Pakai kode dari web'),
+            children: [
+              Text('Di web: Profil > Sambungkan aplikasi HP, lalu salin kodenya ke sini.', style: soft),
+              const SizedBox(height: 8),
+              TextField(controller: code, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Kode dari web', hintText: 'ABCD-2345')),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: busy ? null : () => run(() async {
+                    await s.connect(server.text, code.text);
+                    code.clear();
+                    note = 'Tersambung ♡';
+                  }),
+                  child: const Text('Sambungkan'),
+                ),
+              ),
+            ],
           ),
         ] else ...[
           Text('Masuk sebagai ${s.user?['email'] ?? ''}.${when.isEmpty ? '' : ' Tersinkron $when.'}'),

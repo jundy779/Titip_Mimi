@@ -101,6 +101,10 @@ void main() {
     await back('Ulang tahunmu');
     await open('Akun dan sinkron');
     expect(find.text('Akun Titip Mimi'), findsOneWidget);
+    expect(find.text('Masuk dengan Google'), findsOneWidget);
+    expect(find.text('Masuk dengan Telegram'), findsOneWidget);
+    await tester.tap(find.text('Pakai kode dari web'));
+    await tester.pumpAndSettle();
     expect(find.text('Sambungkan'), findsOneWidget);
     // Alamat server tanpa https ditolak sebelum menghubungi apa pun.
     await tester.enterText(find.widgetWithText(TextField, 'Alamat server'), 'http://mimi.contoh.id');

@@ -5,6 +5,36 @@ import { GOOGLE_VERIFIER, GoogleVerifier } from './google';
 import { Sessions, User } from './sessions';
 
 export const COOKIE = 'mimi_session';
+
+/** Batas percobaan per kunci (biasanya alamat IP) dalam satu menit. */
+export function limiter() {
+  const attempts = new Map<string, number[]>();
+  return (key: string, max = 10, now = Date.now()) => {
+    const recent = (attempts.get(key) || []).filter(t => now - t < 60000);
+    recent.push(now);
+    attempts.set(key, recent);
+    if (attempts.size > 5000) attempts.clear();
+    return recent.length > max;
+  };
+}
+export const tooMany = () => new HttpException({ code: 'too_many', message: 'Terlalu sering. Tunggu sebentar, ya.' }, HttpStatus.TOO_MANY_REQUESTS);
+
+/** Pemeriksaan Google yang sama untuk web dan untuk masuk dari HP. */
+export async function identifyGoogle(credential: unknown, google: GoogleVerifier, config: Config, sessions: Sessions) {
+  if (typeof credential !== 'string' || credential.length > 4096) throw new BadRequestException({ code: 'bad_credential', message: 'Data masuk Google tidak valid.' });
+  let identity;
+  try { identity = await google.verify(credential); }
+  catch (error) {
+    if (error instanceof Error && /GOOGLE_CLIENT_ID/.test(error.message)) throw new ServiceUnavailableException({ code: 'login_disabled', message: 'Login Google belum diaktifkan di server.' });
+    throw new UnauthorizedException({ code: 'google_rejected', message: 'Google belum bisa memastikan akunmu. Coba lagi, ya.' });
+  }
+  if (!identity.emailVerified) throw new UnauthorizedException({ code: 'email_unverified', message: 'Email Google ini belum terverifikasi.' });
+  const email = identity.email.toLowerCase();
+  if (config.allowedEmails.length && !config.allowedEmails.includes(email)) {
+    throw new ForbiddenException({ code: 'not_invited', message: 'Akun ini belum diundang ke Titip Mimi.' });
+  }
+  return sessions.upsertUser({ ...identity, email });
+}
 export type AuthedRequest = Request & { user: User; sessionToken: string };
 
 export function tokenOf(req: Request): string | undefined {
@@ -32,32 +62,14 @@ export class AuthController {
   constructor(private sessions: Sessions, @Inject(GOOGLE_VERIFIER) private google: GoogleVerifier, @Inject(CONFIG) private config: Config) {}
 
   // Batas sederhana untuk login: 10 percobaan per menit per alamat.
-  private attempts = new Map<string, number[]>();
-  private limited(key: string, now = Date.now()) {
-    const recent = (this.attempts.get(key) || []).filter(t => now - t < 60000);
-    recent.push(now);
-    this.attempts.set(key, recent);
-    if (this.attempts.size > 5000) this.attempts.clear();
-    return recent.length > 10;
-  }
+  private limited = limiter();
+  private identify = (credential: unknown) => identifyGoogle(credential, this.google, this.config, this.sessions);
 
   @Post('auth/google')
   @HttpCode(200)
   async login(@Body() body: { credential?: unknown }, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    if (this.limited(req.ip || 'unknown')) throw new HttpException({ code: 'too_many', message: 'Terlalu sering. Tunggu sebentar, ya.' }, HttpStatus.TOO_MANY_REQUESTS);
-    if (typeof body?.credential !== 'string' || body.credential.length > 4096) throw new BadRequestException({ code: 'bad_credential', message: 'Data masuk Google tidak valid.' });
-    let identity;
-    try { identity = await this.google.verify(body.credential); }
-    catch (error) {
-      if (error instanceof Error && /GOOGLE_CLIENT_ID/.test(error.message)) throw new ServiceUnavailableException({ code: 'login_disabled', message: 'Login Google belum diaktifkan di server.' });
-      throw new UnauthorizedException({ code: 'google_rejected', message: 'Google belum bisa memastikan akunmu. Coba lagi, ya.' });
-    }
-    if (!identity.emailVerified) throw new UnauthorizedException({ code: 'email_unverified', message: 'Email Google ini belum terverifikasi.' });
-    const email = identity.email.toLowerCase();
-    if (this.config.allowedEmails.length && !this.config.allowedEmails.includes(email)) {
-      throw new ForbiddenException({ code: 'not_invited', message: 'Akun ini belum diundang ke Titip Mimi.' });
-    }
-    const user = this.sessions.upsertUser({ ...identity, email });
+    if (this.limited(req.ip || 'unknown')) throw tooMany();
+    const user = await this.identify(body?.credential);
     const { token, expiresAt } = this.sessions.create(user.id);
     res.cookie(COOKIE, token, { httpOnly: true, secure: this.config.cookieSecure, sameSite: 'lax', path: '/', expires: new Date(expiresAt) });
     // Aplikasi HP dan web di domain lain meminta token agar bisa memakai header Authorization.

@@ -89,6 +89,13 @@ String _sameContent(Entry e) => jsonEncode({...e.toJson(), 'updatedAt': 0});
   return (entries: next, changed: changed);
 }
 
+/// Permintaan masuk yang sedang menunggu persetujuan di browser atau Telegram.
+class AppLogin {
+  const AppLogin({required this.id, required this.secret, required this.pin, required this.url, required this.expiresAt});
+  final String id, secret, pin, url;
+  final DateTime expiresAt;
+}
+
 class ApiError implements Exception {
   ApiError(this.status, this.message, [this.code = '']);
   final int status;
@@ -257,7 +264,36 @@ class MimiSync extends ChangeNotifier {
     if (base == null) throw ApiError(400, 'Alamat server harus diawali https://');
     server = base;
     _token = '';
-    final res = await _call('/v1/auth/device-code/redeem', {'code': code});
+    await _adopt(await _call('/v1/auth/device-code/redeem', {'code': code}));
+  }
+
+  /// Mulai masuk dengan Google atau Telegram. HP menyimpan secret; [AppLogin.url] dibuka
+  /// di browser (Google) atau Telegram, lalu [pollLogin] dipanggil sampai disetujui.
+  Future<AppLogin> startLogin(String method, {String? rawServer}) async {
+    final base = cleanServer(rawServer ?? server);
+    if (base == null) throw ApiError(400, 'Alamat server harus diawali https://');
+    server = base;
+    _token = '';
+    final res = await _call('/v1/auth/app-login', {'method': method});
+    final url = res['url'] as String;
+    return AppLogin(
+      id: res['id'] as String,
+      secret: res['secret'] as String,
+      pin: res['pin'] as String,
+      url: url.startsWith('/') ? '$server$url' : url,
+      expiresAt: DateTime.fromMillisecondsSinceEpoch((res['expiresAt'] as num).toInt()),
+    );
+  }
+
+  /// true bila sudah masuk. false bila masih menunggu. ApiError 410 bila kedaluwarsa atau dibatalkan.
+  Future<bool> pollLogin(AppLogin login) async {
+    final res = await _call('/v1/auth/app-login/poll', {'id': login.id, 'secret': login.secret});
+    if (res['status'] != 'ok') return false;
+    await _adopt(res);
+    return true;
+  }
+
+  Future<void> _adopt(Map<String, dynamic> res) async {
     _token = res['token'] as String;
     user = Map<String, dynamic>.from(res['user'] as Map);
     cursor = 0;

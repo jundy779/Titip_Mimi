@@ -161,6 +161,18 @@ const migrations: string[] = [
      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      expires_at INTEGER NOT NULL
    );`,
+  // Masuk dari aplikasi HP lewat Google (halaman web) atau Telegram (tombol di bot).
+  // HP memegang secret; yang menyetujui hanya tahu id. Hanya hash yang disimpan.
+  `CREATE TABLE app_logins (
+     id_hash TEXT PRIMARY KEY,
+     secret_hash TEXT NOT NULL,
+     method TEXT NOT NULL CHECK (method IN ('google','telegram')),
+     pin TEXT NOT NULL,
+     user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+     created_at INTEGER NOT NULL,
+     expires_at INTEGER NOT NULL
+   );
+   CREATE INDEX app_logins_expiry ON app_logins(expires_at);`,
 ];
 
 export type Db = Database.Database;

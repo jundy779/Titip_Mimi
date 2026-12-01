@@ -175,3 +175,28 @@ Butuh sesi. Endpoint langganan datang dari browser dan hanya diterima untuk laya
 | Tukar kode (HP, tanpa sesi) | `POST /v1/auth/device-code/redeem` `{ "code": "k7mp-q2xa" }` | `{ "user": { "id", "name", "email" }, "token": "<Bearer>", "expiresAt": … }`. Huruf kecil dan tanda hubung diabaikan. |
 
 `400 bad_code` untuk kode salah, dipakai, atau kedaluwarsa. `429 too_many` setelah 10 percobaan per menit dari alamat yang sama. Setelah itu HP memakai `Authorization: Bearer <token>` untuk `/v1/sync` dan `/v1/media/<id>`, sama seperti web di domain lain.
+
+## Masuk dari aplikasi HP dengan Google atau Telegram
+
+HP tidak memegang client ID Google sendiri. HP membuat permintaan, pemilik menyetujuinya di halaman web (Google) atau di bot (Telegram yang sudah tersambung), lalu HP menukar permintaan itu jadi sesi. Semua permintaan memakai header `X-Mimi: 1`.
+
+| Aksi | Permintaan | Respons |
+|---|---|---|
+| Mulai (HP) | `POST /v1/auth/app-login` `{ "method": "google" }` atau `"telegram"` | `{ "id": "<24 karakter>", "secret": "<rahasia HP>", "pin": "4821", "method", "url", "expiresAt" }`. Google: `url` = `/masuk-hp/#<id>` (gabung dengan alamat server). Telegram: `https://t.me/<bot>?start=login_<id>`. 10 menit. |
+| Lihat (halaman web) | `GET /v1/auth/app-login/<id>` | `{ "method", "pin", "approved", "expiresAt" }`, tanpa secret dan tanpa pemilik. |
+| Setujui Google (halaman web) | `POST /v1/auth/app-login/google` `{ "id", "credential": "<ID token Google>" }` | `{ "ok": true, "name" }`. Aturan sama dengan `/v1/auth/google` (email terverifikasi, `ALLOWED_EMAILS`). Tidak pernah mengembalikan token. |
+| Setujui Telegram (bot) | Pemilik membuka tautan bot, bot menampilkan PIN dan tombol **Ya, masuk** / **Bukan aku** | Hanya Telegram yang sudah tersambung ke akun. Permintaan metode Google tidak bisa disetujui bot. |
+| Tanya hasil (HP, tiap 2 detik) | `POST /v1/auth/app-login/poll` `{ "id", "secret" }` | `{ "status": "pending" }`, atau sekali saja `{ "status": "ok", "user", "token", "expiresAt" }`. |
+
+Galat: `400 bad_method`, `503 login_disabled` (tanpa `GOOGLE_CLIENT_ID`), `503 telegram_off` (bot belum aktif), `410 login_gone` (kedaluwarsa, dibatalkan, sudah dipakai, secret salah), `401/403` dari Google seperti login web, `429 too_many` (mulai 10/menit, tanya 60/menit per alamat). Basis data hanya menyimpan hash id dan secret. Permintaan yang sudah disetujui tidak bisa dialihkan ke akun lain, dan dua tanya bersamaan hanya menghasilkan satu sesi. PIN di HP harus sama dengan PIN di halaman atau bot, supaya tautan kiriman orang lain tidak ikut disetujui.
+
+Contoh (akun fiktif `iqlima.uji@contoh.id`):
+
+```http
+POST /v1/auth/app-login            {"method":"google"}
+→ 200 {"id":"q9X…","secret":"Zk1…","pin":"4821","url":"/masuk-hp/#q9X…","expiresAt":1796000000000}
+POST /v1/auth/app-login/poll       {"id":"q9X…","secret":"Zk1…"}
+→ 200 {"status":"pending"}
+… disetujui di halaman …
+→ 200 {"status":"ok","user":{"id":"u-1","name":"Uji A","email":"iqlima.uji@contoh.id"},"token":"<Bearer>","expiresAt":1798000000000}
+```

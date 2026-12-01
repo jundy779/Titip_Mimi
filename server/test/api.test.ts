@@ -194,7 +194,7 @@ test('pencarian aman dari karakter khusus LIKE', async () => {
 test('migrasi database tercatat dan bisa dibuka ulang', () => {
   const v = ctx.db.prepare('SELECT version FROM schema_version').get() as { version: number };
   assert.equal(v.version, SCHEMA_VERSION);
-  assert.equal(SCHEMA_VERSION, 5);
+  assert.equal(SCHEMA_VERSION, 6);
 });
 
 test('database versi 1 berisi data naik ke versi terbaru tanpa kehilangan apa pun', () => {
@@ -255,4 +255,73 @@ test('Client ID Google diisi ke halaman saat dikirim, tanpa membangun ulang web'
   try {
     assert.match((await bad.http.get('/')).text, /content=""/);
   } finally { await bad.app.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+// ---------- Masuk dari aplikasi HP lewat Google ----------
+const startApp = async (method = 'google') => {
+  const res = await ctx.http.post('/v1/auth/app-login').set('X-Mimi', '1').send({ method });
+  return res;
+};
+const poll = (id: string, secret: string) => ctx.http.post('/v1/auth/app-login/poll').set('X-Mimi', '1').send({ id, secret });
+const approveGoogle = (id: string, credential: string) => ctx.http.post('/v1/auth/app-login/google').set('X-Mimi', '1').send({ id, credential });
+
+test('masuk HP lewat Google: menunggu, disetujui, ditukar sekali jadi sesi', async () => {
+  ctx.app.close();
+  ctx = await setup({ GOOGLE_CLIENT_ID: 'uji.apps.googleusercontent.com' });
+  const start = await startApp();
+  assert.equal(start.status, 200, JSON.stringify(start.body));
+  const { id, secret, pin, url } = start.body;
+  assert.match(id, /^[\w-]{24}$/);
+  assert.match(pin, /^\d{4}$/);
+  assert.equal(url, '/masuk-hp/#' + id);
+  // Halaman hanya melihat PIN, bukan secret.
+  const peek = await ctx.http.get('/v1/auth/app-login/' + id);
+  assert.deepEqual({ method: peek.body.method, pin: peek.body.pin, approved: peek.body.approved }, { method: 'google', pin, approved: false });
+  assert.equal(peek.body.secret, undefined);
+  assert.deepEqual((await poll(id, secret)).body, { status: 'pending' });
+  // Google gagal atau akun tidak diundang: permintaan tetap menunggu.
+  assert.equal((await approveGoogle(id, 'cred-down')).status, 401);
+  assert.equal((await approveGoogle(id, 'cred-c')).status, 403);
+  assert.deepEqual((await poll(id, secret)).body, { status: 'pending' });
+  // Secret salah tidak membuka apa pun.
+  assert.equal((await poll(id, 'salah')).status, 410);
+  const ok = await approveGoogle(id, 'cred-a');
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.token, undefined, 'halaman persetujuan tidak pernah menerima token');
+  // Akun lain tidak bisa mengambil alih permintaan yang sudah disetujui.
+  assert.equal((await approveGoogle(id, 'cred-b')).status, 410);
+  const got = await poll(id, secret);
+  assert.equal(got.body.status, 'ok');
+  assert.equal(got.body.user.email, 'iqlima.uji@contoh.id');
+  const me = await ctx.http.get('/v1/me').set('Authorization', 'Bearer ' + got.body.token);
+  assert.equal(me.body.email, 'iqlima.uji@contoh.id');
+  // Sekali pakai.
+  assert.equal((await poll(id, secret)).status, 410);
+  assert.equal((ctx.db.prepare('SELECT COUNT(*) n FROM app_logins').get() as any).n, 0);
+});
+
+test('masuk HP: dua tanya bersamaan hanya mendapat satu sesi', async () => {
+  ctx.app.close();
+  ctx = await setup({ GOOGLE_CLIENT_ID: 'uji.apps.googleusercontent.com' });
+  const { id, secret } = (await startApp()).body;
+  await approveGoogle(id, 'cred-b');
+  const both = await Promise.all([poll(id, secret), poll(id, secret)]);
+  assert.deepEqual(both.map(r => r.status).sort(), [200, 410]);
+  assert.equal((ctx.db.prepare('SELECT COUNT(*) n FROM sessions').get() as any).n, 1);
+});
+
+test('masuk HP: kedaluwarsa, metode salah, dan Google mati ditolak rapi', async () => {
+  assert.equal((await startApp('google')).status, 503, 'tanpa GOOGLE_CLIENT_ID');
+  assert.equal((await startApp('telegram')).status, 503, 'tanpa bot');
+  assert.equal((await startApp('sandi')).status, 400);
+  ctx.app.close();
+  ctx = await setup({ GOOGLE_CLIENT_ID: 'uji.apps.googleusercontent.com' });
+  const { id, secret } = (await startApp()).body;
+  ctx.db.prepare('UPDATE app_logins SET expires_at = 1').run();
+  assert.equal((await ctx.http.get('/v1/auth/app-login/' + id)).status, 410);
+  assert.equal((await approveGoogle(id, 'cred-a')).status, 410);
+  assert.equal((await poll(id, secret)).status, 410);
+  assert.equal((await ctx.http.get('/v1/auth/app-login/bukan-id')).status, 410);
+  // Hanya hash yang tersimpan.
+  assert.equal((ctx.db.prepare('SELECT COUNT(*) n FROM app_logins WHERE id_hash = ? OR secret_hash = ?').get(id, secret) as any).n, 0);
 });
