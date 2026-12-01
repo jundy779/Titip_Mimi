@@ -197,6 +197,16 @@ class MimiApp extends ConsumerWidget {
         indicatorColor: Color(dark ? 0xff593348 : 0xfff8dfe8),
         elevation: 0,
       ),
+      // Satu bentuk untuk semua chip: bulat seperti tombol.
+      chipTheme: ChipThemeData(
+        shape: StadiumBorder(side: BorderSide(color: colors.outlineVariant)),
+      ),
+      // Judul halaman serif seperti judul Ruang Iqlima di Hari Ini.
+      appBarTheme: AppBarTheme(
+        backgroundColor: Color(dark ? 0xff241c23 : 0xfffbf3f4),
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: TextStyle(fontFamily: 'serif', fontSize: 21, fontWeight: FontWeight.w700, color: colors.onSurface),
+      ),
       // Tanpa garis atas-bawah saat dibuka: di HP garis itu menumpuk jadi garis tebal.
       expansionTileTheme: const ExpansionTileThemeData(shape: Border(), collapsedShape: Border()),
       snackBarTheme: SnackBarThemeData(
@@ -624,7 +634,10 @@ class _RoomState extends ConsumerState<Room> {
             children: spaced([
               JournalHeading(e.kind, JournalStyle.forKind(e.kind)),
               Text(e.title, style: text.headlineSmall),
-              if (e.body.isNotEmpty) SelectableText(e.body, style: text.bodyLarge),
+              if (e.body.isNotEmpty && e.kind == 'Akun')
+                info(Icons.alternate_email, [SelectableText(e.body)])
+              else if (e.body.isNotEmpty)
+                SelectableText(e.body, style: text.bodyLarge),
               if (e.time != null)
                 info(Icons.schedule, [
                   Text(stamp(context, e.time!)),
@@ -1007,7 +1020,7 @@ class _RoomState extends ConsumerState<Room> {
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               icon,
               const SizedBox(height: 4),
-              Text(label, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(label, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelLarge),
             ]),
           ),
         ),

@@ -322,10 +322,12 @@ class _EditorState extends State<EntryEditor> {
                     'Mimi cuma mencatat petunjuknya. Kata sandi, PIN, dan kode pemulihan tetap di pengelola kata sandimu.',
                   ),
                 ] else ...[
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(
                     kind == 'Agenda' ? 'Kapan?' : 'Jadwal (boleh kosong)',
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
+                  const SizedBox(height: 6),
                   Wrap(
                     spacing: 8,
                     children: [
@@ -341,6 +343,7 @@ class _EditorState extends State<EntryEditor> {
                         ),
                     ],
                   ),
+                  ]),
                   OutlinedButton.icon(
                     onPressed: () => selectTime(),
                     icon: const Icon(Icons.schedule),
