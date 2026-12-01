@@ -74,7 +74,7 @@ void main() {
     await tester.pumpAndSettle();
     // Di daftar surat, stiker tampil sebagai gambar Mimi, bukan emoji.
     expect(find.descendant(of: find.byType(ListTile), matching: find.text('Semangat ujiannya ♡')), findsOneWidget);
-    expect(find.bySemanticsLabel('Stiker Bunga'), findsWidgets);
+    expect(find.byWidgetPredicate((w) => w is Image && w.image is ResizeImage && '${(w.image as ResizeImage).imageProvider}'.contains('celebrate.webp')), findsWidgets);
     expect(find.textContaining('🌸'), findsNothing);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
