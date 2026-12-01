@@ -1029,13 +1029,18 @@ class _RoomState extends ConsumerState<Room> {
   Widget dayTiles() {
     final prefs = ref.read(prefsProvider), partner = ref.read(partnerProvider);
     Widget sticker(String pose) => Image.asset('assets/mimi/v1/$pose.webp', width: 44, height: 44, cacheWidth: 132, excludeFromSemantics: true);
-    return GridView.count(
-      crossAxisCount: 3,
+    // Tinggi ubin mengikuti isinya (stiker + label pada ukuran huruf HP), bukan lebar layar,
+    // supaya label tidak terpotong di layar sempit atau saat huruf diperbesar.
+    final label = MediaQuery.textScalerOf(context).scale(20);
+    return GridView(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 8,
-      crossAxisSpacing: 8,
-      childAspectRatio: 1.3,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        mainAxisExtent: 10 + 44 + 4 + label + 10 + 4,
+      ),
       children: [
         tile(sticker('done'), 'To-Do', () => openSheet(() => DailyList(prefs: prefs))),
         tile(sticker('remind'), 'Cek keluar', () => openSheet(() => OutCard(prefs: prefs, onAllPacked: () => say('task')))),
