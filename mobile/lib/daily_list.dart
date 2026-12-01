@@ -147,12 +147,17 @@ class _DailyListState extends State<DailyList> {
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('To-Do List', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 8),
-      Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        ActionChip(
+      Align(
+        alignment: Alignment.centerLeft,
+        child: ActionChip(
           avatar: const Icon(Icons.calendar_month_outlined, size: 18),
           label: Text(MaterialLocalizations.of(context).formatMediumDate(day)),
           onPressed: chooseDay,
         ),
+      ),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Text('Prioritas', style: Theme.of(context).textTheme.labelLarge),
         for (final p in ['Santai', 'Penting', 'Utama'])
           ChoiceChip(
             label: Text(p),

@@ -603,109 +603,125 @@ class _RoomState extends ConsumerState<Room> {
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (sheet) => SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            JournalHeading(e.kind, JournalStyle.forKind(e.kind)),
-            Text(e.title, style: Theme.of(context).textTheme.headlineSmall),
-            SelectableText(e.body),
-            if (e.place != null)
-              Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Text('Tempat: ${e.place}'),
-                TextButton(
-                  onPressed: () => openLink(context, 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(e.place!)}'),
-                  child: const Text('Buka peta'),
-                ),
-              ]),
-            AttachmentList(entry: e, sync: ref.read(syncProvider)),
-            if (ref.read(syncProvider).signedIn && e.attachments.length < 10)
-              AttachmentUpload(
-                entry: e,
-                sync: ref.read(syncProvider),
-                added: (a) async {
-                  final current = ref.read(entriesProvider).where((x) => x.id == e.id).firstOrNull ?? e;
-                  final next = Entry.fromJson({...current.toJson(), 'attachments': [...current.attachments, a]});
-                  await ref.read(entriesProvider.notifier).put(next);
-                  if (!mounted || !sheet.mounted) return;
-                  Navigator.pop(sheet);
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lampiran tersimpan di Telegram-mu ♡')));
-                  detail(next);
-                },
-              ),
-            if (e.extra['helpAskedAt'] is String)
-              Text('Udah minta tolong Jundy · ${historyStamp(context, DateTime.parse(e.extra['helpAskedAt'] as String).toLocal())}'),
-            if (e.kind == 'Akun') ...[
-              Text('Cara masuk: ${e.method}'),
-              if (vaults[e.extra['vault']] case final v?)
-                Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  Text('Kata sandi di: ${v.label}'),
-                  if (v.url.isNotEmpty)
-                    TextButton(onPressed: () => openLink(context, v.url), child: Text('Buka ${v.label}'))
-                  else if (v.hint.isNotEmpty)
-                    Text(v.hint),
+      builder: (sheet) {
+        final text = Theme.of(context).textTheme;
+        final soft = Theme.of(context).colorScheme.onSurfaceVariant;
+        // Satu baris keterangan: ikon kecil di kiri, isi di kanan.
+        Widget info(IconData icon, List<Widget> children) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(padding: const EdgeInsets.only(top: 2), child: Icon(icon, size: 20, color: soft)),
+              const SizedBox(width: 10),
+              Expanded(child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, children: children)),
+            ]);
+        Widget link(String label, VoidCallback onTap) => TextButton(
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+              onPressed: onTap,
+              child: Text(label),
+            );
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: spaced([
+              JournalHeading(e.kind, JournalStyle.forKind(e.kind)),
+              Text(e.title, style: text.headlineSmall),
+              if (e.body.isNotEmpty) SelectableText(e.body, style: text.bodyLarge),
+              if (e.time != null)
+                info(Icons.schedule, [
+                  Text(stamp(context, e.time!)),
+                  if (repeats[e.extra['repeat']] case final r?) Text('· Diulang ${r.toLowerCase()}'),
                 ]),
-              Text(
-                'Riwayat akun',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              if (!e.history.any(
-                (event) => ['Ditambahkan', 'Diimpor'].contains(event['label']),
-              ))
-                const Text('Tanggal ditambahkan belum tercatat.'),
-              for (final event in e.history.reversed)
-                Text(
-                  "${event['label']} · ${historyStamp(context, DateTime.parse(event['at']!).toLocal())}",
-                ),
+              if (e.place != null)
+                info(Icons.place_outlined, [
+                  Text('Tempat: ${e.place}'),
+                  link('Buka peta', () => openLink(context, 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(e.place!)}')),
+                ]),
+              if (e.kind == 'Akun') info(Icons.login, [Text('Cara masuk: ${e.method}')]),
+              if (e.kind == 'Akun')
+                if (vaults[e.extra['vault']] case final v?)
+                  info(Icons.key_outlined, [
+                    Text('Kata sandi di: ${v.label}'),
+                    if (v.url.isNotEmpty)
+                      link('Buka ${v.label}', () => openLink(context, v.url))
+                    else if (v.hint.isNotEmpty)
+                      Text(v.hint, style: TextStyle(color: soft)),
+                  ]),
+              if (e.extra['helpAskedAt'] is String)
+                info(Icons.favorite_border, [
+                  Text('Udah minta tolong Jundy · ${historyStamp(context, DateTime.parse(e.extra['helpAskedAt'] as String).toLocal())}'),
+                ]),
+              if (e.attachments.isNotEmpty || ref.read(syncProvider).signedIn)
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  AttachmentList(entry: e, sync: ref.read(syncProvider)),
+                  if (ref.read(syncProvider).signedIn && e.attachments.length < 10)
+                    AttachmentUpload(
+                      entry: e,
+                      sync: ref.read(syncProvider),
+                      added: (a) async {
+                        final current = ref.read(entriesProvider).where((x) => x.id == e.id).firstOrNull ?? e;
+                        final next = Entry.fromJson({...current.toJson(), 'attachments': [...current.attachments, a]});
+                        await ref.read(entriesProvider.notifier).put(next);
+                        if (!mounted || !sheet.mounted) return;
+                        Navigator.pop(sheet);
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lampiran tersimpan di Telegram-mu ♡')));
+                        detail(next);
+                      },
+                    ),
+                ]),
+              if (e.kind == 'Akun')
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Riwayat akun', style: text.titleMedium),
+                  const SizedBox(height: 6),
+                  if (!e.history.any((event) => ['Ditambahkan', 'Diimpor'].contains(event['label'])))
+                    Text('Tanggal ditambahkan belum tercatat.', style: TextStyle(color: soft)),
+                  for (final event in e.history.reversed)
+                    Text("${event['label']} · ${historyStamp(context, DateTime.parse(event['at']!).toLocal())}"),
+                ]),
+              const Divider(height: 8),
               Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  OutlinedButton(
-                    onPressed: () => accountAction(sheet, e, remove: false),
-                    child: const Text('Aku baru ganti sandi'),
-                  ),
-                  TextButton(
-                    onPressed: () => accountAction(sheet, e, remove: true),
-                    child: const Text('Hapus kartu akun'),
-                  ),
-                ],
-              ),
-            ],
-            if (e.time != null) Text(stamp(context, e.time!)),
-            if (repeats[e.extra['repeat']] case final r?) Text('Diulang ${r.toLowerCase()}'),
-            Wrap(
-              spacing: 8,
-              children: [
-                FilledButton.tonal(
-                  onPressed: () {
-                    Navigator.pop(sheet);
-                    edit(e);
-                  },
-                  child: const Text('Ubah'),
-                ),
-                if (e.kind != 'Akun')
-                  TextButton(onPressed: () {
-                    Navigator.pop(sheet);
-                    help(e);
-                  }, child: const Text('Minta tolong Jundy')),
-                if (e.isDue(DateTime.now()))
-                  TextButton(onPressed: () {
-                    Navigator.pop(sheet);
-                    update(e, snooze: true);
-                  }, child: const Text('Tunda 10 menit')),
-                if (e.time != null)
-                  TextButton(
+                  FilledButton.tonal(
                     onPressed: () {
                       Navigator.pop(sheet);
-                      update(e);
+                      edit(e);
                     },
-                    child: Text(e.done ? 'Batalkan selesai' : 'Sudah selesai'),
+                    child: const Text('Ubah'),
                   ),
-              ],
-            ),
-          ],
-        ),
-      ),
+                  if (e.kind == 'Akun') ...[
+                    OutlinedButton(
+                      onPressed: () => accountAction(sheet, e, remove: false),
+                      child: const Text('Aku baru ganti sandi'),
+                    ),
+                    TextButton(
+                      onPressed: () => accountAction(sheet, e, remove: true),
+                      child: const Text('Hapus kartu akun'),
+                    ),
+                  ],
+                  if (e.kind != 'Akun')
+                    OutlinedButton(onPressed: () {
+                      Navigator.pop(sheet);
+                      help(e);
+                    }, child: const Text('Minta tolong Jundy')),
+                  if (e.isDue(DateTime.now()))
+                    TextButton(onPressed: () {
+                      Navigator.pop(sheet);
+                      update(e, snooze: true);
+                    }, child: const Text('Tunda 10 menit')),
+                  if (e.time != null)
+                    TextButton(
+                      onPressed: () {
+                        Navigator.pop(sheet);
+                        update(e);
+                      },
+                      child: Text(e.done ? 'Batalkan selesai' : 'Sudah selesai'),
+                    ),
+                ],
+              ),
+            ], 12),
+          ),
+        );
+      },
     );
   }
 
@@ -713,7 +729,11 @@ class _RoomState extends ConsumerState<Room> {
     child: ListTile(
       leading: e.done
           ? const Icon(Icons.check_circle_outline)
-          : JournalStyle.forKind(e.kind).sticker(44),
+          : Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(color: JournalStyle.forKind(e.kind).color(context), borderRadius: BorderRadius.circular(14)),
+              child: JournalStyle.forKind(e.kind).sticker(40),
+            ),
       title: Text(e.title),
       subtitle: Text(
         [
@@ -793,7 +813,7 @@ class _RoomState extends ConsumerState<Room> {
       );
 
   // Halaman kecil untuk tiap pengaturan Profil. Isi memakai ref milik halaman itu supaya ikut berubah.
-  void openSetting(String title, Widget Function(WidgetRef r) body) => Navigator.of(context).push(
+  void openSetting(String title, Widget Function(WidgetRef r) body, {bool card = true}) => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => Scaffold(
             appBar: AppBar(title: Text(title)),
@@ -802,7 +822,10 @@ class _RoomState extends ConsumerState<Room> {
                 builder: (ctx, r, child) => Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 800),
-                    child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 32), children: [body(r)]),
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
+                      children: [card ? settingCard(body(r)) : body(r)],
+                    ),
                   ),
                 ),
               ),
@@ -818,12 +841,13 @@ class _RoomState extends ConsumerState<Room> {
 
   void openReminders() => openSetting(
         'Pengingat dan jam tenang',
-        (r) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        card: false,
+        (r) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           DeviceReminderSettings(prefs: r.read(prefsProvider), entries: r.watch(entriesProvider)),
-          const Divider(height: 32),
-          CareSettings(prefs: r.read(prefsProvider), changed: resyncReminders),
-          const Divider(height: 16),
-          QuietSettings(prefs: r.read(prefsProvider), sync: r.read(syncProvider), changed: resyncReminders),
+          const SizedBox(height: 12),
+          settingCard(CareSettings(prefs: r.read(prefsProvider), changed: resyncReminders)),
+          const SizedBox(height: 12),
+          settingCard(QuietSettings(prefs: r.read(prefsProvider), sync: r.read(syncProvider), changed: resyncReminders)),
         ]),
       );
 
@@ -1013,9 +1037,13 @@ class _RoomState extends ConsumerState<Room> {
                 listenable: partner,
                 builder: (ctx, child) => partner.sync.signedIn && partner.paired
                     ? LetterCard(partner: partner)
-                    : const Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Text('Surat untukmu\nSambungkan pasangan di Profil > Pasangan dulu, nanti surat dari Jundy muncul di sini ♡'),
+                    : Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Surat untukmu', style: Theme.of(ctx).textTheme.titleLarge),
+                          const SizedBox(height: 6),
+                          const Text('Sambungkan pasangan di Profil > Pasangan dulu, nanti surat dari Jundy muncul di sini ♡'),
+                        ]),
                       ),
               )),
         ),
@@ -1499,3 +1527,12 @@ class HomeHero extends StatelessWidget {
         decoration: BoxDecoration(color: Color(color), shape: BoxShape.circle),
       );
 }
+
+/// Kartu isi halaman pengaturan Profil: tulisan dan sakelar sejajar di satu tepi.
+Widget settingCard(Widget child) => Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: ListTileTheme.merge(contentPadding: EdgeInsets.zero, child: child),
+      ),
+    );

@@ -1,6 +1,6 @@
 // Foto layar semua menu untuk diperiksa mata, bukan uji lulus/gagal.
 // Hanya jalan bila MIMI_SHOTS=1 (langkah "Foto layar" di CI). Hasil: build/layar/*.png.
-// Data contoh memakai nama dan akun fiktif.
+// Data contoh memakai nama dan akun fiktif. Bayangan tampil sebagai garis hitam (aturan uji Flutter), bukan cacat.
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
