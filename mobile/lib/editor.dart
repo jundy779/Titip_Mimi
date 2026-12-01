@@ -216,7 +216,7 @@ class _EditorState extends State<EntryEditor> {
               padding: const EdgeInsets.all(20),
               children: spaced([
                 JournalHeading(kind, JournalStyle.forKind(kind)),
-                if (widget.entry == null && kind != 'Akun') ...
+                if (widget.entry == null && kind != 'Akun') ...[
                   OutlinedButton.icon(
                     onPressed: reading ? null : readPhoto,
                     icon: const Icon(Icons.photo_camera_outlined),
