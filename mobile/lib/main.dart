@@ -628,7 +628,7 @@ class _RoomState extends ConsumerState<Room> {
               if (e.time != null)
                 info(Icons.schedule, [
                   Text(stamp(context, e.time!)),
-                  if (repeats[e.extra['repeat']] case final r?) Text('· Diulang ${r.toLowerCase()}'),
+                  if (repeats[e.extra['repeat']] case final r?) ...[const Text('·'), Text('Diulang ${r.toLowerCase()}')],
                 ]),
               if (e.place != null)
                 info(Icons.place_outlined, [
