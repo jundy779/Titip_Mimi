@@ -1,4 +1,5 @@
 // Fitur khusus HP Android: Bagikan ke Titip Mimi, pintasan ikon, tombol di notifikasi, dan Kunci aplikasi.
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -289,7 +290,14 @@ class ExitGuard extends StatefulWidget {
 }
 
 class _ExitGuardState extends State<ExitGuard> {
-  DateTime? warned;
+  /// Menyala selama 2 detik setelah tekan Kembali pertama di Hari Ini.
+  Timer? armed;
+
+  @override
+  void dispose() {
+    armed?.cancel();
+    super.dispose();
+  }
 
   void back() {
     if (!widget.home) {
@@ -297,15 +305,14 @@ class _ExitGuardState extends State<ExitGuard> {
       return;
     }
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final now = DateTime.now();
-    final again = warned != null && now.difference(warned!) < exitWindow;
+    final again = armed?.isActive ?? false;
     if (widget.prefs.getBool(exitConfirmKey) == false || again) {
-      warned = null;
+      armed?.cancel();
       messenger?.hideCurrentSnackBar();
       widget.leave();
       return;
     }
-    warned = now;
+    armed = Timer(exitWindow, () {});
     messenger
       ?..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(
