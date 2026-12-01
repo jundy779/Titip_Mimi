@@ -49,7 +49,7 @@ const pushSender: PushSender = { async send(sub, payload) { pushes.push({ endpoi
     upload: telegram.upload,
   });
   const config = loadConfig({
-    STATIC_DIR: process.env.STATIC_DIR, ALLOWED_EMAILS: 'iqlima.uji@contoh.id,jundy.uji@contoh.id',
+    STATIC_DIR: process.env.STATIC_DIR, GOOGLE_CLIENT_ID: 'uji-e2e', ALLOWED_EMAILS: 'iqlima.uji@contoh.id,jundy.uji@contoh.id',
     ...(withTelegram ? { TELEGRAM_BOT_TOKEN: '1:uji', TELEGRAM_BOT_USERNAME: 'TitipMimiUjiBot', TELEGRAM_WEBHOOK_SECRET: 'rahasia-e2e-0123456789' } : {}),
   } as NodeJS.ProcessEnv);
   const app = await createApp(config, openDatabase(':memory:'), { async verify(c) { if (!people[c]) throw new Error('x'); return people[c]; } }, false, withTelegram ? telegram : null, fromProfile ? factory : null, pushSender);
