@@ -42,3 +42,5 @@ Kunci yang hilang berarti aplikasi harus dihapus lalu dipasang ulang. Jangan com
 - **Pintasan ikon:** tekan lama ikon untuk Titip catatan, Tumpahkan pikiran, Cek sebelum keluar.
 - **Tombol notifikasi:** Selesai dan Tunda 10 menit pada pengingat agenda.
 - **Kunci aplikasi:** Profil > Kunci aplikasi. Memakai sidik jari, wajah, atau kunci layar HP (androidx.biometric), terkunci lagi setelah ditinggal 30 detik.
+- **Tombol Kembali:** di Koleksi, Agenda, dan Profil, Kembali pulang ke Hari Ini. Di Hari Ini, tekan Kembali dua kali dalam 2 detik untuk keluar. Bisa dimatikan di Profil > Tampilan dan Mimi manja.
+- **Layar pembuka:** splash Android (warna dan gambar Mimi) disambung layar pembuka di dalam aplikasi sekitar 1 detik, lalu memudar. Dengan animasi dikurangi, langsung hilang tanpa pudar.

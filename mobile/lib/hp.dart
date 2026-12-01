@@ -260,3 +260,89 @@ class _LockSettingsState extends State<LockSettings> {
         if (note.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(note)),
       ]);
 }
+
+const exitConfirmKey = 'exit_confirm';
+/// Jarak waktu tekan Kembali kedua supaya aplikasi benar-benar keluar.
+const exitWindow = Duration(seconds: 2);
+
+/// Tombol Kembali HP di halaman utama.
+///
+/// Di Koleksi, Agenda, atau Profil, Kembali pulang ke Hari Ini. Di Hari Ini,
+/// tekan pertama hanya memberi tahu; tekan kedua dalam 2 detik baru keluar.
+/// Bisa dimatikan dari Tampilan, tapi bawaannya menyala.
+class ExitGuard extends StatefulWidget {
+  const ExitGuard({
+    super.key,
+    required this.prefs,
+    required this.home,
+    required this.goHome,
+    required this.child,
+    this.leave = SystemNavigator.pop,
+  });
+  final SharedPreferences prefs;
+  final bool home;
+  final VoidCallback goHome;
+  final Widget child;
+  final Future<void> Function({bool? animated}) leave;
+  @override
+  State<ExitGuard> createState() => _ExitGuardState();
+}
+
+class _ExitGuardState extends State<ExitGuard> {
+  DateTime? warned;
+
+  void back() {
+    if (!widget.home) {
+      widget.goHome();
+      return;
+    }
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final now = DateTime.now();
+    final again = warned != null && now.difference(warned!) < exitWindow;
+    if (widget.prefs.getBool(exitConfirmKey) == false || again) {
+      warned = null;
+      messenger?.hideCurrentSnackBar();
+      widget.leave();
+      return;
+    }
+    warned = now;
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(
+        content: Text('Tekan Kembali sekali lagi untuk keluar ♡'),
+        duration: exitWindow,
+        behavior: SnackBarBehavior.floating,
+      ));
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) back();
+        },
+        child: widget.child,
+      );
+}
+
+/// Sakelar konfirmasi keluar di Tampilan.
+class ExitSettings extends StatefulWidget {
+  const ExitSettings({super.key, required this.prefs});
+  final SharedPreferences prefs;
+  @override
+  State<ExitSettings> createState() => _ExitSettingsState();
+}
+
+class _ExitSettingsState extends State<ExitSettings> {
+  late bool on = widget.prefs.getBool(exitConfirmKey) != false;
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+        title: const Text('Tanya dulu sebelum keluar'),
+        subtitle: const Text('Di Hari Ini, tekan Kembali dua kali untuk keluar supaya tidak tertutup karena kepencet.'),
+        value: on,
+        onChanged: (enable) async {
+          await widget.prefs.setBool(exitConfirmKey, enable);
+          if (mounted) setState(() => on = enable);
+        },
+      );
+}

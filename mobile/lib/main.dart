@@ -19,6 +19,7 @@ import 'teman.dart';
 import 'berdua.dart';
 import 'harian.dart';
 import 'hp.dart';
+import 'splash.dart';
 
 final prefsProvider = Provider<SharedPreferences>(
   (ref) => throw StateError('Penyimpanan belum siap'),
@@ -157,13 +158,15 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [prefsProvider.overrideWithValue(prefs)],
-      child: const MimiApp(),
+      child: const MimiApp(splash: true),
     ),
   );
 }
 
 class MimiApp extends ConsumerWidget {
-  const MimiApp({super.key});
+  const MimiApp({super.key, this.splash = false});
+  /// Layar pembuka Mimi; hanya dinyalakan saat aplikasi benar-benar dibuka di HP.
+  final bool splash;
   ThemeData theme(Brightness b) {
     final dark = b == Brightness.dark;
     final colors =
@@ -225,7 +228,10 @@ class MimiApp extends ConsumerWidget {
           systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
           systemNavigationBarContrastEnforced: false,
         ),
-        child: LockGate(prefs: ref.read(prefsProvider), child: child ?? const SizedBox.shrink()),
+        child: LockGate(
+          prefs: ref.read(prefsProvider),
+          child: splash ? MimiSplash(child: child ?? const SizedBox.shrink()) : child ?? const SizedBox.shrink(),
+        ),
       );
     },
   );
@@ -826,7 +832,7 @@ class _RoomState extends ConsumerState<Room> {
             )),
         (Icons.notifications_none, 'Pengingat dan jam tenang', 'Notifikasi HP, jaga diri, jam tenang', openReminders),
         (Icons.favorite_border, 'Pasangan', 'Surat dan rencana berdua', () => openSetting('Pasangan', (r) => PartnerSettings(partner: r.read(partnerProvider)))),
-        (Icons.palette_outlined, 'Tampilan dan Mimi manja', 'Mode gelap, sapaan Mimi', () => openSetting(
+        (Icons.palette_outlined, 'Tampilan dan Mimi manja', 'Mode gelap, sapaan Mimi, cara keluar', () => openSetting(
               'Tampilan dan Mimi manja',
               (r) => Column(children: [
                 SwitchListTile(
@@ -857,6 +863,7 @@ class _RoomState extends ConsumerState<Room> {
                     }
                   },
                 ),
+                ExitSettings(prefs: r.read(prefsProvider)),
               ]),
             )),
         (Icons.lock_outline, 'Kunci aplikasi', 'Sidik jari atau kunci layar HP', () => openSetting('Kunci aplikasi', (r) => LockSettings(prefs: r.read(prefsProvider)))),
@@ -1054,7 +1061,11 @@ class _RoomState extends ConsumerState<Room> {
     final manja = ref.watch(manjaProvider);
     final hello = mimiGreeting(now, daysAway: ref.watch(daysAwayProvider));
     final celebrate = celebrateLine(ref.read(prefsProvider).getString(birthdayKey), now);
-    return Scaffold(
+    return ExitGuard(
+      prefs: ref.read(prefsProvider),
+      home: widget.index == 0,
+      goHome: () => context.go(paths[0]),
+      child: Scaffold(
       appBar: AppBar(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         surfaceTintColor: Colors.transparent,
@@ -1313,6 +1324,7 @@ class _RoomState extends ConsumerState<Room> {
             ),
         ],
       ),
+    ),
     );
   }
 }

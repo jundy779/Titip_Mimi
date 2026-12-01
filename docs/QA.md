@@ -442,3 +442,9 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Tanpa emoji di aplikasi HP: stiker surat tampil sebagai gambar Mimi; `tanpa_emoji_test.dart` menjaga aturan ini. ♡ (hati teks) tetap dipakai.
 - Live Updates: hitung mundur 30 menit sebelum agenda; Android <16 QPR1 tampil sebagai notifikasi diam. Belum dilihat di HP sungguhan.
 - Run Actions 46594717192: Flutter 73 tes lulus.
+
+## 1 Desember 2026: tombol Kembali dan layar pembuka
+
+- Kembali di Hari Ini: tekan pertama memunculkan "Tekan Kembali sekali lagi untuk keluar ♡", tekan kedua dalam 2 detik keluar. Halaman lain pulang ke Hari Ini. Lembar yang terbuka ditutup dulu.
+- Layar pembuka Mimi di dalam aplikasi (sekitar 1,1 detik + pudar 0,35 detik), warnanya sama dengan splash Android. Hanya menyala dari `main()`, jadi tes yang memakai `MimiApp()` tidak terpengaruh.
+- Tes: `keluar_splash_test.dart`. Belum dicoba di HP sungguhan.
