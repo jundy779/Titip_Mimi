@@ -24,7 +24,7 @@ class FakeServer {
     if (req.url.path == '/v1/auth/google/client') return http.Response(jsonEncode({'clientId': 'uji.apps.googleusercontent.com'}), 200);
     if (req.url.path == '/v1/auth/google') {
       if (body['credential'] != 'token-google-hp' || req.headers['X-Mimi-Client'] != 'token') return http.Response(jsonEncode({'code': 'google_rejected', 'message': 'Google belum bisa memastikan akunmu.'}), 401);
-      return http.Response(jsonEncode({'token': 'tok-google', 'user': {'id': 'iqlima', 'name': 'Uji', 'email': 'iqlima.uji@contoh.id'}}), 200);
+      return http.Response(jsonEncode({'token': 'tok-iqlima', 'user': {'id': 'iqlima', 'name': 'Uji', 'email': 'iqlima.uji@contoh.id'}}), 200);
     }
     // Masuk dengan Google/Telegram: disetujui setelah [approveAfter] kali tanya.
     if (req.url.path == '/v1/auth/app-login') {
