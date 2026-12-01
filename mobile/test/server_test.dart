@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -20,6 +21,11 @@ class FakeServer {
     calls++;
     if (down) throw http.ClientException('offline');
     final body = req.body.isEmpty ? <String, dynamic>{} : jsonDecode(req.body) as Map<String, dynamic>;
+    if (req.url.path == '/v1/auth/google/client') return http.Response(jsonEncode({'clientId': 'uji.apps.googleusercontent.com'}), 200);
+    if (req.url.path == '/v1/auth/google') {
+      if (body['credential'] != 'token-google-hp' || req.headers['X-Mimi-Client'] != 'token') return http.Response(jsonEncode({'code': 'google_rejected', 'message': 'Google belum bisa memastikan akunmu.'}), 401);
+      return http.Response(jsonEncode({'token': 'tok-google', 'user': {'id': 'iqlima', 'name': 'Uji', 'email': 'iqlima.uji@contoh.id'}}), 200);
+    }
     // Masuk dengan Google/Telegram: disetujui setelah [approveAfter] kali tanya.
     if (req.url.path == '/v1/auth/app-login') {
       return http.Response(jsonEncode({'id': 'a' * 24, 'secret': 'rahasia-hp', 'pin': '4821', 'method': body['method'],
@@ -60,6 +66,7 @@ class FakeServer {
 Entry note(String id, String title, {int updatedAt = 0}) => Entry(id: id, kind: 'Catatan', title: title, body: 'isi', updatedAt: updatedAt);
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late SharedPreferences prefs;
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -225,5 +232,35 @@ void main() {
     final login = await d.sync.startLogin('telegram', rawServer: 'https://mimi.contoh.id');
     expect(login.url, startsWith('https://t.me/TitipMimiBot?start=login_'));
     await expectLater(d.sync.startLogin('google', rawServer: 'http://mimi.contoh.id'), throwsA(isA<ApiError>()));
+  });
+
+  group('masuk dengan Google bawaan Android', () {
+    const channel = MethodChannel('id.fusionify.titip_mimi/google');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    test('token dari lembar akun ditukar jadi sesi dengan client ID dari server', () async {
+      final d = device(FakeServer());
+      Object? asked;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        asked = call.arguments;
+        return 'token-google-hp';
+      });
+      expect(await d.sync.signInWithGoogleNative(rawServer: 'https://mimi.contoh.id'), isTrue);
+      expect(asked, {'clientId': 'uji.apps.googleusercontent.com'});
+      expect(d.sync.signedIn, isTrue);
+      expect(d.sync.user?['email'], 'iqlima.uji@contoh.id');
+    });
+
+    test('ditutup pengguna: false; belum bisa di HP ini: null (pakai browser)', () async {
+      final d = device(FakeServer());
+      messenger.setMockMethodCallHandler(channel, (call) async => throw PlatformException(code: 'cancelled'));
+      expect(await d.sync.signInWithGoogleNative(rawServer: 'https://mimi.contoh.id'), isFalse);
+      messenger.setMockMethodCallHandler(channel, (call) async => throw PlatformException(code: 'unavailable', message: '[28444] Developer console is not set up correctly.'));
+      expect(await d.sync.signInWithGoogleNative(rawServer: 'https://mimi.contoh.id'), isNull);
+      messenger.setMockMethodCallHandler(channel, null);
+      expect(await d.sync.signInWithGoogleNative(rawServer: 'https://mimi.contoh.id'), isNull);
+      expect(d.sync.signedIn, isFalse);
+    });
   });
 }

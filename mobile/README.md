@@ -44,3 +44,12 @@ Kunci yang hilang berarti aplikasi harus dihapus lalu dipasang ulang. Jangan com
 - **Kunci aplikasi:** Profil > Kunci aplikasi. Memakai sidik jari, wajah, atau kunci layar HP (androidx.biometric), terkunci lagi setelah ditinggal 30 detik.
 - **Tombol Kembali:** di Koleksi, Agenda, dan Profil, Kembali pulang ke Hari Ini. Di Hari Ini, tekan Kembali dua kali dalam 2 detik untuk keluar. Bisa dimatikan di Profil > Tampilan dan Mimi manja.
 - **Layar pembuka:** splash Android (warna dan gambar Mimi) disambung layar pembuka di dalam aplikasi sekitar 1 detik, lalu memudar. Dengan animasi dikurangi, langsung hilang tanpa pudar.
+
+## Masuk dengan Google bawaan Android
+
+Tombol **Masuk dengan Google** memunculkan lembar pilih akun Google; akun yang pernah dipakai di aplikasi ini langsung terpilih otomatis. Supaya Google mengizinkan, dua hal harus ada:
+
+1. **Kunci tanda tangan tetap** di rahasia repo GitHub (Settings > Secrets and variables > Actions): `MIMI_KEYSTORE_BASE64`, `MIMI_KEYSTORE_PASSWORD`, `MIMI_KEY_ALIAS`, `MIMI_KEY_PASSWORD`. Tanpa ini setiap APK ditandatangani kunci debug acak dan tidak bisa dipasang menimpa versi sebelumnya.
+2. **Klien OAuth tipe Android** di Google Cloud Console (proyek yang sama dengan client ID web): nama paket `id.fusionify.titip_mimi` dan sidik SHA-1 dari kunci di atas (`keytool -list -v -keystore <file> -alias mimi`).
+
+Selama salah satunya belum ada, tombol yang sama otomatis memakai jalur browser (`/masuk-hp/`), jadi tetap bisa masuk.

@@ -325,3 +325,14 @@ test('masuk HP: kedaluwarsa, metode salah, dan Google mati ditolak rapi', async 
   // Hanya hash yang tersimpan.
   assert.equal((ctx.db.prepare('SELECT COUNT(*) n FROM app_logins WHERE id_hash = ? OR secret_hash = ?').get(id, secret) as any).n, 0);
 });
+
+test('client ID web untuk login Google bawaan Android', async () => {
+  assert.deepEqual((await ctx.http.get('/v1/auth/google/client')).body, { clientId: null });
+  ctx.app.close();
+  ctx = await setup({ GOOGLE_CLIENT_ID: 'uji.apps.googleusercontent.com' });
+  assert.deepEqual((await ctx.http.get('/v1/auth/google/client')).body, { clientId: 'uji.apps.googleusercontent.com' });
+  // Token dari HP ditukar di endpoint yang sama dengan web; HP meminta token di badan respons.
+  const res = await ctx.http.post('/v1/auth/google').set('X-Mimi', '1').set('X-Mimi-Client', 'token').send({ credential: 'cred-a' });
+  assert.equal(res.status, 200);
+  assert.equal(typeof res.body.token, 'string');
+});

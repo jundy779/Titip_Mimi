@@ -352,6 +352,19 @@ class _AccountCardState extends State<AccountCard> {
 
   Future<void> begin(String how) async {
     setState(() { busy = true; note = ''; });
+    if (how == 'google') {
+      // Utamakan lembar pilih akun bawaan Android; browser hanya bila belum bisa di HP ini.
+      try {
+        final native = await widget.sync.signInWithGoogleNative(rawServer: server.text);
+        if (native != null) {
+          if (mounted) setState(() { busy = false; note = native ? 'Masuk ♡' : ''; });
+          return;
+        }
+      } on ApiError catch (e) {
+        if (mounted) setState(() { busy = false; note = e.message; });
+        return;
+      }
+    }
     try {
       final login = await widget.sync.startLogin(how, rawServer: server.text);
       if (!mounted) return;

@@ -65,6 +65,12 @@ export class AuthController {
   private limited = limiter();
   private identify = (credential: unknown) => identifyGoogle(credential, this.google, this.config, this.sessions);
 
+  /** Client ID web untuk aplikasi HP (Masuk dengan Google bawaan Android). Bukan rahasia. */
+  @Get('auth/google/client')
+  googleClient() {
+    return { clientId: this.config.googleClientIds[0] ?? null };
+  }
+
   @Post('auth/google')
   @HttpCode(200)
   async login(@Body() body: { credential?: unknown }, @Req() req: Request, @Res({ passthrough: true }) res: Response) {

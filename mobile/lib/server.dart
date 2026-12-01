@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'entry.dart';
@@ -267,6 +268,30 @@ class MimiSync extends ChangeNotifier {
     await _adopt(await _call('/v1/auth/device-code/redeem', {'code': code}));
   }
 
+  static const _google = MethodChannel('id.fusionify.titip_mimi/google');
+
+  /// Masuk dengan Google bawaan Android: lembar pilih akun, otomatis untuk akun yang pernah dipakai.
+  /// true = masuk, false = dibatalkan pengguna, null = belum bisa di HP ini (pakai jalur browser).
+  Future<bool?> signInWithGoogleNative({String? rawServer}) async {
+    final base = cleanServer(rawServer ?? server);
+    if (base == null) throw ApiError(400, 'Alamat server harus diawali https://');
+    server = base;
+    _token = '';
+    final clientId = (await _call('/v1/auth/google/client'))['clientId'];
+    if (clientId is! String || clientId.isEmpty) throw ApiError(503, 'Login Google belum diaktifkan di server.');
+    final String? idToken;
+    try {
+      idToken = await _google.invokeMethod<String>('idToken', {'clientId': clientId});
+    } on PlatformException catch (e) {
+      return e.code == 'cancelled' ? false : null;
+    } on MissingPluginException {
+      return null;
+    }
+    if (idToken == null || idToken.isEmpty) return null;
+    await _adopt(await _call('/v1/auth/google', {'credential': idToken}));
+    return true;
+  }
+
   /// Mulai masuk dengan Google atau Telegram. HP menyimpan secret; [AppLogin.url] dibuka
   /// di browser (Google) atau Telegram, lalu [pollLogin] dipanggil sampai disetujui.
   Future<AppLogin> startLogin(String method, {String? rawServer}) async {
@@ -378,6 +403,8 @@ class MimiSync extends ChangeNotifier {
 
   Future<void> logout() async {
     try { await _call('/v1/auth/logout', {}); } on ApiError { /* sesi di server berakhir sendiri */ }
+    // Supaya akun Google tidak langsung terpilih otomatis lagi saat masuk berikutnya.
+    try { await _google.invokeMethod('signOut'); } on Exception { /* bukan Android atau tidak tersedia */ }
     await _signedOut('Sudah keluar. Titipan di HP ini tetap ada.');
   }
 

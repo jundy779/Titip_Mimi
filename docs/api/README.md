@@ -200,3 +200,7 @@ POST /v1/auth/app-login/poll       {"id":"q9X…","secret":"Zk1…"}
 … disetujui di halaman …
 → 200 {"status":"ok","user":{"id":"u-1","name":"Uji A","email":"iqlima.uji@contoh.id"},"token":"<Bearer>","expiresAt":1798000000000}
 ```
+
+### Masuk dengan Google bawaan Android
+
+`GET /v1/auth/google/client` → `{ "clientId": "<client ID web>" | null }` (bukan rahasia). Aplikasi HP memakai client ID ini sebagai `serverClientId` di Credential Manager, lalu mengirim ID token ke `POST /v1/auth/google` dengan header `X-Mimi-Client: token` seperti login web. Bila Credential Manager belum bisa dipakai (tidak ada Play Services, klien OAuth Android belum dibuat, atau tanda tangan APK belum cocok), aplikasi otomatis memakai alur `/v1/auth/app-login` lewat browser.

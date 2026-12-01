@@ -69,6 +69,17 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             } catch (e: Exception) { result.error("reminder", e.message, null) }
         }
+        MethodChannel(engine.dartExecutor.binaryMessenger, "id.fusionify.titip_mimi/google").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "idToken" -> {
+                    val clientId = call.argument<String>("clientId")
+                    if (clientId.isNullOrBlank()) result.error("unavailable", "Client ID kosong", null)
+                    else MimiGoogle.idToken(this, clientId, result)
+                }
+                "signOut" -> MimiGoogle.signOut(this, result)
+                else -> result.notImplemented()
+            }
+        }
         inbox = MethodChannel(engine.dartExecutor.binaryMessenger, "id.fusionify.titip_mimi/inbox")
         inbox.setMethodCallHandler { call, result ->
             try {

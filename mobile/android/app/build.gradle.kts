@@ -60,4 +60,8 @@ flutter {
 dependencies {
     // Kunci aplikasi: sidik jari, wajah, atau kunci layar HP.
     implementation("androidx.biometric:biometric:1.1.0")
+    // Masuk dengan Google bawaan Android (lembar pilih akun, otomatis untuk akun yang pernah dipakai).
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.2.0")
 }
