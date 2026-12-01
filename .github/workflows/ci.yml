@@ -78,6 +78,22 @@ jobs:
         # Batas per tes supaya tes yang macet langsung ketahuan, tidak menahan CI berjam-jam.
         timeout-minutes: 20
         run: flutter test --timeout 2m --reporter expanded
+      # Foto semua menu (terang dan gelap) untuk diperiksa mata. Tidak menahan rilis.
+      - name: Foto layar
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-core >/dev/null
+          export MIMI_MATERIAL_FONTS="$(dirname "$(dirname "$(command -v flutter)")")/bin/cache/artifacts/material_fonts"
+          ls "$MIMI_MATERIAL_FONTS"
+          MIMI_SHOTS=1 flutter test test/layar_test.dart --reporter expanded
+          ls build/layar | wc -l
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: foto-layar
+          path: mobile/build/layar
+          if-no-files-found: warn
       - name: Build Android (debug)
         run: flutter build apk --debug
       - uses: actions/upload-artifact@v6
