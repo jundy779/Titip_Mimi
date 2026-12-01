@@ -64,7 +64,7 @@ void main() {
     expect(find.text('Minggu ini baru mulai. Satu langkah kecil juga dihitung, ya ♡'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Kemenangan kecil hari ini'), 'Berani bilang tidak');
     await tap(tester, find.byTooltip('Catat kemenangan'));
-    expect(find.text('✦ Berani bilang tidak'), findsOneWidget);
+    expect(find.text('• Berani bilang tidak'), findsOneWidget);
     expect(find.textContaining('1 kemenangan kecil'), findsOneWidget);
     expect(readWins(prefs).single['kind'], 'win');
     await tester.pumpWidget(const SizedBox());
@@ -99,9 +99,9 @@ void main() {
     ]);
     await tester.tap(find.byIcon(Icons.calendar_month_outlined).first);
     await tester.pumpAndSettle();
-    expect(find.textContaining('↻ Setiap minggu'), findsOneWidget);
+    expect(find.textContaining('Diulang setiap minggu'), findsOneWidget);
     await tap(tester, find.widgetWithText(ListTile, 'Senam pagi').first);
-    expect(find.text('↻ Setiap minggu'), findsOneWidget);
+    expect(find.text('Diulang setiap minggu'), findsOneWidget);
     await tap(tester, find.text('Sudah selesai').last);
     expect(find.textContaining('Mimi sudah siapkan jadwal berikutnya'), findsOneWidget);
     final all = Entries(prefs).current;

@@ -65,10 +65,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // Hari Ini: ubin Surat membuka kartu surat dengan surat baru.
-    expect(find.text('Surat untukmu 💌'), findsNothing);
+    expect(find.text('Surat untukmu'), findsNothing);
     await tester.tap(find.text('Surat'));
     await tester.pumpAndSettle();
-    expect(find.text('Surat untukmu 💌'), findsOneWidget);
+    expect(find.text('Surat untukmu'), findsOneWidget);
     expect(find.text('Ada 1 surat baru untukmu ♡'), findsOneWidget);
     await tester.tap(find.text('Baca semua'));
     await tester.pumpAndSettle();
@@ -82,7 +82,7 @@ void main() {
     await tester.tap(find.text('Tulis surat'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Isi surat'), 'Makasih sayang ♡');
-    await tester.tap(find.text('☕'));
+    await tester.tap(find.text('Ngopi'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kirim surat'));
     await tester.pumpAndSettle();

@@ -601,7 +601,7 @@ class _RoomState extends ConsumerState<Room> {
             SelectableText(e.body),
             if (e.place != null)
               Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Text('📍 ${e.place}'),
+                Text('Tempat: ${e.place}'),
                 TextButton(
                   onPressed: () => openLink(context, 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(e.place!)}'),
                   child: const Text('Buka peta'),
@@ -628,7 +628,7 @@ class _RoomState extends ConsumerState<Room> {
               Text('Cara masuk: ${e.method}'),
               if (vaults[e.extra['vault']] case final v?)
                 Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  Text('🔐 Kata sandi di: ${v.label}'),
+                  Text('Kata sandi di: ${v.label}'),
                   if (v.url.isNotEmpty)
                     TextButton(onPressed: () => openLink(context, v.url), child: Text('Buka ${v.label}'))
                   else if (v.hint.isNotEmpty)
@@ -660,7 +660,7 @@ class _RoomState extends ConsumerState<Room> {
               ),
             ],
             if (e.time != null) Text(stamp(context, e.time!)),
-            if (repeats[e.extra['repeat']] case final r?) Text('↻ $r'),
+            if (repeats[e.extra['repeat']] case final r?) Text('Diulang ${r.toLowerCase()}'),
             Wrap(
               spacing: 8,
               children: [
@@ -709,8 +709,8 @@ class _RoomState extends ConsumerState<Room> {
           if (e.kind == 'Akun' || (widget.index == 1 && e.body.isNotEmpty))
             e.body,
           if (e.time != null) stamp(context, e.time!),
-          if (repeats[e.extra['repeat']] case final r?) '↻ $r',
-          if (e.attachments.isNotEmpty) '📎 ${e.attachments.length} lampiran${e.fromTelegram ? ' · dari Telegram' : ''}',
+          if (repeats[e.extra['repeat']] case final r?) 'Diulang ${r.toLowerCase()}',
+          if (e.attachments.isNotEmpty) '${e.attachments.length} lampiran${e.fromTelegram ? ' · dari Telegram' : ''}',
           if (e.done) 'Selesai',
         ].join(' · '),
         maxLines: 2,
@@ -1002,7 +1002,7 @@ class _RoomState extends ConsumerState<Room> {
                     ? LetterCard(partner: partner)
                     : const Padding(
                         padding: EdgeInsets.all(8),
-                        child: Text('Surat untukmu 💌\nSambungkan pasangan di Profil > Pasangan dulu, nanti surat dari Jundy muncul di sini ♡'),
+                        child: Text('Surat untukmu\nSambungkan pasangan di Profil > Pasangan dulu, nanti surat dari Jundy muncul di sini ♡'),
                       ),
               )),
         ),

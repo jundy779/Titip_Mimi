@@ -242,8 +242,8 @@ void main() {
     power = {'exact': true, 'battery': true};
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    expect(find.text('✓ Alarm presisi aktif'), findsOneWidget);
-    expect(find.text('✓ Tidak dibatasi hemat baterai'), findsOneWidget);
+    expect(find.text('Alarm presisi aktif'), findsOneWidget);
+    expect(find.text('Tidak dibatasi hemat baterai'), findsOneWidget);
     expect(find.text('Buka pengaturan baterai Titip Mimi'), findsNothing);
   });
 

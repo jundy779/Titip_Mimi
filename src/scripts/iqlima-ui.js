@@ -264,9 +264,9 @@ export function mountToday(page, api) {
   const me = read(keys.me, {});
   const bday = birthdayInfo(me.birthday);
   if (badge) {
-    if (bday?.today) { badge.textContent = '🎂 Selamat ulang tahun, Iqlima! Hari ini semua tentang kamu ♡'; badge.hidden = false; }
-    else if (isLeoSeason()) { badge.textContent = '♌ Musim Leo, musimnya kamu bersinar ☀'; badge.hidden = false; }
-    else if (bday && bday.daysLeft <= 7) { badge.textContent = '🎀 ' + bday.daysLeft + ' hari lagi ulang tahunmu ♡'; badge.hidden = false; }
+    if (bday?.today) { badge.textContent = 'Selamat ulang tahun, Iqlima! Hari ini semua tentang kamu ♡'; badge.hidden = false; }
+    else if (isLeoSeason()) { badge.textContent = 'Musim Leo, musimnya kamu bersinar ♡'; badge.hidden = false; }
+    else if (bday && bday.daysLeft <= 7) { badge.textContent = bday.daysLeft + ' hari lagi ulang tahunmu ♡'; badge.hidden = false; }
   }
   if (bday?.today && me.celebrated !== dayKey(new Date())) { write(keys.me, { ...me, celebrated: dayKey(new Date()) }); setTimeout(() => api.say('allDone'), 600); }
 }

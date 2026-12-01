@@ -106,7 +106,7 @@ class _DumpSheetState extends State<DumpSheet> {
                   value: !skip.contains(i),
                   onChanged: (on) => setState(() => on == true ? skip.remove(i) : skip.add(i)),
                   title: Text(rows[i].title),
-                  subtitle: Text(rows[i].time.isEmpty ? '📝 Catatan' : '🗓 ${longWhen(parseLocalTime(rows[i].time)!)}'),
+                  subtitle: Text(rows[i].time.isEmpty ? 'Catatan' : 'Agenda ${longWhen(parseLocalTime(rows[i].time)!)}'),
                 ),
             ]),
           ),
@@ -393,7 +393,7 @@ class AttachmentList extends StatelessWidget {
   Widget build(BuildContext context) {
     if (entry.attachments.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('📎 ${entry.attachments.length} lampiran${entry.fromTelegram ? ' · dari Telegram' : ''}'),
+      Text('${entry.attachments.length} lampiran${entry.fromTelegram ? ' · dari Telegram' : ''}'),
       for (final a in entry.attachments)
         if (a['kind'] == 'photo' && sync.signedIn && a['id'] is String)
           Padding(

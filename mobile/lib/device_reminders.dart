@@ -178,8 +178,8 @@ class _PowerStatusState extends State<PowerStatus> with WidgetsBindingObserver {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Supaya tepat waktu', style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 4),
-        Text(exact! ? '✓ Alarm presisi aktif' : '• Alarm presisi belum diizinkan, pengingat bisa telat beberapa menit'),
-        Text(battery! ? '✓ Tidak dibatasi hemat baterai' : '• Masih dibatasi hemat baterai. Di HP Xiaomi, Oppo, Vivo, atau Samsung, pengingat bisa telat atau tidak muncul'),
+        Text(exact! ? 'Alarm presisi aktif' : 'Alarm presisi belum diizinkan, pengingat bisa telat beberapa menit'),
+        Text(battery! ? 'Tidak dibatasi hemat baterai' : 'Masih dibatasi hemat baterai. Di HP Xiaomi, Oppo, Vivo, atau Samsung, pengingat bisa telat atau tidak muncul'),
         if (!battery!)
           TextButton(
             onPressed: () async {

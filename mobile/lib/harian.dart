@@ -187,10 +187,10 @@ class _ProudCardState extends State<ProudCard> {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(leo ? 'Dinding bangga ♌' : 'Dinding bangga', style: Theme.of(context).textTheme.titleMedium),
+          Text(leo ? 'Dinding bangga · musim Leo' : 'Dinding bangga', style: Theme.of(context).textTheme.titleMedium),
           Text(weekLine(s)),
           Text(praise(s)),
-          for (final h in s.highlights) Text('✦ $h'),
+          for (final h in s.highlights) Text('• $h'),
           Row(children: [
             Expanded(
               child: TextField(

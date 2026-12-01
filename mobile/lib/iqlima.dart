@@ -255,9 +255,9 @@ bool isLeoSeason(DateTime now) { final md = now.month * 100 + now.day; return md
 /// Lencana di Hari Ini, urutannya sama dengan web: ulang tahun, musim Leo, lalu hitung mundur 7 hari.
 String celebrateLine(String? birthday, DateTime now) {
   final b = birthdayInfo(birthday, now);
-  if (b != null && b.today) return '🎂 Selamat ulang tahun, Iqlima! Hari ini semua tentang kamu ♡';
-  if (isLeoSeason(now)) return '♌ Musim Leo, musimnya kamu bersinar ☀';
-  if (b != null && b.daysLeft <= 7) return '🎀 ${b.daysLeft} hari lagi ulang tahunmu ♡';
+  if (b != null && b.today) return 'Selamat ulang tahun, Iqlima! Hari ini semua tentang kamu ♡';
+  if (isLeoSeason(now)) return 'Musim Leo, musimnya kamu bersinar ♡';
+  if (b != null && b.daysLeft <= 7) return '${b.daysLeft} hari lagi ulang tahunmu ♡';
   return '';
 }
 

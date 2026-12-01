@@ -133,7 +133,7 @@ class LetterCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Surat untukmu 💌', style: Theme.of(context).textTheme.titleMedium),
+            Text('Surat untukmu', style: Theme.of(context).textTheme.titleMedium),
             Text(partner.unread > 0
                 ? 'Ada ${partner.unread} surat baru untukmu ♡'
                 : latest != null
@@ -142,7 +142,11 @@ class LetterCard extends StatelessWidget {
             if (latest != null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text('${latest.sticker} ${latest.body.length > 140 ? '${latest.body.substring(0, 140)}…' : latest.body}', style: const TextStyle(fontStyle: FontStyle.italic)),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  letterSticker(latest.sticker),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(latest.body.length > 140 ? '${latest.body.substring(0, 140)}…' : latest.body, style: const TextStyle(fontStyle: FontStyle.italic))),
+                ]),
               ),
             Wrap(spacing: 8, children: [
               if (partner.letters.isNotEmpty)
@@ -174,7 +178,8 @@ Future<void> showLetters(BuildContext context, Partner partner) async {
               for (final l in partner.letters)
                 Card(
                   child: ListTile(
-                    title: Text('${l.sticker} ${partner.firstName} · ${_when(sheet, l.at)}'),
+                    leading: letterSticker(l.sticker, size: 32),
+                    title: Text('${partner.firstName} · ${_when(sheet, l.at)}'),
                     subtitle: SelectableText(l.body),
                     trailing: IconButton(
                       tooltip: 'Sembunyikan',
@@ -239,7 +244,12 @@ class _WriteLetterState extends State<_WriteLetter> {
       ),
       Wrap(spacing: 6, children: [
         for (final s in stickers)
-          ChoiceChip(label: Text(s), selected: s == sticker, onSelected: (_) => setState(() => sticker = s)),
+          ChoiceChip(
+            avatar: letterSticker(s, size: 22),
+            label: Text(stickerNames[s] ?? 'Stiker'),
+            selected: s == sticker,
+            onSelected: (_) => setState(() => sticker = s),
+          ),
       ]),
       const Text('Surat masuk ke Ruang Iqlima pasanganmu, dan dikabari lewat Telegram kalau Telegram-nya tersambung.'),
       if (note.isNotEmpty) Text(note),
@@ -479,3 +489,15 @@ class _PartnerSettingsState extends State<PartnerSettings> {
     },
   );
 }
+
+
+// Stiker surat tetap disimpan sebagai kode yang sama dengan web, tapi di HP ditampilkan
+// sebagai gambar Mimi, bukan emoji.
+const stickerPoses = {'♡': 'linked', '🌸': 'celebrate', '☕': 'write', '🌙': 'sleep', '🧸': 'welcome', '✨': 'done'};
+const stickerNames = {'♡': 'Sayang', '🌸': 'Bunga', '☕': 'Ngopi', '🌙': 'Malam', '🧸': 'Peluk', '✨': 'Semangat'};
+
+Widget letterSticker(String code, {double size = 24}) => Semantics(
+      label: 'Stiker ${stickerNames[code] ?? 'Sayang'}',
+      child: Image.asset('assets/mimi/v1/${stickerPoses[code] ?? 'linked'}.webp',
+          width: size, height: size, cacheWidth: (size * 3).round(), excludeFromSemantics: true),
+    );

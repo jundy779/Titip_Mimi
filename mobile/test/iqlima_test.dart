@@ -51,9 +51,9 @@ void main() {
     for (final c in cases['leo'] as List) {
       expect(isLeoSeason(at(c['now'] as String)), c['leo'], reason: c['now'] as String);
     }
-    expect(celebrateLine('11-28', at('2026-11-28T10:00')), startsWith('🎂'));
-    expect(celebrateLine('12-03', at('2026-11-28T10:00')), '🎀 5 hari lagi ulang tahunmu ♡');
-    expect(celebrateLine('12-03', at('2026-08-01T10:00')), startsWith('♌'));
+    expect(celebrateLine('11-28', at('2026-11-28T10:00')), startsWith('Selamat ulang tahun'));
+    expect(celebrateLine('12-03', at('2026-11-28T10:00')), '5 hari lagi ulang tahunmu ♡');
+    expect(celebrateLine('12-03', at('2026-08-01T10:00')), startsWith('Musim Leo'));
     expect(celebrateLine(null, at('2026-11-28T10:00')), '');
   });
 

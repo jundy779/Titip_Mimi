@@ -55,7 +55,7 @@ void main() {
     ], extra: {'jundy_wa': '6281234567890'});
     await tester.tap(find.byIcon(Icons.collections_bookmark_outlined).first);
     await tester.pumpAndSettle();
-    expect(find.textContaining('📎 1 lampiran · dari Telegram'), findsOneWidget);
+    expect(find.textContaining('1 lampiran · dari Telegram'), findsOneWidget);
     await tester.tap(find.text('Resepsi Rina'));
     await tester.pumpAndSettle();
     expect(find.text('📍 Gedung Melati'), findsOneWidget);
