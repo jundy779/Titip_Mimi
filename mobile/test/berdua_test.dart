@@ -72,7 +72,10 @@ void main() {
     expect(find.text('Ada 1 surat baru untukmu ♡'), findsOneWidget);
     await tester.tap(find.text('Baca semua'));
     await tester.pumpAndSettle();
-    expect(find.text('Semangat ujiannya ♡'), findsOneWidget);
+    // Di daftar surat, stiker tampil sebagai gambar Mimi, bukan emoji.
+    expect(find.descendant(of: find.byType(ListTile), matching: find.text('Semangat ujiannya ♡')), findsOneWidget);
+    expect(find.bySemanticsLabel('Stiker Bunga'), findsWidgets);
+    expect(find.textContaining('🌸'), findsNothing);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     expect(calls['/v1/partner/letters/surat-1/read'], isNotNull, reason: 'dibuka berarti dibaca');

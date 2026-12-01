@@ -58,7 +58,7 @@ void main() {
     expect(find.textContaining('1 lampiran · dari Telegram'), findsOneWidget);
     await tester.tap(find.text('Resepsi Rina'));
     await tester.pumpAndSettle();
-    expect(find.text('📍 Gedung Melati'), findsOneWidget);
+    expect(find.text('Tempat: Gedung Melati'), findsOneWidget);
     expect(find.text('Buka peta'), findsOneWidget);
     expect(find.text('Sambungkan akun di Profil untuk melihat lampiran.'), findsOneWidget);
     await tester.tap(find.text('Minta tolong Jundy'));
@@ -185,7 +185,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Shopee'));
     await tester.pumpAndSettle();
-    expect(find.text('🔐 Kata sandi di: Bitwarden'), findsOneWidget);
+    expect(find.text('Kata sandi di: Bitwarden'), findsOneWidget);
     expect(find.text('Buka Bitwarden'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
