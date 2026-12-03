@@ -454,3 +454,12 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - CI kini memotret 47 layar (terang dan gelap: empat halaman, enam lembar Hari Ini, form Catatan/Agenda/Akun, detail, tujuh pengaturan Profil, layar pembuka) lewat `test/layar_test.dart`, diterbitkan ke rilis pra-terbit `foto-layar`.
 - Diperbaiki dari foto: label isian menimpa kotak di atasnya (jarak seragam 14), hitungan huruf 0/100 selalu tampil (kini hanya saat hampir penuh), garis tebal ExpansionTile di To-Do, prioritas To-Do jadi chip, detail titipan berikon, pengaturan Profil dalam kartu, stiker daftar beralas warna jenis, judul Surat.
 - Catatan foto: ♡ tampil kotak dan bayangan tampil garis hitam hanya karena aturan uji Flutter, bukan di HP.
+
+## 3 Desember 2026: widget, ketik ala ngobrol, cari tulisan di foto, rapor
+
+- Halaman Akun dan Pasangan dirapikan (kepala kartu dengan Mimi, status, tombol sejajar; bagian Undang pasangan dan Punya kode dari pasangan).
+- Ketik ala ngobrol: `readQuick` membaca hari, tanggal, jam (1-6 dianggap sore, "malam" di kalimat), dan "di <tempat>" di akhir kalimat; form menampilkan saran dan tombol Pakai. Tes `ketik_ngobrol_test.dart`.
+- Widget "Mimi hari ini" (Android): data dari `homeWidgetData`, keadaan kelewat/berikutnya/santai/istirahat dihitung di widget, alarm ringan saat agenda berikutnya tiba. Belum dicoba di peluncur HP sungguhan.
+- Cari tulisan di foto: HP membaca foto lampiran (maks 4 per buka), teks disimpan di lampiran foto (maks 2000 huruf), dicari di HP, web, server. Tes server dan `fitur_baru_test.dart`.
+- Rapor mingguan: Senin sampai Minggu, pita di Hari Ini Minggu siang sampai Senin, menu Profil, bagikan sebagai gambar lewat FileProvider `cache/bagikan`.
+- Hasil: server 76 tes, Flutter 95 tes lulus; foto layar CI diperiksa.

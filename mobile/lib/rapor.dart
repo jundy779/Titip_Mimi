@@ -112,7 +112,7 @@ class RaporCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(28),
         gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xfffbe3ea), Color(0xfffff1e3)]),
       ),
-      child: DefaultTextStyle(
+      child: DefaultTextStyle.merge(
         style: const TextStyle(color: ink, fontSize: 14.5, height: 1.35),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
