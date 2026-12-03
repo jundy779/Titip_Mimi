@@ -126,13 +126,14 @@ class RaporCard extends StatelessWidget {
             ),
           ]),
           const SizedBox(height: 16),
-          Row(children: [
+          // Tiga kotak selalu sama tinggi walau labelnya dua baris.
+          IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             stat('${r.done}', 'hal beres'),
             const SizedBox(width: 8),
             stat('${r.small}', 'kemenangan kecil'),
             const SizedBox(width: 8),
             stat('${r.care}', 'kali jaga diri'),
-          ]),
+          ])),
           const SizedBox(height: 14),
           if (r.agenda > 0) Text('Agenda: ${r.agendaDone} dari ${r.agenda} ditandai selesai'),
           if (r.busiest != null) Text('Hari tersibuk: ${r.busiest}'),
