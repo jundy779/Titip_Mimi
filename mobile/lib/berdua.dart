@@ -431,60 +431,115 @@ class _PartnerSettingsState extends State<PartnerSettings> {
     listenable: widget.partner,
     builder: (context, _) {
       final p = widget.partner;
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Pasangan', style: Theme.of(context).textTheme.titleMedium),
+      final text = Theme.of(context).textTheme;
+      final colors = Theme.of(context).colorScheme;
+      final soft = TextStyle(color: colors.onSurfaceVariant);
+      final shown = made.length == 8 ? '${made.substring(0, 4)}-${made.substring(4)}' : '';
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Image.asset('assets/mimi/v1/linked.webp', width: 48, height: 48, cacheWidth: 144, excludeFromSemantics: true),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Surat dan rencana berdua', style: text.titleMedium),
+              Text(
+                !p.sync.signedIn ? 'Masuk ke akun dulu' : p.paired ? 'Tersambung dengan ${p.partnerName} ♡' : 'Belum tersambung',
+                style: soft,
+              ),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 14),
         if (!p.sync.signedIn)
-          const Text('Sambungkan akun Titip Mimi dulu (di atas). Setelah itu kamu dan Jundy bisa saling kirim surat dan menyusun rencana berdua.')
+          const Text('Masuk ke akun Titip Mimi dulu di Profil > Akun dan sinkron. Setelah itu kamu dan Jundy bisa saling kirim surat dan menyusun rencana berdua.')
         else if (p.paired) ...[
-          Text('Tersambung dengan ${p.partnerName} ♡ Kalian bisa saling kirim surat dan menyusun rencana berdua.'),
-          TextButton(
-            onPressed: busy ? null : () async {
-              final yes = await showDialog<bool>(
-                context: context,
-                builder: (d) => AlertDialog(
-                  title: const Text('Putuskan pasangan?'),
-                  content: const Text('Surat dan rencana tetap disimpan, dan muncul lagi kalau kalian tersambung lagi.'),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Batal')),
-                    FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Putuskan')),
-                  ],
-                ),
-              );
-              if (yes == true) await run(p.leave);
-            },
-            child: const Text('Putuskan pasangan'),
+          const Text('Kalian bisa saling kirim surat dan menyusun rencana berdua dari Hari Ini.'),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: busy ? null : () async {
+                final yes = await showDialog<bool>(
+                  context: context,
+                  builder: (d) => AlertDialog(
+                    title: const Text('Putuskan pasangan?'),
+                    content: const Text('Surat dan rencana tetap disimpan, dan muncul lagi kalau kalian tersambung lagi.'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Batal')),
+                      FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Putuskan')),
+                    ],
+                  ),
+                );
+                if (yes == true) await run(p.leave);
+              },
+              child: const Text('Putuskan pasangan'),
+            ),
           ),
         ] else ...[
-          const Text('Belum tersambung. Buat kode lalu kirim ke pasanganmu, atau masukkan kode darinya.'),
-          Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            OutlinedButton(
+          Text('Undang pasangan', style: text.titleSmall),
+          const SizedBox(height: 4),
+          const Text('Buat kode, lalu kirim ke pasanganmu. Kodenya dimasukkan di Profil > Pasangan di HP dia.'),
+          const SizedBox(height: 10),
+          if (shown.isEmpty)
+            OutlinedButton.icon(
               onPressed: busy ? null : () => run(() async { made = await p.invite(); }),
-              child: const Text('Buat kode pasangan'),
+              icon: const Icon(Icons.add_link),
+              label: const Text('Buat kode pasangan'),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
+              decoration: BoxDecoration(color: colors.secondaryContainer, borderRadius: BorderRadius.circular(18)),
+              child: Column(children: [
+                Semantics(
+                  label: 'Kode pasangan ${shown.split('').join(' ')}',
+                  excludeSemantics: true,
+                  child: SelectableText(shown, textAlign: TextAlign.center,
+                      style: text.headlineMedium?.copyWith(letterSpacing: 4, fontWeight: FontWeight.w700, color: colors.onSecondaryContainer)),
+                ),
+                Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
+                  TextButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: made));
+                      setState(() => note = 'Kode disalin ♡');
+                    },
+                    icon: const Icon(Icons.copy, size: 18),
+                    label: const Text('Salin kode'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => openLink(context, waLink('', 'Kode pasangan Ruang Iqlima: $shown. Buka Profil > Pasangan, lalu masukkan kodenya ♡')),
+                    icon: const Icon(Icons.send_outlined, size: 18),
+                    label: const Text('Kirim lewat WhatsApp'),
+                  ),
+                ]),
+              ]),
             ),
-            if (made.length == 8) ...[
-              SelectableText('${made.substring(0, 4)}-${made.substring(4)}', style: Theme.of(context).textTheme.titleLarge),
-              TextButton(
-                onPressed: () => openLink(context, waLink('', 'Kode pasangan Ruang Iqlima: ${made.substring(0, 4)}-${made.substring(4)}. Buka Profil > Pasangan, lalu masukkan kodenya ♡')),
-                child: const Text('Kirim lewat WhatsApp'),
-              ),
-              IconButton(
-                tooltip: 'Salin kode',
-                icon: const Icon(Icons.copy),
-                onPressed: () => Clipboard.setData(ClipboardData(text: made)),
-              ),
-            ],
+          const SizedBox(height: 18),
+          Row(children: [
+            const Expanded(child: Divider()),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text('atau', style: soft)),
+            const Expanded(child: Divider()),
           ]),
+          const SizedBox(height: 14),
+          Text('Punya kode dari pasangan?', style: text.titleSmall),
+          const SizedBox(height: 8),
           TextField(controller: code, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Kode dari pasangan', hintText: 'ABCD-2345')),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton(
-              onPressed: busy ? null : () => run(() async { await p.accept(code.text); code.clear(); }),
-              child: const Text('Sambungkan pasangan'),
-            ),
+          const SizedBox(height: 10),
+          FilledButton(
+            onPressed: busy ? null : () => run(() async { await p.accept(code.text); code.clear(); }),
+            child: const Text('Sambungkan pasangan'),
           ),
         ],
-        if (note.isNotEmpty || p.note.isNotEmpty) Text(note.isNotEmpty ? note : p.note),
-        const Text('Yang terbagi hanya surat dan rencana berdua. Koleksi, akun, dan catatanmu tetap milikmu sendiri.'),
+        if (note.isNotEmpty || p.note.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(note.isNotEmpty ? note : p.note),
+        ],
+        const SizedBox(height: 16),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.lock_outline, size: 18, color: colors.onSurfaceVariant),
+          const SizedBox(width: 8),
+          Expanded(child: Text('Yang terbagi hanya surat dan rencana berdua. Koleksi, akun, dan catatanmu tetap milikmu sendiri.', style: soft)),
+        ]),
       ]);
     },
   );

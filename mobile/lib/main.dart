@@ -867,11 +867,7 @@ class _RoomState extends ConsumerState<Room> {
   List<(IconData, String, String, VoidCallback)> get settings => [
         (Icons.account_circle_outlined, 'Akun dan sinkron', 'Sambungkan akun, samakan dengan web', () => openSetting(
               'Akun dan sinkron',
-              (r) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Titipanmu tersimpan di HP ini. Sambungkan akun supaya sama dengan web.'),
-                const SizedBox(height: 16),
-                AccountCard(sync: r.read(syncProvider), localCount: r.watch(entriesProvider).length),
-              ]),
+              (r) => AccountCard(sync: r.read(syncProvider), localCount: r.watch(entriesProvider).length),
             )),
         (Icons.notifications_none, 'Pengingat dan jam tenang', 'Notifikasi HP, jaga diri, jam tenang', openReminders),
         (Icons.favorite_border, 'Pasangan', 'Surat dan rencana berdua', () => openSetting('Pasangan', (r) => PartnerSettings(partner: r.read(partnerProvider)))),

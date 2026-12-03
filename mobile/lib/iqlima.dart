@@ -122,6 +122,59 @@ List<DumpRow> parseDump(String? text, DateTime now) {
   ];
 }
 
+// ---------- Ketik ala ngobrol (form titip) ----------
+/// Hasil baca kalimat bebas: "besok jam 7 makan malam di rumah nenek".
+class QuickRead {
+  const QuickRead({required this.title, this.when, this.place});
+  final String title;
+  final DateTime? when;
+  final String? place;
+  bool get useful => when != null || place != null;
+}
+
+/// Membaca jadwal dan tempat dari judul. Semua di HP, tanpa internet.
+/// Jam 1-6 tanpa keterangan dianggap sore/malam; "jam 7" di kalimat yang menyebut
+/// malam/sore juga dianggap malam. Tempat hanya dibaca dari "di ..." di akhir kalimat.
+QuickRead? readQuick(String? text, DateTime now) {
+  final line = (text ?? '').trim();
+  if (line.length < 4) return null;
+  final lower = line.toLowerCase();
+  var time = _readTime(line);
+  if (time != null && !RegExp(r'\b(pagi|siang|sore|malam)\b').hasMatch(time.match)) {
+    var h = time.h;
+    if (h >= 1 && h <= 6) h += 12;
+    if (h < 12 && h >= 7 && RegExp(r'\b(malam|sore)\b').hasMatch(lower)) h += 12;
+    if (h != time.h && h <= 23) time = _Time(h, time.min, time.match);
+  }
+  final date = _readDate(line, now);
+  DateTime? when;
+  if (date != null) {
+    when = DateTime(date.date.year, date.date.month, date.date.day, time?.h ?? 9, time?.min ?? 0);
+    if (date.sameWeekday && !when.isAfter(now)) when = _at(when, 7, when.hour, when.minute);
+  } else if (time != null) {
+    when = _at(now, 0, time.h, time.min);
+    if (!when.isAfter(now)) when = _at(now, 1, time.h, time.min);
+  }
+  // Buang jadwal dulu, baru cari "di <tempat>" di ujung kalimat.
+  var rest = line;
+  for (final p in [date?.match, time?.match]) {
+    if (p != null && p.isNotEmpty) rest = rest.replaceFirst(RegExp(RegExp.escape(p), caseSensitive: false), ' ');
+  }
+  rest = rest.replaceAll(RegExp(r'\s{2,}'), ' ').trim();
+  String? place;
+  final at = RegExp(r'\s(?:di|ke)\s+([^,.;!?]{2,60})$', caseSensitive: false).firstMatch(rest);
+  if (at != null && when != null) {
+    place = at.group(1)!.trim();
+    place = place[0].toUpperCase() + place.substring(1);
+    rest = rest.substring(0, at.start);
+  }
+  if (when == null && place == null) return null;
+  var title = _tidy(rest, const []);
+  if (title.isEmpty) title = line;
+  if (title.length > 100) title = title.substring(0, 100);
+  return QuickRead(title: title, when: when, place: place);
+}
+
 // ---------- Minta tolong Jundy ----------
 const _weekdays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 const _monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];

@@ -35,6 +35,69 @@ class _EditorState extends State<EntryEditor> {
   String? error;
   String photoNote = '';
   bool saving = false, listening = false, reading = false;
+  /// Saran dari judul yang diketik bebas ("besok jam 7 makan malam di rumah nenek").
+  QuickRead? quick;
+  String _readFor = '';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.entry == null) title.addListener(_reread);
+  }
+
+  void _reread() {
+    if (title.text == _readFor) return;
+    _readFor = title.text;
+    final next = kind == 'Akun' ? null : readQuick(title.text, DateTime.now());
+    if (next?.title == quick?.title && next?.when == quick?.when && next?.place == quick?.place) return;
+    setState(() => quick = next);
+  }
+
+  void useQuick(QuickRead q) {
+    setState(() {
+      if (q.when != null) {
+        kind = 'Agenda';
+        time = q.when;
+      }
+      if (q.place != null) place.text = q.place!;
+      _readFor = q.title;
+      title.text = q.title;
+      title.selection = TextSelection.collapsed(offset: q.title.length);
+      quick = null;
+      error = null;
+    });
+  }
+
+  Widget quickCard(QuickRead q) {
+    final colors = Theme.of(context).colorScheme;
+    final parts = [
+      if (q.when != null) 'Agenda · ${stamp(context, q.when!)}',
+      if (q.place != null) 'di ${q.place}',
+    ];
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Card(
+        margin: EdgeInsets.zero,
+        color: colors.secondaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+          child: Row(children: [
+            Image.asset('assets/mimi/v1/planner.webp', width: 36, height: 36, cacheWidth: 108, excludeFromSemantics: true),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Mimi baca: ${q.title}', style: Theme.of(context).textTheme.titleSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                Text(parts.join(' · '), style: TextStyle(color: colors.onSecondaryContainer)),
+              ]),
+            ),
+            TextButton(onPressed: () => useQuick(q), child: const Text('Pakai')),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     if (listening) CaptureTools.instance.stop();
@@ -253,6 +316,7 @@ class _EditorState extends State<EntryEditor> {
                   validator: (v) =>
                       (v ?? '').trim().isEmpty ? 'Isi judul dulu, ya.' : null,
                 ),
+                if (quick != null && kind != 'Akun') quickCard(quick!),
                 TextFormField(
                   controller: body,
                   minLines: 1,

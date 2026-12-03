@@ -432,13 +432,28 @@ class _AccountCardState extends State<AccountCard> {
       final s = widget.sync;
       final when = s.lastSync == 0 ? '' : TimeOfDay.fromDateTime(DateTime.fromMillisecondsSinceEpoch(s.lastSync)).format(context);
       final soft = TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant);
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Akun Titip Mimi', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 6),
+      final colors = Theme.of(context).colorScheme;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Image.asset('assets/mimi/v1/privacy.webp', width: 48, height: 48, cacheWidth: 144, excludeFromSemantics: true),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Akun Titip Mimi', style: Theme.of(context).textTheme.titleMedium),
+              Text(
+                s.signedIn ? '${s.user?['email'] ?? ''}' : 'Belum masuk. Titipan baru tersimpan di HP ini.',
+                style: soft,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 14),
         if (!s.signedIn && waiting != null)
           waitingCard(context, waiting!)
         else if (!s.signedIn) ...[
-          const Text('Masuk dengan akun yang sama seperti di web supaya titipan, foto nota dari Telegram, dan pengingat ikut sama di semua perangkat.'),
+          const Text('Masuk dengan akun yang sama seperti di web supaya titipan, foto nota dari Telegram, dan pengingat sama di semua perangkat.'),
           const SizedBox(height: 12),
           if (askServer) ...[
             TextField(controller: server, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Alamat server', hintText: 'https://…')),
@@ -484,17 +499,36 @@ class _AccountCardState extends State<AccountCard> {
             ],
           ),
         ] else ...[
-          Text('Masuk sebagai ${s.user?['email'] ?? ''}.${when.isEmpty ? '' : ' Tersinkron $when.'}'),
-          if (!s.migrated) ...[
-            Text('Pindahkan ${widget.localCount} titipan dari HP ini ke akunmu? Titipan di HP tetap ada.'),
-            FilledButton(onPressed: busy ? null : () => run(s.migrate), child: const Text('Pindahkan titipan')),
-          ],
-          Wrap(spacing: 8, children: [
-            if (s.migrated) TextButton(onPressed: busy ? null : () => run(s.sync), child: const Text('Sinkron sekarang')),
-            TextButton(onPressed: busy ? null : () => run(s.logout), child: const Text('Keluar')),
+          Row(children: [
+            Icon(s.migrated ? Icons.cloud_done_outlined : Icons.cloud_upload_outlined, size: 20, color: colors.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(s.migrated
+                  ? (when.isEmpty ? 'Titipanmu sama di HP, web, dan Telegram.' : 'Tersinkron $when. Titipanmu sama di HP, web, dan Telegram.')
+                  : 'Pindahkan ${widget.localCount} titipan dari HP ini ke akunmu? Titipan di HP tetap ada.'),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            if (!s.migrated)
+              FilledButton(onPressed: busy ? null : () => run(s.migrate), child: const Text('Pindahkan titipan'))
+            else
+              FilledButton.tonalIcon(
+                onPressed: busy ? null : () => run(s.sync),
+                icon: const Icon(Icons.sync, size: 18),
+                label: const Text('Sinkron sekarang'),
+              ),
+            TextButton.icon(
+              onPressed: busy ? null : () => run(s.logout),
+              icon: const Icon(Icons.logout, size: 18),
+              label: const Text('Keluar'),
+            ),
           ]),
         ],
-        if (s.status.isNotEmpty || note.isNotEmpty) Text(s.status.isNotEmpty ? s.status : note),
+        if (s.status.isNotEmpty || note.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(s.status.isNotEmpty ? s.status : note),
+        ],
       ]);
     },
   );
