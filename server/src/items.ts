@@ -11,6 +11,8 @@ export interface ItemData {
   reminderId?: string; snoozeUntil?: number; extensionId?: string;
   repeat?: 'daily' | 'weekly' | 'monthly'; repeatDay?: number; repeated?: string; helpAskedAt?: string;
   attachments?: Attachment[]; source?: 'telegram'; vault?: string; place?: string;
+  // Langganan berbayar di kartu akun: tagih tiap bulan (tanggal) atau tiap tahun (tanggal + bulan), harga dalam rupiah.
+  billEvery?: 'monthly' | 'yearly'; billDay?: number; billMonth?: number; billPrice?: number;
 }
 // Lampiran hanya menyimpan file_unique_id. file_id Telegram tetap di server (tabel telegram_files),
 // dan proksi media hanya melayani file yang tercatat milik pemilik yang sedang masuk.
@@ -38,6 +40,15 @@ export function clean(raw: Record<string, unknown>): ItemData | string {
     if (!identity) return 'kartu akun butuh email atau label';
     item.identity = identity;
     item.method = str(raw.method, 40) || 'Belum diisi';
+    const day = Number(raw.billDay), month = Number(raw.billMonth), price = Number(raw.billPrice);
+    if ((raw.billEvery === 'monthly' || raw.billEvery === 'yearly') && Number.isInteger(day) && day >= 1 && day <= 31) {
+      if (raw.billEvery === 'monthly' || (Number.isInteger(month) && month >= 1 && month <= 12)) {
+        item.billEvery = raw.billEvery;
+        item.billDay = day;
+        if (raw.billEvery === 'yearly') item.billMonth = month;
+        if (raw.billPrice !== undefined && Number.isSafeInteger(price) && price >= 0 && price <= 1_000_000_000) item.billPrice = price;
+      }
+    }
   }
   if (Array.isArray(raw.history)) {
     item.history = raw.history.slice(-200)

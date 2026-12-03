@@ -463,3 +463,9 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Cari tulisan di foto: HP membaca foto lampiran (maks 4 per buka), teks disimpan di lampiran foto (maks 2000 huruf), dicari di HP, web, server. Tes server dan `fitur_baru_test.dart`.
 - Rapor mingguan: Senin sampai Minggu, pita di Hari Ini Minggu siang sampai Senin, menu Profil, bagikan sebagai gambar lewat FileProvider `cache/bagikan`.
 - Hasil: server 76 tes, Flutter 95 tes lulus; foto layar CI diperiksa.
+
+## 3 Desember 2026: pengingat langganan dan kapsul waktu
+
+- Kartu akun bisa ditandai langganan berbayar (tiap bulan atau tiap tahun, tanggal, harga). Detail akun di HP dan web menampilkan tanggal tagih berikutnya; Koleksi menampilkan jumlah langganan dan perkiraan biaya per bulan. HP mengingatkan pukul 09.00 tiga hari sebelum dan pada harinya.
+- Surat ke pasangan bisa dijadikan kapsul waktu: penerima melihat amplop terkunci dengan tanggal buka, isinya baru dikirim server di tanggal itu pukul 07.00, lalu Telegram mengabari.
+- Hasil: server 78 tes, web 46 tes lulus; tes Flutter `langganan_kapsul_test.dart` di CI.

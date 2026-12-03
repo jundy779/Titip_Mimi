@@ -43,7 +43,7 @@ Respons:
 
 `items` berisi semua titipan pemilik dengan `seq > since`, termasuk yang baru disimpan. Simpan `cursor` untuk permintaan berikutnya. Bila `more` bernilai true, ulangi dengan cursor baru.
 
-Validasi per titipan (gagal = `invalid`, titipan lain tetap diproses): judul 1–100 karakter, catatan ≤ 4000, `time` kosong atau `YYYY-MM-DDTHH:MM` (waktu lokal pengguna), kartu akun wajib `identity` ≤ 160. Opsional: `place` ≤ 160 (tempat acara) dan, khusus kartu akun, `vault` salah satu `google`, `apple`, `bitwarden`, `onepassword`, `samsung`, `browser`, `other` (di mana kata sandinya disimpan). Kolom yang tidak dikenal, termasuk apa pun yang mirip kata sandi, dibuang.
+Validasi per titipan (gagal = `invalid`, titipan lain tetap diproses): judul 1–100 karakter, catatan ≤ 4000, `time` kosong atau `YYYY-MM-DDTHH:MM` (waktu lokal pengguna), kartu akun wajib `identity` ≤ 160. Opsional: `place` ≤ 160 (tempat acara) dan, khusus kartu akun, `vault` salah satu `google`, `apple`, `bitwarden`, `onepassword`, `samsung`, `browser`, `other` (di mana kata sandinya disimpan). Langganan berbayar (khusus kartu akun, semua ikut atau tidak sama sekali): `billEvery` `monthly`/`yearly`, `billDay` 1–31, `billMonth` 1–12 (wajib untuk `yearly`), `billPrice` bilangan bulat rupiah 0–1.000.000.000 (opsional). Tanggal 31 di bulan pendek dianggap hari terakhir bulan itu. Pengingat 3 hari sebelum dan pada harinya dibuat di HP, bukan di server. Kolom yang tidak dikenal, termasuk apa pun yang mirip kata sandi, dibuang.
 
 ## Cari
 
@@ -114,8 +114,9 @@ Semua di bawah `/v1/partner`, butuh sesi dan header `X-Mimi: 1` untuk POST. Iden
 | Buat kode | `POST /v1/partner/invite` `{}` | `{ "code": "K7MPQ2XA", "expiresAt": 1795956400000 }` (milidetik). 8 huruf tanpa 0/O/1/I, berlaku 24 jam, sekali pakai. Kode lama pemilik batal. |
 | Pakai kode | `POST /v1/partner/accept` `{ "code": "k7mp-q2xa" }` | Status seperti di atas. Huruf kecil, spasi, dan tanda hubung diabaikan. |
 | Putus | `POST /v1/partner/leave` `{}` | `204`. Aman diulang. |
-| Surat | `GET /v1/partner/letters` | `{ "received": [{ "id", "body", "sticker", "at", "read" }], "sent": [...], "unread": 1, "from": "Uji B" }` |
-| Kirim surat | `POST /v1/partner/letters` `{ "body": "Semangat ya ♡", "sticker": "🌸" }` | `201 { "id", "body", "sticker", "at", "read": false }`. Stiker di luar daftar `♡ 🌸 ☕ 🌙 🧸 ✨` menjadi `♡`. Pasangan dikabari lewat Telegram bila tersambung dan bukan jam tenang. |
+| Surat | `GET /v1/partner/letters` | `{ "received": [{ "id", "body", "sticker", "at", "read", "openAt"?, "locked"? }], "sent": [...], "unread": 1, "from": "Uji B" }`. Kapsul waktu membawa `openAt` (ISO) dan `locked`. Selama terkunci, penerima mendapat `body: ""` dan surat itu tidak dihitung di `unread`; pengirim tetap melihat isinya. |
+| Kirim surat | `POST /v1/partner/letters` `{ "body": "Semangat ya ♡", "sticker": "🌸", "openAt"?: "2027-02-14T00:00:00.000Z" }` | `201 { "id", "body", "sticker", "at", "read": false }` (kapsul: plus `openAt`, `locked: true`). Stiker di luar daftar `♡ 🌸 ☕ 🌙 🧸 ✨` menjadi `♡`. Pasangan dikabari lewat Telegram bila tersambung dan bukan jam tenang; untuk kapsul kabarnya tanpa isi, lalu dikabari lagi saat boleh dibuka (dicek tiap menit, ditunda bila jam tenang). |
+| Tandai dibaca (kapsul) | sama seperti di bawah | Kapsul yang masih terkunci menjawab `404 not_found`. |
 | Tandai dibaca | `POST /v1/partner/letters/<id>/read` | `204`. Hanya penerima. |
 | Sembunyikan | `POST /v1/partner/letters/<id>/hide` | `204`. Hanya untuk sisi yang meminta. |
 | Rencana | `GET /v1/partner/plans` | `{ "plans": [{ "id", "title", "note", "place", "time", "done", "updatedAt", "byMe", "by" }] }` |
@@ -129,6 +130,7 @@ Semua di bawah `/v1/partner`, butuh sesi dan header `X-Mimi: 1` untuk POST. Iden
 | 409 | `already_paired` | Salah satu akun sudah punya pasangan. Putus dulu. |
 | 409 | `not_paired` | Fitur surat atau rencana dipakai sebelum tersambung |
 | 400 | `empty_letter`, `bad_plan` | Isi surat kosong atau rencana tanpa judul |
+| 400 | `bad_open_at` | `openAt` bukan tanggal, kurang dari 1 menit lagi, atau lebih dari 5 tahun lagi |
 | 404 | `not_found` | Surat atau rencana tidak ada atau bukan milik pasangan ini (sengaja tidak dibedakan) |
 | 429 | `too_many` | Lebih dari 50 surat sehari. Coba besok. |
 

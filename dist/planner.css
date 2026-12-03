@@ -821,6 +821,7 @@ dialog #form > .row:last-child, .iqlima-dialog .row:last-child {
 .letter-actions, .plan-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
 .letter-list { list-style:none; margin:0; padding:0; display:grid; gap:.6rem; max-height:min(60vh,28rem); overflow:auto; }
 .letter-list li { padding:.75rem; border-radius:var(--mimi-radius-field); background:var(--mimi-surface-container); border:1px solid var(--line); }
+.letter-list li.locked { border-style:dashed; background:var(--mimi-surface); }
 .letter-list li.unread { border-color:var(--mimi-primary); }
 .letter-head { margin:0 0 .3rem; }
 .letter-body { margin:0 0 .4rem; white-space:pre-wrap; overflow-wrap:anywhere; }

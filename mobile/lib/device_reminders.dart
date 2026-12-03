@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'entry.dart';
+import 'langganan.dart';
 import 'iqlima.dart';
 
 const reminderChannel = MethodChannel('id.fusionify.titip_mimi/reminders');
@@ -25,6 +26,12 @@ Future<void> syncDeviceReminders(SharedPreferences prefs, List<Entry> entries) {
     await reminderChannel.invokeMethod<void>(enabled ? 'sync' : 'disable', {
       for (final e in chosen) e.key: e.value.millisecondsSinceEpoch,
     });
+    // Kalimat notifikasi tagihan langganan ("Netflix ditagih 3 hari lagi").
+    try {
+      await reminderChannel.invokeMethod<void>('labels', billLabels(entries, now));
+    } on MissingPluginException {
+      // Bukan Android.
+    }
     // Live Updates (Android 16+): hitung mundur agenda di status bar sejak 30 menit sebelumnya.
     // HP yang lebih lama menampilkannya sebagai notifikasi biasa yang diam.
     try {
@@ -72,6 +79,8 @@ Map<String, DateTime> reminderTimes(List<Entry> entries, Map<String, bool> care,
       if (!e.done && e.due?.isAfter(now) == true) e.id: shift(e.due!),
     for (final c in careSchedule(care, now).entries)
       if (!inQuiet(c.value, quiet.start, quiet.end)) c.key: c.value,
+    // Tagihan langganan: 09.00 tiga hari sebelumnya dan pada harinya, digeser bila jam tenang.
+    for (final b in billReminders(entries, now).entries) b.key: shift(b.value),
   };
 }
 

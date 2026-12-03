@@ -173,6 +173,10 @@ const migrations: string[] = [
      expires_at INTEGER NOT NULL
    );
    CREATE INDEX app_logins_expiry ON app_logins(expires_at);`,
+  // Kapsul waktu: surat terkunci sampai open_at. Isinya tidak dikirim ke penerima sebelum waktunya.
+  `ALTER TABLE letters ADD COLUMN open_at INTEGER;
+   ALTER TABLE letters ADD COLUMN open_told INTEGER NOT NULL DEFAULT 0;
+   CREATE INDEX letters_open ON letters(open_at) WHERE open_at IS NOT NULL AND open_told = 0;`,
 ];
 
 export type Db = Database.Database;

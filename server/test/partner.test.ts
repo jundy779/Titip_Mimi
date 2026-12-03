@@ -172,3 +172,55 @@ test('kartu akun menyimpan tempat kata sandi (bukan kata sandinya) dan tempat ac
   assert.equal(byId['undangan-0003'].place, 'Gedung Melati');
   assert.equal((await ctx.http.get('/v1/items?q=melati').set(as(ctx.a))).body.items.length, 1);
 });
+
+test('kapsul waktu: isi tidak sampai ke penerima sebelum waktunya, kabar dikirim saat dibuka', async () => {
+  await pair();
+  // Hubungkan Telegram penerima (Iqlima = a) supaya kabar bisa dicek.
+  ctx.db.prepare('INSERT INTO telegram_links (owner_id, tg_user_id, chat_id, linked_at) VALUES (?, ?, ?, ?)').run(ctx.ids['cred-a'], 777, 777, Date.now());
+  const openAt = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  const s = await ctx.http.post('/v1/partner/letters').set(as(ctx.b)).send({ body: 'Selamat ulang tahun, sayang ♡', sticker: '🌸', openAt });
+  assert.equal(s.status, 201, JSON.stringify(s.body));
+  assert.equal(s.body.locked, true);
+  // Kabar awal tidak membocorkan isi.
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].params.text, /kapsul waktu/);
+  assert.doesNotMatch(sent[0].params.text, /ulang tahun/);
+  let inbox = (await ctx.http.get('/v1/partner/letters').set(as(ctx.a))).body;
+  assert.equal(inbox.received[0].body, '');
+  assert.equal(inbox.received[0].locked, true);
+  assert.equal(inbox.received[0].openAt, openAt);
+  assert.equal(inbox.unread, 0, 'kapsul terkunci tidak dihitung surat baru');
+  assert.equal((await ctx.http.get('/v1/partner').set(as(ctx.a))).body.unread, 0, 'status juga tidak menghitung kapsul terkunci');
+  // Pengirim tetap melihat suratnya sendiri.
+  assert.equal((await ctx.http.get('/v1/partner/letters').set(as(ctx.b))).body.sent[0].body, 'Selamat ulang tahun, sayang ♡');
+  // Belum boleh ditandai dibaca.
+  assert.equal((await ctx.http.post(`/v1/partner/letters/${s.body.id}/read`).set(as(ctx.a))).status, 404);
+  // Tanggal buka yang tidak masuk akal ditolak.
+  for (const bad of [new Date(Date.now() - 1000).toISOString(), new Date(Date.now() + 6 * 366 * 86_400_000).toISOString(), 'besok']) {
+    assert.equal((await ctx.http.post('/v1/partner/letters').set(as(ctx.b)).send({ body: 'x', openAt: bad })).body.code, 'bad_open_at');
+  }
+  // Waktunya tiba: kabar dikirim sekali, isi terbuka, bisa dibaca.
+  const partner = ctx.app.get(Partner);
+  const later = Date.now() + 4 * 86_400_000;
+  assert.equal(await partner.openCapsules(later), 1);
+  assert.match(sent.at(-1)!.params.text, /sudah boleh dibuka/);
+  assert.equal(await partner.openCapsules(later), 0, 'kabar tidak dikirim dua kali');
+  inbox = partner.letters(ctx.ids['cred-a'], later);
+  assert.equal(inbox.received[0].body, 'Selamat ulang tahun, sayang ♡');
+  assert.equal(inbox.received[0].locked, false);
+  assert.equal(partner.status(ctx.ids['cred-a'], later).unread, 1, 'setelah terbuka, dihitung surat baru');
+  partner.markRead(ctx.ids['cred-a'], s.body.id, later);
+});
+
+test('langganan di kartu akun: disimpan hanya bila lengkap dan masuk akal', async () => {
+  const push = (extra: Record<string, unknown>) => ctx.http.post('/v1/sync').set(as(ctx.a)).send({ changes: [{ clientId: 'akun-netflix', kind: 'account', title: 'Netflix', identity: 'iqlima.uji@contoh.id', note: '', time: '', done: false, updatedAt: Date.now() + Math.random(), ...extra }] });
+  const get = async () => (await ctx.http.get('/v1/items').set(as(ctx.a))).body.items.find((i: any) => i.clientId === 'akun-netflix');
+  await push({ billEvery: 'monthly', billDay: 15, billPrice: 54990 });
+  assert.deepEqual([(await get()).billEvery, (await get()).billDay, (await get()).billPrice], ['monthly', 15, 54990]);
+  await push({ billEvery: 'yearly', billDay: 3, billMonth: 2, billPrice: 1_200_000 });
+  assert.equal((await get()).billMonth, 2);
+  await push({ billEvery: 'yearly', billDay: 3 });
+  assert.equal((await get()).billEvery, undefined, 'tahunan tanpa bulan ditolak');
+  await push({ billEvery: 'monthly', billDay: 40, billPrice: -5 });
+  assert.equal((await get()).billDay, undefined);
+});

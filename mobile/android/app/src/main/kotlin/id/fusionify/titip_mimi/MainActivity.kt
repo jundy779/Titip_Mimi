@@ -35,6 +35,13 @@ class MainActivity : FlutterFragmentActivity() {
                             }
                         } else result.success(MimiAlarm.prepare(this))
                     }
+                    // Kalimat notifikasi tagihan langganan, disimpan untuk dipakai saat alarm berbunyi.
+                    "labels" -> {
+                        val edit = getSharedPreferences("mimi_labels", MODE_PRIVATE).edit().clear()
+                        (call.arguments as? Map<*, *>)?.forEach { (k, v) -> if (k is String && v is String) edit.putString(k, v.take(300)) }
+                        edit.apply()
+                        result.success(null)
+                    }
                     "widget" -> {
                         MimiWidget.save(this, call.arguments as? String ?: "{}")
                         result.success(null)

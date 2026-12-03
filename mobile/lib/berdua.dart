@@ -10,15 +10,33 @@ import 'server.dart';
 import 'teman.dart' show openLink;
 
 class Letter {
-  const Letter({required this.id, required this.body, required this.sticker, required this.at, required this.read});
+  const Letter({required this.id, required this.body, required this.sticker, required this.at, required this.read, this.openAt, this.locked = false});
   factory Letter.fromJson(Map<String, dynamic> j) => Letter(
     id: '${j['id']}', body: '${j['body'] ?? ''}', sticker: '${j['sticker'] ?? '♡'}',
     at: DateTime.tryParse('${j['at']}')?.toLocal() ?? DateTime.now(), read: j['read'] == true,
+    openAt: j['openAt'] == null ? null : DateTime.tryParse('${j['openAt']}')?.toLocal(),
+    locked: j['locked'] == true,
   );
   final String id, body, sticker;
   final DateTime at;
   final bool read;
+  /// Kapsul waktu: isinya baru dikirim server setelah [openAt].
+  final DateTime? openAt;
+  final bool locked;
+  bool get capsule => openAt != null;
 }
+
+const _monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+String capsuleDate(DateTime d) => '${d.day} ${_monthNames[d.month - 1]} ${d.year}';
+
+/// "besok", "hari ini", atau "12 hari lagi" sampai kapsul boleh dibuka.
+String capsuleLeft(DateTime openAt, DateTime now) {
+  final days = DateUtils.dateOnly(openAt).difference(DateUtils.dateOnly(now)).inDays;
+  return days <= 0 ? 'hari ini' : days == 1 ? 'besok' : '$days hari lagi';
+}
+
+/// Jam buka kapsul: pukul 07.00 pada tanggal yang dipilih.
+DateTime capsuleOpenAt(DateTime day) => DateTime(day.year, day.month, day.day, 7);
 
 class Plan {
   const Plan({required this.id, required this.title, this.note = '', this.place = '', this.time = '', this.done = false, this.updatedAt = 0, this.byMe = true, this.by = ''});
@@ -82,7 +100,7 @@ class Partner extends ChangeNotifier {
       if (paired) {
         final l = await sync.call('/v1/partner/letters');
         letters = (l['received'] as List? ?? []).whereType<Map>().map((m) => Letter.fromJson(Map<String, dynamic>.from(m))).toList();
-        unread = letters.where((x) => !x.read).length;
+        unread = letters.where((x) => !x.read && !x.locked).length;
         final p = await sync.call('/v1/partner/plans');
         plans = (p['plans'] as List? ?? []).whereType<Map>().map((m) => Plan.fromJson(Map<String, dynamic>.from(m))).toList();
       } else {
@@ -101,9 +119,12 @@ class Partner extends ChangeNotifier {
   Future<String> invite() async => '${(await sync.call('/v1/partner/invite', {}))['code']}';
   Future<void> accept(String code) async { await sync.call('/v1/partner/accept', {'code': code}); await refresh(); }
   Future<void> leave() async { await sync.call('/v1/partner/leave', {}); await refresh(); }
-  Future<void> send(String body, String sticker) async { await sync.call('/v1/partner/letters', {'body': body, 'sticker': sticker}); }
+  Future<void> send(String body, String sticker, {DateTime? openAt}) async {
+    await sync.call('/v1/partner/letters', {'body': body, 'sticker': sticker, if (openAt != null) 'openAt': openAt.toUtc().toIso8601String()});
+  }
+  /// Kapsul yang masih terkunci tidak ikut ditandai dibaca.
   Future<void> markRead() async {
-    for (final l in letters.where((l) => !l.read)) {
+    for (final l in letters.where((l) => !l.read && !l.locked)) {
       try { await sync.call('/v1/partner/letters/${l.id}/read', {}); } on ApiError { /* dicoba lagi saat dibuka berikutnya */ }
     }
     await refresh();
@@ -128,7 +149,9 @@ class LetterCard extends StatelessWidget {
     listenable: partner,
     builder: (context, _) {
       if (!partner.sync.signedIn || !partner.paired) return const SizedBox.shrink();
-      final latest = partner.letters.isEmpty ? null : partner.letters.first;
+      final open = partner.letters.where((l) => !l.locked).toList();
+      final latest = open.isEmpty ? null : open.first;
+      final capsules = partner.letters.where((l) => l.locked).toList();
       return Card(
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -138,7 +161,18 @@ class LetterCard extends StatelessWidget {
                 ? 'Ada ${partner.unread} surat baru untukmu ♡'
                 : latest != null
                     ? 'Surat terakhir dari ${partner.firstName}, ${_when(context, latest.at)}.'
-                    : 'Belum ada surat. Mau kirim duluan?'),
+                    : capsules.isEmpty ? 'Belum ada surat. Mau kirim duluan?' : 'Belum ada surat yang bisa dibaca.'),
+            if (capsules.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(children: [
+                  const Icon(Icons.lock_clock_outlined, size: 18),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(capsules.length == 1
+                      ? 'Ada kapsul waktu, boleh dibuka ${capsuleLeft(capsules.last.openAt!, DateTime.now())}.'
+                      : 'Ada ${capsules.length} kapsul waktu. Yang terdekat boleh dibuka ${capsuleLeft(capsules.map((c) => c.openAt!).reduce((a, b) => a.isBefore(b) ? a : b), DateTime.now())}.')),
+                ]),
+              ),
             if (latest != null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
@@ -178,9 +212,14 @@ Future<void> showLetters(BuildContext context, Partner partner) async {
               for (final l in partner.letters)
                 Card(
                   child: ListTile(
-                    leading: letterSticker(l.sticker, size: 32),
-                    title: Text('${partner.firstName} · ${_when(sheet, l.at)}'),
-                    subtitle: SelectableText(l.body),
+                    leading: l.locked ? const Icon(Icons.lock_clock_outlined, size: 32) : letterSticker(l.sticker, size: 32),
+                    title: Text(l.locked ? 'Kapsul waktu dari ${partner.firstName}' : '${partner.firstName} · ${_when(sheet, l.at)}'),
+                    subtitle: l.locked
+                        ? Text('Terkunci sampai ${capsuleDate(l.openAt!)} · ${capsuleLeft(l.openAt!, DateTime.now())}. Dikirim ${_when(sheet, l.at)}.')
+                        : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            if (l.capsule) Text('Kapsul waktu, dibuka ${capsuleDate(l.openAt!)}', style: Theme.of(sheet).textTheme.labelMedium),
+                            SelectableText(l.body),
+                          ]),
                     trailing: IconButton(
                       tooltip: 'Sembunyikan',
                       icon: const Icon(Icons.visibility_off_outlined),
@@ -225,7 +264,8 @@ class _WriteLetter extends StatefulWidget {
 class _WriteLetterState extends State<_WriteLetter> {
   final text = TextEditingController();
   String sticker = stickers.first;
-  bool sending = false;
+  bool sending = false, capsule = false;
+  DateTime? openDay;
   String note = '';
   @override
   void dispose() { text.dispose(); super.dispose(); }
@@ -251,7 +291,35 @@ class _WriteLetterState extends State<_WriteLetter> {
             onSelected: (_) => setState(() => sticker = s),
           ),
       ]),
-      const Text('Surat masuk ke Ruang Iqlima pasanganmu, dan dikabari lewat Telegram kalau Telegram-nya tersambung.'),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        secondary: const Icon(Icons.lock_clock_outlined),
+        title: const Text('Jadikan kapsul waktu'),
+        subtitle: Text(capsule && openDay != null
+            ? 'Baru bisa dibaca ${capsuleDate(openDay!)} pukul 07.00'
+            : 'Isinya terkunci sampai tanggal yang kamu pilih'),
+        value: capsule,
+        onChanged: (v) async {
+          if (!v) { setState(() => capsule = false); return; }
+          final picked = await pickCapsuleDay(context, openDay);
+          if (picked != null && mounted) setState(() { capsule = true; openDay = picked; });
+        },
+      ),
+      if (capsule)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            icon: const Icon(Icons.event_outlined),
+            label: const Text('Ganti tanggal buka'),
+            onPressed: () async {
+              final picked = await pickCapsuleDay(context, openDay);
+              if (picked != null && mounted) setState(() => openDay = picked);
+            },
+          ),
+        ),
+      Text(capsule
+          ? '${widget.partner.firstName} langsung tahu ada kapsul darimu, tapi isinya baru terbuka di tanggal itu.'
+          : 'Surat masuk ke Ruang Iqlima pasanganmu, dan dikabari lewat Telegram kalau Telegram-nya tersambung.'),
       if (note.isNotEmpty) Text(note),
       Align(
         alignment: Alignment.centerRight,
@@ -260,18 +328,34 @@ class _WriteLetterState extends State<_WriteLetter> {
             if (text.text.trim().isEmpty) return;
             setState(() { sending = true; note = ''; });
             try {
-              await widget.partner.send(text.text, sticker);
+              final lock = capsule && openDay != null ? capsuleOpenAt(openDay!) : null;
+              await widget.partner.send(text.text, sticker, openAt: lock);
               if (!context.mounted) return;
               Navigator.pop(context);
-              _say(context, 'Surat terkirim ke ${widget.partner.firstName} ♡');
+              _say(context, lock == null
+                  ? 'Surat terkirim ke ${widget.partner.firstName} ♡'
+                  : 'Kapsul terkunci sampai ${capsuleDate(lock)} ♡');
             } on ApiError catch (e) {
               if (mounted) setState(() { sending = false; note = e.message; });
             }
           },
-          child: const Text('Kirim surat'),
+          child: Text(capsule ? 'Kunci dan kirim' : 'Kirim surat'),
         ),
       ),
     ]),
+  );
+}
+
+/// Tanggal buka kapsul: paling cepat besok, paling lama hampir 5 tahun lagi (batas server).
+Future<DateTime?> pickCapsuleDay(BuildContext context, DateTime? current) {
+  final today = DateUtils.dateOnly(DateTime.now());
+  final first = today.add(const Duration(days: 1)), last = DateTime(today.year + 5, today.month, today.day).subtract(const Duration(days: 1));
+  return showDatePicker(
+    context: context,
+    helpText: 'Kapsul boleh dibuka tanggal',
+    initialDate: current ?? today.add(const Duration(days: 30)),
+    firstDate: first,
+    lastDate: last,
   );
 }
 

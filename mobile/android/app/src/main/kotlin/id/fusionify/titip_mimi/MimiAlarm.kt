@@ -191,8 +191,11 @@ class MimiAlarm : BroadcastReceiver() {
             else Notification.Builder(context).setPriority(Notification.PRIORITY_HIGH)
         // Jaga diri ("care:water-09:00:2026-11-29") punya judul dan kalimatnya sendiri, sama dengan web.
         val care = careText[if (id.startsWith("care:")) id.removePrefix("care:").substringBefore('-') else ""]
-        // Agenda (bukan jaga diri, bukan tes) dapat tombol Selesai dan Tunda 10 menit.
-        if (care == null && id != testId) {
+        // Tagihan langganan ("bill:<id>:3"): kalimatnya dari aplikasi, tanpa tombol Selesai/Tunda.
+        val bill = if (id.startsWith("bill:")) context.getSharedPreferences("mimi_labels", Context.MODE_PRIVATE).getString(id, null)
+            ?: "Ada tagihan langganan sebentar lagi. Cek kartu akunmu, ya." else null
+        // Agenda (bukan jaga diri, bukan tagihan, bukan tes) dapat tombol Selesai dan Tunda 10 menit.
+        if (care == null && bill == null && id != testId) {
             fun button(action: String) = PendingIntent.getBroadcast(context, if (action == actionDone) 1 else 2,
                 Intent(context, MimiAlarm::class.java).setAction(action).setData(identity(id)), flags)
             @Suppress("DEPRECATION")
@@ -200,7 +203,9 @@ class MimiAlarm : BroadcastReceiver() {
                 .addAction(Notification.Action.Builder(0, "Tunda 10 menit", button(actionSnooze)).build())
         }
         manager.notify(id, 1, builder.setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(care?.first ?: if (id == testId) "Tes pengingat Mimi" else "Mimi mau ingetin ♡")
-            .setContentText(care?.second ?: "Ketuk untuk membuka Agenda.").setContentIntent(tap).setAutoCancel(true).build())
+            .setContentTitle(care?.first ?: if (bill != null) "Tagihan langganan" else if (id == testId) "Tes pengingat Mimi" else "Mimi mau ingetin ♡")
+            .setContentText(care?.second ?: bill ?: "Ketuk untuk membuka Agenda.")
+            .setStyle(Notification.BigTextStyle().bigText(care?.second ?: bill ?: "Ketuk untuk membuka Agenda."))
+            .setContentIntent(tap).setAutoCancel(true).build())
     }
 }

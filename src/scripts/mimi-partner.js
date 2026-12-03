@@ -12,6 +12,16 @@ const make = (tag, text = '', cls = '') => { const n = document.createElement(ta
 const dayTime = iso => new Date(iso).toLocaleString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const planTime = t => t ? new Date(t).toLocaleString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Belum ada tanggal';
 const shareUrl = hash => location.origin + location.pathname + hash;
+const capsuleDate = iso => new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+// "hari ini", "besok", atau "12 hari lagi" sampai kapsul waktu boleh dibuka.
+export function capsuleLeft(iso, now = new Date()) {
+  const day = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
+  const days = Math.round((day(iso) - day(now)) / 86400000);
+  return days <= 0 ? 'hari ini' : days === 1 ? 'besok' : `${days} hari lagi`;
+}
+// Tanggal dari input type=date dibuka pukul 07.00 waktu setempat.
+export function capsuleOpenAt(value) { const [y, m, d] = value.split('-').map(Number); return new Date(y, m - 1, d, 7).toISOString(); }
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 function dialog(title, cls = '') {
   const box = make('dialog', '', 'iqlima-dialog ' + cls);
@@ -56,14 +66,18 @@ export function createPartner({ sync, notify, addItems }) {
   function renderToday() {
     const el = views.today;
     if (!el?.isConnected) return;
-    const list = allLetters();
+    const all = allLetters();
+    // Kapsul waktu yang masih terkunci tidak dihitung surat baru dan tidak jadi pratinjau.
+    const capsules = all.filter(l => l.locked), list = all.filter(l => !l.locked);
     const unread = list.filter(l => !l.read);
     const latest = unread[0] || list[0];
     const line = el.querySelector('[data-letter-status]'), quote = el.querySelector('[data-letter-latest]');
-    line.textContent = unread.length ? `Ada ${unread.length} surat baru untukmu ♡` : list.length ? `Surat terakhir dari ${latest.from}, ${dayTime(latest.at)}.` : 'Belum ada surat. Mau kirim duluan?';
+    const soonest = capsules.map(c => c.openAt).sort()[0];
+    const capsuleLine = !capsules.length ? '' : capsules.length === 1 ? ` Ada kapsul waktu, boleh dibuka ${capsuleLeft(soonest)}.` : ` Ada ${capsules.length} kapsul waktu, yang terdekat boleh dibuka ${capsuleLeft(soonest)}.`;
+    line.textContent = (unread.length ? `Ada ${unread.length} surat baru untukmu ♡` : list.length ? `Surat terakhir dari ${latest.from}, ${dayTime(latest.at)}.` : capsules.length ? 'Belum ada surat yang bisa dibaca.' : 'Belum ada surat. Mau kirim duluan?') + capsuleLine;
     quote.hidden = !latest;
     if (latest) { quote.replaceChildren(make('span', latest.sticker + ' ', 'letter-sticker'), document.createTextNode(latest.body.length > 140 ? latest.body.slice(0, 140) + '…' : latest.body)); }
-    el.querySelector('[data-letter-open]').hidden = !list.length;
+    el.querySelector('[data-letter-open]').hidden = !all.length;
     el.classList.toggle('has-new', unread.length > 0);
     // Di Hari Ini, surat baru juga muncul di kartu Sekarang dan sebagai titik di pintasan Surat.
     const page = el.closest('.journal');
@@ -77,10 +91,13 @@ export function createPartner({ sync, notify, addItems }) {
     const ul = make('ul', '', 'letter-list');
     if (!list.length) ul.append(make('li', 'Belum ada surat.'));
     for (const l of list) {
-      const li = make('li', '', 'letter' + (l.read ? '' : ' unread'));
+      const li = make('li', '', 'letter' + (l.locked ? ' locked' : l.read ? '' : ' unread'));
       const head = make('p', '', 'letter-head');
-      head.append(make('b', l.sticker + ' ' + l.from), make('small', ' · ' + dayTime(l.at)));
-      const body = make('p', l.body, 'letter-body');
+      head.append(make('b', l.locked ? '🔒 Kapsul waktu dari ' + l.from : l.sticker + ' ' + l.from), make('small', ' · ' + dayTime(l.at)));
+      const body = l.locked
+        ? make('p', `Terkunci sampai ${capsuleDate(l.openAt)} · ${capsuleLeft(l.openAt)}. Isinya terbuka sendiri di tanggal itu.`, 'letter-body muted')
+        : make('p', l.body, 'letter-body');
+      if (l.openAt && !l.locked) head.append(make('small', ' · kapsul waktu, dibuka ' + capsuleDate(l.openAt)));
       const hide = button('Sembunyikan', 'quiet');
       hide.onclick = async () => {
         if (l.server) { try { await sync.call(`/v1/partner/letters/${l.id}/hide`, {}); } catch { notify('Belum bisa disembunyikan. Coba lagi, ya.'); return; } }
@@ -99,7 +116,7 @@ export function createPartner({ sync, notify, addItems }) {
     box.showModal();
     // Tandai dibaca setelah dibuka.
     write(localKey, local().map(x => ({ ...x, read: true })));
-    await Promise.all(list.filter(l => l.server && !l.read).map(l => sync.call(`/v1/partner/letters/${l.id}/read`, {}).catch(() => {})));
+    await Promise.all(list.filter(l => l.server && !l.read && !l.locked).map(l => sync.call(`/v1/partner/letters/${l.id}/read`, {}).catch(() => {})));
     void refresh();
   }
   function openWrite() {
@@ -118,10 +135,24 @@ export function createPartner({ sync, notify, addItems }) {
     }
     const from = make('input'); from.maxLength = 40; from.value = me.letterName || sync.state.user?.name?.split(' ')[0] || ''; from.placeholder = 'Namamu';
     const fromLabel = make('label', 'Dari'); fromLabel.append(from);
-    const hint = make('p', paired() ? `Surat masuk ke Ruang Iqlima milik ${partnerName()}, dan dikabari lewat Telegram kalau Telegram-nya tersambung.` : 'Belum tersambung dengan pasangan lewat akun. Suratnya dikirim sebagai tautan: pasanganmu tinggal membukanya.', 'muted');
+    const hintText = paired() ? `Surat masuk ke Ruang Iqlima milik ${partnerName()}, dan dikabari lewat Telegram kalau Telegram-nya tersambung.` : 'Belum tersambung dengan pasangan lewat akun. Suratnya dikirim sebagai tautan: pasanganmu tinggal membukanya.';
+    const hint = make('p', hintText, 'muted');
     const send = button(paired() ? 'Kirim surat' : 'Kirim lewat WhatsApp', 'primary'), cancel = button('Batal', 'quiet');
     const copy = button('Salin tautan', 'quiet'); copy.hidden = paired();
     const out = make('p', '', 'muted'); out.setAttribute('role', 'status');
+    // Kapsul waktu: hanya untuk pasangan yang tersambung lewat akun (kunci dijaga server).
+    const lockBox = make('label', '', 'quiet-off'); const lock = make('input'); lock.type = 'checkbox';
+    lockBox.append(lock, document.createTextNode(' Jadikan kapsul waktu'));
+    const today = new Date(), soon = new Date(today); soon.setDate(soon.getDate() + 1);
+    const later = new Date(today); later.setDate(later.getDate() + 30);
+    const last = new Date(today); last.setFullYear(last.getFullYear() + 5); last.setDate(last.getDate() - 1);
+    const day = make('input'); day.type = 'date'; day.min = isoDay(soon); day.max = isoDay(last); day.value = isoDay(later);
+    const dayLabel = make('label', 'Boleh dibuka tanggal'); dayLabel.append(day); dayLabel.hidden = true;
+    lock.onchange = () => {
+      dayLabel.hidden = !lock.checked;
+      send.textContent = lock.checked ? 'Kunci dan kirim' : 'Kirim surat';
+      hint.textContent = lock.checked ? `${partnerName()} langsung tahu ada kapsul darimu, tapi isinya baru terbuka tanggal itu pukul 07.00.` : hintText;
+    };
     function payload() { return { from: from.value.trim() || 'Aku', body: area.value, sticker, at: new Date().toISOString() }; }
     async function viaLink(useWa) {
       if (!area.value.trim()) { area.focus(); return; }
@@ -143,7 +174,14 @@ export function createPartner({ sync, notify, addItems }) {
       if (!paired()) return viaLink(true);
       if (!area.value.trim()) { area.focus(); return; }
       send.disabled = true;
-      try { await sync.call('/v1/partner/letters', { body: area.value, sticker }); box.close(); notify(`Surat terkirim ke ${partnerName()} ♡`); void refresh(); }
+      if (lock.checked && (!day.value || day.value < day.min || day.value > day.max)) { out.textContent = 'Pilih tanggal buka antara besok dan 5 tahun lagi, ya.'; day.focus(); return; }
+      const openAt = lock.checked ? capsuleOpenAt(day.value) : undefined;
+      try {
+        await sync.call('/v1/partner/letters', { body: area.value, sticker, ...(openAt ? { openAt } : {}) });
+        box.close();
+        notify(openAt ? `Kapsul terkunci sampai ${capsuleDate(openAt)} ♡` : `Surat terkirim ke ${partnerName()} ♡`);
+        void refresh();
+      }
       catch (e) { out.textContent = e.message || 'Suratnya belum terkirim. Coba lagi, ya.'; send.disabled = false; }
     };
     copy.onclick = () => viaLink(false);
@@ -151,7 +189,7 @@ export function createPartner({ sync, notify, addItems }) {
     const actions = make('div', '', 'row');
     actions.append(cancel, copy, send);
     box.append(label, counter, pick);
-    if (!paired()) box.append(fromLabel);
+    if (!paired()) box.append(fromLabel); else box.append(lockBox, dayLabel);
     box.append(hint, out, actions);
     box.showModal();
     area.focus();

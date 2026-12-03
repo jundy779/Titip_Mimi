@@ -320,3 +320,29 @@ export const vaults = {
 export function looksSecret(text) {
   return /\b(pass(word)?|sandi|pin|otp|kode\s*(pemulihan|recovery|backup)|recovery\s*code)\b\s*[:=]?\s*\S{3,}/i.test(String(text || ''));
 }
+
+// ---------- Langganan berbayar di kartu akun (sama dengan HP: lib/langganan.dart) ----------
+const billMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+export function billOf(item) {
+  const { billEvery: every, billDay: day, billMonth: month, billPrice: price } = item || {};
+  if ((every !== 'monthly' && every !== 'yearly') || !Number.isInteger(day) || day < 1 || day > 31) return null;
+  if (every === 'yearly' && (!Number.isInteger(month) || month < 1 || month > 12)) return null;
+  return { every, day, month: every === 'yearly' ? month : undefined, price: Number.isInteger(price) ? price : undefined };
+}
+const onDay = (y, m, d) => new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate()));
+/** Tanggal tagih berikutnya, hari ini termasuk; tanggal 31 di bulan pendek jadi akhir bulan. */
+export function nextBill(b, now = new Date()) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (b.every === 'yearly') { const d = onDay(now.getFullYear(), b.month - 1, b.day); return d < today ? onDay(now.getFullYear() + 1, b.month - 1, b.day) : d; }
+  const d = onDay(now.getFullYear(), now.getMonth(), b.day);
+  return d < today ? onDay(now.getFullYear(), now.getMonth() + 1, b.day) : d;
+}
+export const rupiah = n => 'Rp ' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+export function billLine(b, now = new Date()) {
+  const next = nextBill(b, now);
+  return [
+    b.every === 'yearly' ? `Ditagih tiap tahun ${b.day} ${billMonths[b.month - 1]}` : `Ditagih tiap bulan tanggal ${b.day}`,
+    `berikutnya ${next.getDate()} ${billMonths[next.getMonth()]}`,
+    ...(b.price !== undefined ? [rupiah(b.price)] : []),
+  ].join(' · ');
+}

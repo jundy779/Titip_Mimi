@@ -12,7 +12,7 @@ import { mergeInbox, inboxMessage } from './extension-inbox.mjs';
 import { createSync } from './mimi-sync.js';
 import { createPartner } from './mimi-partner.js';
 import { mountToday, mountProfile as mountCare, openHelp, careTick, logWin, unlogWin, applySetupLink } from './iqlima-ui.js';
-import { nextOccurrence, repeats, parseInvitation, vaults, looksSecret } from './iqlima.mjs';
+import { nextOccurrence, repeats, parseInvitation, vaults, looksSecret, billOf, billLine } from './iqlima.mjs';
 import { readImageText, mountMic, isOff } from './capture-extras.js';
 function addImport(card){
   const input=document.createElement('input');
@@ -401,7 +401,7 @@ function detail(x){
  const title=make('h2',x.title);
  dlg.append(title);
  dlg.setAttribute('aria-label',x.title);
- if(kindOf(x)==='account'){dlg.append(make('p',x.identity),make('p','Cara masuk: '+x.method));if(x.vault&&vaults[x.vault])dlg.append(vaultLine(x.vault));accountActions(dlg,x)}
+ if(kindOf(x)==='account'){dlg.append(make('p',x.identity),make('p','Cara masuk: '+x.method));if(x.vault&&vaults[x.vault])dlg.append(vaultLine(x.vault));const bill=billOf(x);if(bill)dlg.append(make('p','Langganan: '+billLine(bill)));accountActions(dlg,x)}
  else {const note=make('p',x.note);note.className='note-body';dlg.append(note)}
  if(x.place)dlg.append(placeLine(x.place));
  if(x.attachments?.length)dlg.append(attachmentsOf(x));
@@ -536,6 +536,8 @@ el('form').onsubmit = event => {
   if(editing && editing.time !== entry.time)delete entry.snoozeUntil;
   if(account)Object.assign(entry,{identity,method:el('method').value});
   delete entry.vault;delete entry.place;
+  // Data langganan diisi dari HP; tetap ikut selama titipan ini masih akun.
+  if(!account)for(const k of ['billEvery','billDay','billMonth','billPrice'])delete entry[k];
   if(account&&el('vault').value)entry.vault=el('vault').value;
   if(!account&&el('tempat').value.trim())entry.place=el('tempat').value.trim().slice(0,160);
   delete entry.repeat;delete entry.repeatDay;

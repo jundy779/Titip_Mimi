@@ -266,12 +266,12 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final soon = DateTime.now().add(const Duration(hours: 1));
     await syncDeviceReminders(prefs, [Entry(id: 'ag2', kind: 'Agenda', title: 'Ambil paket', time: soon)]);
-    expect(calls.map((c) => c.method), ['sync', 'live']);
+    expect(calls.map((c) => c.method), ['sync', 'labels', 'live']);
     expect((calls.last.arguments as List).single, {'id': 'ag2', 'title': 'Ambil paket', 'at': soon.millisecondsSinceEpoch});
     calls.clear();
     await prefs.setBool(reminderPreference, false);
     await syncDeviceReminders(prefs, [Entry(id: 'ag2', kind: 'Agenda', title: 'Ambil paket', time: soon)]);
-    expect(calls.map((c) => c.method), ['disable', 'live']);
+    expect(calls.map((c) => c.method), ['disable', 'labels', 'live']);
     expect(calls.last.arguments, isEmpty);
   });
 }

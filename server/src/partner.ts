@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, HttpException, Inject, Injectable, NotFoundException, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, HttpException, Inject, Injectable, NotFoundException, OnModuleDestroy, OnModuleInit, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { AuthGuard, AuthedRequest } from './auth';
 import { DB, Db } from './db';
@@ -11,6 +11,7 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 const pairOf = (a: string, b: string) => hash([a, b].sort().join(':'));
 const CODE_MS = 24 * 3600000;
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const capsuleDay = (t: number) => new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
 const STICKERS = ['♡', '🌸', '☕', '🌙', '🧸', '✨'];
 const LETTERS_PER_DAY = 50;
 const str = (v: unknown, max: number) => typeof v === 'string' ? v.trim().slice(0, max) : '';
@@ -19,7 +20,7 @@ const isTime = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2
 interface PlanRow { id: string; created_by: string; title: string; note: string; place: string; time: string; done: number; deleted: number; updated_at: number; updated_by: string }
 
 @Injectable()
-export class Partner {
+export class Partner implements OnModuleInit, OnModuleDestroy {
   constructor(@Inject(DB) private db: Db, private rt: TelegramRuntime) {}
 
   private link(userId: string) {
@@ -32,9 +33,10 @@ export class Partner {
   }
   private nameOf(id: string) { return (this.db.prepare('SELECT name, email FROM users WHERE id = ?').get(id) as { name: string; email: string } | undefined)?.name || 'Pasanganmu'; }
 
-  status(userId: string) {
+  status(userId: string, now = Date.now()) {
     const l = this.link(userId);
-    const unread = l ? (this.db.prepare('SELECT COUNT(*) n FROM letters WHERE to_id = ? AND read_at IS NULL AND hidden_to = 0').get(userId) as { n: number }).n : 0;
+    // Kapsul waktu yang masih terkunci belum dihitung surat baru.
+    const unread = l ? (this.db.prepare('SELECT COUNT(*) n FROM letters WHERE to_id = ? AND read_at IS NULL AND hidden_to = 0 AND (open_at IS NULL OR open_at <= ?)').get(userId, now) as { n: number }).n : 0;
     return { paired: Boolean(l), partner: l ? { name: this.nameOf(l.partner_id) } : null, since: l?.since ?? null, unread, me: { name: this.nameOf(userId) } };
   }
 
@@ -74,32 +76,65 @@ export class Partner {
     this.db.prepare('DELETE FROM partners WHERE pair_id = ?').run(l.pair_id);
   }
 
-  letters(userId: string) {
+  letters(userId: string, now = Date.now()) {
     const l = this.link(userId);
     if (!l) return { received: [], sent: [], unread: 0 };
-    const pick = (sql: string) => (this.db.prepare(sql).all(userId, l.partner_id) as { id: string; body: string; sticker: string; created_at: number; read_at: number | null }[])
-      .map(r => ({ id: r.id, body: r.body, sticker: r.sticker, at: new Date(r.created_at).toISOString(), read: r.read_at != null }));
-    const received = pick('SELECT id, body, sticker, created_at, read_at FROM letters WHERE to_id = ? AND from_id = ? AND hidden_to = 0 ORDER BY created_at DESC LIMIT 50');
-    const sent = pick('SELECT id, body, sticker, created_at, read_at FROM letters WHERE from_id = ? AND to_id = ? AND hidden_from = 0 ORDER BY created_at DESC LIMIT 20');
-    return { received, sent, unread: received.filter(r => !r.read).length, from: this.nameOf(l.partner_id) };
+    type Row = { id: string; body: string; sticker: string; created_at: number; read_at: number | null; open_at: number | null };
+    // Kapsul waktu yang belum waktunya: penerima tidak menerima isinya sama sekali. Pengirim tetap melihat suratnya sendiri.
+    const pick = (sql: string, mine: boolean) => (this.db.prepare(sql).all(userId, l.partner_id) as Row[]).map(r => {
+      const locked = r.open_at != null && r.open_at > now;
+      return {
+        id: r.id, body: locked && !mine ? '' : r.body, sticker: r.sticker, at: new Date(r.created_at).toISOString(), read: r.read_at != null,
+        ...(r.open_at != null ? { openAt: new Date(r.open_at).toISOString(), locked } : {}),
+      };
+    });
+    const cols = 'id, body, sticker, created_at, read_at, open_at';
+    const received = pick(`SELECT ${cols} FROM letters WHERE to_id = ? AND from_id = ? AND hidden_to = 0 ORDER BY created_at DESC LIMIT 50`, false);
+    const sent = pick(`SELECT ${cols} FROM letters WHERE from_id = ? AND to_id = ? AND hidden_from = 0 ORDER BY created_at DESC LIMIT 20`, true);
+    return { received, sent, unread: received.filter(r => !r.read && !r.locked).length, from: this.nameOf(l.partner_id) };
   }
 
-  send(userId: string, body: { body?: unknown; sticker?: unknown }, now = Date.now()) {
+  send(userId: string, body: { body?: unknown; sticker?: unknown; openAt?: unknown }, now = Date.now()) {
     const l = this.need(userId);
     const text = str(body?.body, 1000);
     if (!text) throw new BadRequestException({ code: 'empty_letter', message: 'Suratnya masih kosong.' });
     const today = (this.db.prepare('SELECT COUNT(*) n FROM letters WHERE from_id = ? AND created_at > ?').get(userId, now - 86400000) as { n: number }).n;
     if (today >= LETTERS_PER_DAY) throw new HttpException({ code: 'too_many', message: 'Hari ini sudah banyak sekali surat. Besok lagi, ya ♡' }, 429);
     const sticker = STICKERS.includes(body?.sticker as string) ? body.sticker as string : '♡';
+    // Kapsul waktu: boleh dibuka paling cepat 1 menit lagi, paling lama 5 tahun lagi.
+    let openAt: number | null = null;
+    if (body?.openAt !== undefined && body.openAt !== null) {
+      const t = typeof body.openAt === 'string' && body.openAt.length <= 40 ? Date.parse(body.openAt) : NaN;
+      if (!Number.isFinite(t) || t < now + 60_000 || t > now + 5 * 366 * 86_400_000) {
+        throw new BadRequestException({ code: 'bad_open_at', message: 'Tanggal buka kapsul harus di masa depan, paling lama 5 tahun lagi.' });
+      }
+      openAt = t;
+    }
     const id = randomUUID();
-    this.db.prepare('INSERT INTO letters (id, from_id, to_id, body, sticker, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, userId, l.partner_id, text, sticker, now);
-    void this.ping(l.partner_id, `💌 Surat dari ${this.nameOf(userId)} ${sticker}\n\n${text}`, now);
-    return { id, body: text, sticker, at: new Date(now).toISOString(), read: false };
+    this.db.prepare('INSERT INTO letters (id, from_id, to_id, body, sticker, created_at, open_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, userId, l.partner_id, text, sticker, now, openAt);
+    void this.ping(l.partner_id, openAt
+      ? `💌 Ada kapsul waktu dari ${this.nameOf(userId)} ${sticker}\n\nIsinya baru bisa dibuka ${capsuleDay(openAt)}. Sabar ya, Mimi yang jaga amplopnya ♡`
+      : `💌 Surat dari ${this.nameOf(userId)} ${sticker}\n\n${text}`, now);
+    return { id, body: text, sticker, at: new Date(now).toISOString(), read: false, ...(openAt ? { openAt: new Date(openAt).toISOString(), locked: true } : {}) };
   }
+
+  /** Kabari penerima saat kapsul waktu boleh dibuka. Jam tenang: ditunda sampai lewat. */
+  async openCapsules(now = Date.now()) {
+    const due = this.db.prepare('SELECT id, from_id, to_id, sticker FROM letters WHERE open_at IS NOT NULL AND open_at <= ? AND open_told = 0 AND hidden_to = 0 LIMIT 20').all(now) as { id: string; from_id: string; to_id: string; sticker: string }[];
+    for (const c of due) {
+      const sent = await this.ping(c.to_id, `💌 Kapsul waktu dari ${this.nameOf(c.from_id)} ${c.sticker} sudah boleh dibuka! Buka Surat di Ruang Iqlima ♡`, now);
+      if (sent !== 'quiet') this.db.prepare('UPDATE letters SET open_told = 1 WHERE id = ?').run(c.id);
+    }
+    return due.length;
+  }
+
+  private timer?: NodeJS.Timeout;
+  onModuleInit() { this.timer = setInterval(() => { this.openCapsules().catch(() => {}); }, 60_000); this.timer.unref(); }
+  onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
 
   // Hanya penerima yang bisa menandai dibaca; masing-masing bisa menyembunyikan dari tampilannya sendiri.
   markRead(userId: string, id: string, now = Date.now()) {
-    const n = this.db.prepare('UPDATE letters SET read_at = COALESCE(read_at, ?) WHERE id = ? AND to_id = ?').run(now, id, userId).changes;
+    const n = this.db.prepare('UPDATE letters SET read_at = COALESCE(read_at, ?) WHERE id = ? AND to_id = ? AND (open_at IS NULL OR open_at <= ?)').run(now, id, userId, now).changes;
     if (!n) throw new NotFoundException({ code: 'not_found', message: 'Surat tidak ditemukan.' });
   }
   hide(userId: string, id: string) {
@@ -146,12 +181,13 @@ export class Partner {
   }
 
   // Kabar ke Telegram pasangan bila tersambung dan bukan jam tenang. Gagal tidak apa-apa: suratnya tetap ada di web.
-  private async ping(toId: string, text: string, now: number) {
+  private async ping(toId: string, text: string, now: number): Promise<'sent' | 'quiet' | 'none'> {
     const api = this.rt.api;
-    if (!api) return;
+    if (!api) return 'none';
     const row = this.db.prepare('SELECT l.chat_id, u.timezone, u.quiet_start, u.quiet_end FROM telegram_links l JOIN users u ON u.id = l.owner_id WHERE l.owner_id = ?').get(toId) as { chat_id: number; timezone: string; quiet_start: number | null; quiet_end: number | null } | undefined;
-    if (!row || inQuiet(now, row.timezone, row.quiet_start, row.quiet_end)) return;
-    try { await api.call('sendMessage', { chat_id: row.chat_id, text: text.slice(0, 4000) }); } catch { console.warn(JSON.stringify({ partner: 'ping', ok: false })); }
+    if (!row) return 'none';
+    if (inQuiet(now, row.timezone, row.quiet_start, row.quiet_end)) return 'quiet';
+    try { await api.call('sendMessage', { chat_id: row.chat_id, text: text.slice(0, 4000) }); return 'sent'; } catch { console.warn(JSON.stringify({ partner: 'ping', ok: false })); return 'none'; }
   }
 }
 
@@ -166,7 +202,7 @@ export class PartnerController {
   @Post('leave') @HttpCode(204) leave(@Req() req: AuthedRequest) { this.partner.leave(req.user.id); }
 
   @Get('letters') letters(@Req() req: AuthedRequest) { return this.partner.letters(req.user.id); }
-  @Post('letters') @HttpCode(201) send(@Req() req: AuthedRequest, @Body() body: { body?: unknown; sticker?: unknown }) { return this.partner.send(req.user.id, body); }
+  @Post('letters') @HttpCode(201) send(@Req() req: AuthedRequest, @Body() body: { body?: unknown; sticker?: unknown; openAt?: unknown }) { return this.partner.send(req.user.id, body); }
   @Post('letters/:id/read') @HttpCode(204) read(@Req() req: AuthedRequest, @Param('id') id: string) { this.partner.markRead(req.user.id, id); }
   @Post('letters/:id/hide') @HttpCode(204) hide(@Req() req: AuthedRequest, @Param('id') id: string) { this.partner.hide(req.user.id, id); }
 

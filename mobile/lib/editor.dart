@@ -31,6 +31,12 @@ class _EditorState extends State<EntryEditor> {
   late DateTime? time = widget.entry?.time;
   late final place = TextEditingController(text: widget.entry?.place);
   late String vault = widget.entry?.extra['vault'] is String && vaults.containsKey(widget.entry!.extra['vault']) ? widget.entry!.extra['vault'] as String : '';
+  // Langganan berbayar di kartu akun.
+  late bool billOn = widget.entry?.extra['billEvery'] is String;
+  late String billEvery = widget.entry?.extra['billEvery'] == 'yearly' ? 'yearly' : 'monthly';
+  late int billDay = (widget.entry?.extra['billDay'] as num?)?.toInt() ?? DateTime.now().day;
+  late int billMonth = (widget.entry?.extra['billMonth'] as num?)?.toInt() ?? DateTime.now().month;
+  late final billPrice = TextEditingController(text: widget.entry?.extra['billPrice'] is num ? '${(widget.entry!.extra['billPrice'] as num).toInt()}' : '');
   late String repeat = repeats.containsKey(widget.entry?.extra['repeat']) ? widget.entry!.extra['repeat'] as String : '';
   String? error;
   String photoNote = '';
@@ -104,6 +110,7 @@ class _EditorState extends State<EntryEditor> {
     title.dispose();
     body.dispose();
     place.dispose();
+    billPrice.dispose();
     super.dispose();
   }
 
@@ -225,12 +232,18 @@ class _EditorState extends State<EntryEditor> {
         attachments: old?.attachments ?? const [],
         extra: {
           for (final e in (old?.extra ?? const <String, dynamic>{}).entries)
-            if (!const {'place', 'vault', 'repeat', 'repeatDay'}.contains(e.key)) e.key: e.value,
+            if (!const {'place', 'vault', 'repeat', 'repeatDay', 'billEvery', 'billDay', 'billMonth', 'billPrice'}.contains(e.key)) e.key: e.value,
           if (kind != 'Akun' && place.text.trim().isNotEmpty) 'place': place.text.trim(),
           // Rutinitas, sama dengan web: bulanan mengingat tanggal aslinya.
           if (kind == 'Agenda' && repeat.isNotEmpty && time != null) 'repeat': repeat,
           if (kind == 'Agenda' && repeat == 'monthly' && time != null) 'repeatDay': time!.day,
           if (kind == 'Akun' && vault.isNotEmpty) 'vault': vault,
+          if (kind == 'Akun' && billOn) ...{
+            'billEvery': billEvery,
+            'billDay': billDay,
+            if (billEvery == 'yearly') 'billMonth': billMonth,
+            if (int.tryParse(billPrice.text.replaceAll(RegExp(r'[^0-9]'), '')) case final p? when p <= 1000000000) 'billPrice': p,
+          },
         },
       );
       if (kind == 'Akun') {
@@ -385,6 +398,56 @@ class _EditorState extends State<EntryEditor> {
                   const Text(
                     'Mimi cuma mencatat petunjuknya. Kata sandi, PIN, dan kode pemulihan tetap di pengelola kata sandimu.',
                   ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Langganan berbayar'),
+                    subtitle: const Text('Mimi ingatkan 3 hari sebelum ditagih dan pada harinya.'),
+                    value: billOn,
+                    onChanged: (v) => setState(() => billOn = v),
+                  ),
+                  if (billOn) ...[
+                    SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(value: 'monthly', label: Text('Tiap bulan')),
+                        ButtonSegment(value: 'yearly', label: Text('Tiap tahun')),
+                      ],
+                      selected: {billEvery},
+                      onSelectionChanged: (v) => setState(() => billEvery = v.first),
+                    ),
+                    Row(children: [
+                      Expanded(
+                        child: DropdownButtonFormField<int>(
+                          initialValue: billDay,
+                          borderRadius: BorderRadius.circular(16),
+                          menuMaxHeight: 320,
+                          decoration: const InputDecoration(labelText: 'Tanggal tagih'),
+                          items: [for (var d = 1; d <= 31; d++) DropdownMenuItem(value: d, child: Text('$d'))],
+                          onChanged: (v) => setState(() => billDay = v ?? billDay),
+                        ),
+                      ),
+                      if (billEvery == 'yearly') ...[
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: DropdownButtonFormField<int>(
+                            initialValue: billMonth,
+                            borderRadius: BorderRadius.circular(16),
+                            menuMaxHeight: 320,
+                            decoration: const InputDecoration(labelText: 'Bulan'),
+                            items: [
+                              for (final (i, m) in const ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'].indexed)
+                                DropdownMenuItem(value: i + 1, child: Text(m)),
+                            ],
+                            onChanged: (v) => setState(() => billMonth = v ?? billMonth),
+                          ),
+                        ),
+                      ],
+                    ]),
+                    TextFormField(
+                      controller: billPrice,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Harga (boleh kosong)', prefixText: 'Rp '),
+                    ),
+                  ],
                 ] else ...[
                   Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(

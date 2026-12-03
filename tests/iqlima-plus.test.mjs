@@ -57,3 +57,27 @@ test('pengelola kata sandi dan pengingat jangan menulis kata sandi', () => {
   assert.ok(!looksSecret('ganti password tiap 3 bulan'.replace('password', 'kata kunci')));
   assert.ok(!looksSecret('masuk pakai Google'));
 });
+
+test('langganan di kartu akun: tanggal tagih berikutnya dan kalimat detail sama dengan HP', async () => {
+  const { billOf, nextBill, billLine, rupiah } = await import('../src/scripts/iqlima.mjs');
+  const now = new Date(2026, 11, 3, 10);
+  const nf = billOf({ billEvery: 'monthly', billDay: 15, billPrice: 54990 });
+  assert.equal(billLine(nf, now), 'Ditagih tiap bulan tanggal 15 · berikutnya 15 Des · Rp 54.990');
+  assert.equal(billLine(billOf({ billEvery: 'yearly', billDay: 10, billMonth: 3 }), now), 'Ditagih tiap tahun 10 Mar · berikutnya 10 Mar');
+  assert.deepEqual(nextBill({ every: 'monthly', day: 31 }, new Date(2027, 1, 5)), new Date(2027, 1, 28));
+  assert.deepEqual(nextBill({ every: 'monthly', day: 2 }, now), new Date(2027, 0, 2));
+  assert.deepEqual(nextBill({ every: 'monthly', day: 3 }, now), new Date(2026, 11, 3));
+  assert.equal(billOf({ billEvery: 'yearly', billDay: 2 }), null);
+  assert.equal(billOf({}), null);
+  assert.equal(rupiah(1250000), 'Rp 1.250.000');
+});
+
+test('kapsul waktu: sisa hari dan jam buka 07.00', async () => {
+  globalThis.location ??= { origin: 'https://contoh.id', pathname: '/' };
+  const { capsuleLeft, capsuleOpenAt } = await import('../src/scripts/mimi-partner.js');
+  const now = new Date(2026, 11, 3, 10);
+  assert.equal(capsuleLeft(new Date(2026, 11, 3, 23).toISOString(), now), 'hari ini');
+  assert.equal(capsuleLeft(new Date(2026, 11, 4, 7).toISOString(), now), 'besok');
+  assert.equal(capsuleLeft(new Date(2027, 1, 14, 7).toISOString(), now), '73 hari lagi');
+  assert.equal(new Date(capsuleOpenAt('2027-02-14')).getTime(), new Date(2027, 1, 14, 7).getTime());
+});

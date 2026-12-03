@@ -22,6 +22,7 @@ import 'hp.dart';
 import 'splash.dart';
 import 'baca_foto.dart';
 import 'rapor.dart';
+import 'langganan.dart';
 
 final prefsProvider = Provider<SharedPreferences>(
   (ref) => throw StateError('Penyimpanan belum siap'),
@@ -671,6 +672,7 @@ class _RoomState extends ConsumerState<Room> {
                   link('Buka peta', () => openLink(context, 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(e.place!)}')),
                 ]),
               if (e.kind == 'Akun') info(Icons.login, [Text('Cara masuk: ${e.method}')]),
+              if (billOf(e) case final b?) info(Icons.event_repeat, [Text(billLine(b, DateTime.now()))]),
               if (e.kind == 'Akun')
                 if (vaults[e.extra['vault']] case final v?)
                   info(Icons.key_outlined, [
@@ -1333,6 +1335,8 @@ class _RoomState extends ConsumerState<Room> {
                               ],
                             ),
                           ],
+                          if (widget.index == 1 && (filter == 'Akun' || filter == 'Semua'))
+                            BillSummary(entries: entries, now: now, onOpen: detail),
                           if (widget.index == 1 && filter == 'Akun')
                             AccountImport(existing: entries, save: ref.read(entriesProvider.notifier).putAll),
                           if (widget.index == 1)
