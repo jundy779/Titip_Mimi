@@ -140,6 +140,18 @@ void main() {
       }
     });
 
+    testWidgets('$mode: ketik ala ngobrol dan rapor', skip: !shots, (tester) async {
+      await boot(tester, dark: dark);
+      await open(tester, find.text('Catatan').first);
+      await tester.enterText(find.widgetWithText(TextFormField, 'Judul titipan'), 'besok jam 7 makan malam di rumah nenek');
+      await shot(tester, '$mode-25-form-ketik-ngobrol');
+      await back(tester);
+      router.go('/profil');
+      await tester.pumpAndSettle();
+      await open(tester, find.text('Rapor mingguan').first);
+      await shot(tester, '$mode-26-rapor');
+    });
+
     testWidgets('$mode: detail titipan', skip: !shots, (tester) async {
       await boot(tester, dark: dark);
       router.go('/koleksi');

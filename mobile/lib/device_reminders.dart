@@ -194,3 +194,31 @@ class _PowerStatusState extends State<PowerStatus> with WidgetsBindingObserver {
     );
   }
 }
+
+
+// ---------- Widget Mimi di layar utama ----------
+/// Isi widget: titipan berjadwal yang belum selesai (paling dekat dulu) dan jumlah yang belum selesai.
+/// Widget menghitung sendiri mana yang telat, berikutnya, atau kosong, jadi tetap benar
+/// walau aplikasi tidak dibuka.
+Map<String, Object> homeWidgetData(List<Entry> entries, DateTime now) {
+  final timed = entries.where((e) => !e.done && e.due != null).toList()..sort((a, b) => a.due!.compareTo(b.due!));
+  // Yang sudah lewat lebih dari 2 hari tidak dianggap "kelewat" lagi di widget.
+  final recent = timed.where((e) => e.due!.isAfter(now.subtract(const Duration(days: 2)))).take(12);
+  return {
+    'items': [
+      for (final e in recent)
+        {'title': e.title.length > 60 ? '${e.title.substring(0, 59)}…' : e.title, 'at': e.due!.millisecondsSinceEpoch, 'kind': e.kind},
+    ],
+    'open': entries.where((e) => !e.done && e.kind != 'Akun').length,
+  };
+}
+
+Future<void> updateHomeWidget(List<Entry> entries) async {
+  try {
+    await reminderChannel.invokeMethod<void>('widget', jsonEncode(homeWidgetData(entries, DateTime.now())));
+  } on MissingPluginException {
+    // Bukan Android.
+  } on PlatformException {
+    // Widget tidak terpasang atau peluncur menolak; aplikasi tetap jalan.
+  }
+}

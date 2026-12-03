@@ -136,6 +136,18 @@ class MimiSync extends ChangeNotifier {
   bool get ready => signedIn && migrated;
   Map<String, String> get authHeaders => {'Authorization': 'Bearer $_token', 'X-Mimi-Client': 'token'};
   Uri mediaUrl(String id) => Uri.parse('$server/v1/media/${Uri.encodeComponent(id)}');
+
+  /// Isi foto lampiran (paling besar 10 MB) untuk dibaca tulisannya. null bila gagal.
+  Future<List<int>?> mediaBytes(String id) async {
+    if (!signedIn) return null;
+    try {
+      final res = await _client.get(mediaUrl(id), headers: authHeaders).timeout(const Duration(seconds: 30));
+      if (res.statusCode != 200 || res.bodyBytes.length > 10 * 1024 * 1024) return null;
+      return res.bodyBytes;
+    } on Exception {
+      return null;
+    }
+  }
   Uri webUrl(String path) => Uri.parse('$server/$path');
 
   void _load() {

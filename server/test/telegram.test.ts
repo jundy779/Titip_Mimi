@@ -650,3 +650,16 @@ test('masuk HP lewat Telegram: belum tersambung ditolak, Bukan aku membatalkan, 
   await ctx.bot.handle(press(TG_A, `login:${g.id}:y`), Date.now());
   assert.deepEqual((await pollLogin(g.id, g.secret)).body, { status: 'pending' });
 });
+
+test('tulisan di foto lampiran ikut dicari, hanya milik pemiliknya, dan dipotong rapi', async () => {
+  const long = 'x'.repeat(3000);
+  await ctx.http.post('/v1/sync').set(auth(ctx.a)).send({ changes: [{ clientId: 'nota-0001', kind: 'note', title: 'Nota belanja', note: '', time: '', done: false, updatedAt: Date.now(),
+    attachments: [{ kind: 'photo', id: 'n1', text: 'INDOMARET  Susu UHT\n 2x  12.500' }, { kind: 'document', id: 'n2', text: 'bukan foto' }, { kind: 'photo', id: 'n3', text: long }] }] });
+  const found = await ctx.http.get('/v1/items?q=indomaret').set(auth(ctx.a));
+  assert.equal(found.body.items.length, 1);
+  const a = found.body.items[0].attachments;
+  assert.equal(a[0].text, 'INDOMARET Susu UHT 2x 12.500');
+  assert.equal(a[1].text, undefined, 'teks hanya untuk foto');
+  assert.equal(a[2].text.length, 2000);
+  assert.equal((await ctx.http.get('/v1/items?q=indomaret').set(auth(ctx.b))).body.items.length, 0);
+});

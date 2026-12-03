@@ -20,6 +20,8 @@ import 'berdua.dart';
 import 'harian.dart';
 import 'hp.dart';
 import 'splash.dart';
+import 'baca_foto.dart';
+import 'rapor.dart';
 
 final prefsProvider = Provider<SharedPreferences>(
   (ref) => throw StateError('Penyimpanan belum siap'),
@@ -95,6 +97,7 @@ class Entries extends StateNotifier<List<Entry>> {
       state = next;
       if (!quiet) afterWrite?.call();
       if (prefs.getBool(reminderPreference) == true) await syncDeviceReminders(prefs, next);
+      await updateHomeWidget(next);
     });
     _tail = operation.catchError((Object _) {});
     return operation;
@@ -154,6 +157,7 @@ Future<void> main() async {
     if (prefs.getBool(reminderPreference) == true) {
       await syncDeviceReminders(prefs, Entries.readStored(prefs));
     }
+    await updateHomeWidget(Entries.readStored(prefs));
   });
   runApp(
     ProviderScope(
@@ -274,11 +278,28 @@ class _RoomState extends ConsumerState<Room> {
     // Jam di layar cukup diperbarui tiap 30 detik; lebih jarang berarti lebih hemat baterai di HP kecil.
     timer = Timer.periodic(const Duration(seconds: 30), (_) { if (mounted) setState(() {}); });
     inboxNotifier.addListener(handleInbox);
-    lifecycle = AppLifecycleListener(onResume: applyActions);
+    lifecycle = AppLifecycleListener(onResume: () {
+      applyActions();
+      readPhotos();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       handleInbox();
       applyActions();
+      readPhotos();
     });
+  }
+
+  // Baca tulisan di foto lampiran supaya nota bisa dicari dari isinya. Jalan pelan-pelan,
+  // beberapa foto sekali buka, hanya saat sudah masuk akun.
+  Future<void> readPhotos() async {
+    if (widget.index != 0) return;
+    await readAttachmentPhotos(
+      entries: ref.read(entriesProvider),
+      sync: ref.read(syncProvider),
+      prefs: ref.read(prefsProvider),
+      put: (e) => ref.read(entriesProvider.notifier).put(e),
+      fresh: (id) => ref.read(entriesProvider).where((x) => x.id == id).firstOrNull,
+    );
   }
 
   // Tombol Selesai / Tunda di notifikasi, ditekan saat aplikasi tertutup.
@@ -905,6 +926,7 @@ class _RoomState extends ConsumerState<Room> {
                 ExitSettings(prefs: r.read(prefsProvider)),
               ]),
             )),
+        (Icons.insights_outlined, 'Rapor mingguan', 'Ringkasan minggu ini, bisa dibagikan', () => openRapor(context, ref.read(prefsProvider), ref.read(entriesProvider))),
         (Icons.lock_outline, 'Kunci aplikasi', 'Sidik jari atau kunci layar HP', () => openSetting('Kunci aplikasi', (r) => LockSettings(prefs: r.read(prefsProvider)))),
         (Icons.contact_phone_outlined, 'Kontak dan ulang tahun', 'WhatsApp Jundy, ulang tahunmu', () => openSetting('Kontak dan ulang tahun', (r) => PersonalSettings(prefs: r.read(prefsProvider)))),
         (Icons.send_outlined, 'Telegram dan kalender', 'Yang diatur dari web', () => openSetting(
@@ -1084,6 +1106,8 @@ class _RoomState extends ConsumerState<Room> {
               e.body,
               e.method,
               e.place ?? '',
+              // Tulisan di foto lampiran (dibaca HP), supaya nota bisa dicari dari isinya.
+              for (final a in e.attachments) '${a['text'] ?? ''}',
             ].join(' ').toLowerCase().contains(query.trim().toLowerCase()),
       ),
       _ => agenda,
@@ -1224,6 +1248,14 @@ class _RoomState extends ConsumerState<Room> {
                           Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(celebrate))),
                         if (widget.index == 0)
                           CareBanner(prefs: ref.read(prefsProvider), now: now, changed: () => setState(() {})),
+                        if (widget.index == 0)
+                          RaporBanner(
+                            prefs: ref.read(prefsProvider),
+                            now: now,
+                            onOpen: () => openRapor(context, ref.read(prefsProvider), ref.read(entriesProvider)).then((_) {
+                              if (mounted) setState(() {});
+                            }),
+                          ),
                         if (widget.index == 2)
                           TogetherSection(partner: ref.read(partnerProvider), addEntry: ref.read(entriesProvider.notifier).put),
                         if (due.isNotEmpty)

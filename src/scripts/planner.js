@@ -289,7 +289,7 @@ function collection(page){
     search=field.value;
     const query=search.trim().toLocaleLowerCase('id');
     const rows=items.filter(item=>(!selectedKind || kindOf(item)===selectedKind)
-      && [item.title,item.note,item.identity,item.method,item.place].join(' ').toLocaleLowerCase('id').includes(query));
+      && [item.title,item.note,item.identity,item.method,item.place,...(item.attachments||[]).map(a=>a.text||'')].join(' ').toLocaleLowerCase('id').includes(query));
     for(const chip of filters.children)chip.setAttribute('aria-pressed',String(chip.dataset.kind===selectedKind));
     reset.hidden=!search && !selectedKind;
     summary.textContent=rows.length+' titipan';

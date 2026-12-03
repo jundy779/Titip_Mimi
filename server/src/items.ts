@@ -14,7 +14,7 @@ export interface ItemData {
 }
 // Lampiran hanya menyimpan file_unique_id. file_id Telegram tetap di server (tabel telegram_files),
 // dan proksi media hanya melayani file yang tercatat milik pemilik yang sedang masuk.
-export interface Attachment { kind: 'photo' | 'video' | 'document'; id: string; name?: string; mime?: string; size?: number }
+export interface Attachment { kind: 'photo' | 'video' | 'document'; id: string; name?: string; mime?: string; size?: number; text?: string }
 export interface Change extends Partial<ItemData> { clientId: string; updatedAt: number; deleted?: boolean }
 export type Status = 'saved' | 'stale' | 'invalid';
 
@@ -60,6 +60,8 @@ export function clean(raw: Record<string, unknown>): ItemData | string {
       const name = str(a.name, 120); if (name) out.name = name;
       const mime = str(a.mime, 80); if (mime && /^[\w.+-]+\/[\w.+-]+$/.test(mime)) out.mime = mime;
       if (Number.isSafeInteger(a.size) && a.size >= 0) out.size = a.size;
+      // Tulisan yang dibaca HP dari foto (untuk dicari). Dipotong supaya titipan tetap kecil.
+      const text = str(a.text, 2000)?.replace(/\s+/g, ' ').trim(); if (text && a.kind === 'photo') out.text = text;
       return [out];
     });
     if (list.length) item.attachments = list;
@@ -72,7 +74,7 @@ export function clean(raw: Record<string, unknown>): ItemData | string {
   return item;
 }
 
-const searchText = (i: ItemData) => [i.title, i.note, i.identity, i.method, i.place, ...(i.attachments || []).map(a => a.name)].filter(Boolean).join(' ').toLocaleLowerCase('id');
+const searchText = (i: ItemData) => [i.title, i.note, i.identity, i.method, i.place, ...(i.attachments || []).flatMap(a => [a.name, a.text])].filter(Boolean).join(' ').toLocaleLowerCase('id');
 
 interface Row { client_id: string; kind: string; data: string; deleted: number; updated_at: number; seq: number }
 const toWire = (r: Row) => ({ ...JSON.parse(r.data), clientId: r.client_id, updatedAt: r.updated_at, deleted: r.deleted === 1, seq: r.seq });

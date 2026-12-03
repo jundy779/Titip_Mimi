@@ -544,7 +544,7 @@ class AttachmentList extends StatelessWidget {
     if (entry.attachments.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('${entry.attachments.length} lampiran${entry.fromTelegram ? ' · dari Telegram' : ''}'),
-      for (final a in entry.attachments)
+      for (final a in entry.attachments) ...[
         if (a['kind'] == 'photo' && sync.signedIn && a['id'] is String)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -566,6 +566,15 @@ class AttachmentList extends StatelessWidget {
             title: Text('${a['name'] ?? (a['kind'] == 'video' ? 'Video' : a['kind'] == 'photo' ? 'Foto' : 'Dokumen')}'),
             subtitle: Text(sync.signedIn ? 'Buka dari Telegram atau web.' : 'Sambungkan akun di Profil untuk melihat lampiran.'),
           ),
+        if (a['text'] case final String text when text.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              'Tulisan di foto: ${text.length > 120 ? '${text.substring(0, 119)}…' : text}',
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
+          ),
+      ],
     ]);
   }
 }

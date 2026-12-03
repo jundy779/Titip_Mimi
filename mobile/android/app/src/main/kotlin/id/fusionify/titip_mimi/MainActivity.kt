@@ -35,6 +35,10 @@ class MainActivity : FlutterFragmentActivity() {
                             }
                         } else result.success(MimiAlarm.prepare(this))
                     }
+                    "widget" -> {
+                        MimiWidget.save(this, call.arguments as? String ?: "{}")
+                        result.success(null)
+                    }
                     "live" -> {
                         @Suppress("UNCHECKED_CAST")
                         MimiAlarm.syncLive(this, (call.arguments as? List<Map<String, Any?>>) ?: emptyList())
@@ -99,6 +103,25 @@ class MainActivity : FlutterFragmentActivity() {
                         }.start()
                     }
                     "actions" -> result.success(MimiInbox.takeActions(this))
+                    // Bagikan gambar (rapor mingguan) lewat lembar bagikan Android.
+                    "shareImage" -> {
+                        val bytes = call.argument<ByteArray>("bytes")
+                        if (bytes == null || bytes.size > 8 * 1024 * 1024) result.error("inbox", "Gambar tidak valid", null)
+                        else {
+                            val dir = java.io.File(cacheDir, "bagikan").apply { mkdirs() }
+                            val file = java.io.File(dir, "rapor-mimi.png")
+                            file.writeBytes(bytes)
+                            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.bagikan", file)
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "image/png"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                call.argument<String>("text")?.let { putExtra(Intent.EXTRA_TEXT, it) }
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivity(Intent.createChooser(send, "Bagikan rapor Mimi"))
+                            result.success(true)
+                        }
+                    }
                     "lockAvailable" -> result.success((getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceSecure)
                     "unlock" -> unlock(result)
                     else -> result.notImplemented()

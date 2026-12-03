@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_ink">#FF402E39</color>
+    <color name="widget_soft">#FF705965</color>
+    <color name="widget_accent">#FF96395F</color>
+    <string name="widget_name">Mimi hari ini</string>
+    <string name="widget_desc">Agenda berikutnya dan tombol titip, ditemani Mimi.</string>
+</resources>
