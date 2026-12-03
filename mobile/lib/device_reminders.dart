@@ -216,9 +216,7 @@ Map<String, Object> homeWidgetData(List<Entry> entries, DateTime now) {
 Future<void> updateHomeWidget(List<Entry> entries) async {
   try {
     await reminderChannel.invokeMethod<void>('widget', jsonEncode(homeWidgetData(entries, DateTime.now())));
-  } on MissingPluginException {
-    // Bukan Android.
-  } on PlatformException {
-    // Widget tidak terpasang atau peluncur menolak; aplikasi tetap jalan.
+  } catch (_) {
+    // Bukan Android, widget tidak terpasang, atau peluncur menolak: aplikasi tetap jalan.
   }
 }

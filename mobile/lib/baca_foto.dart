@@ -44,7 +44,8 @@ Future<int> readAttachmentPhotos({
   required Entry? Function(String id) fresh,
   int limit = 4,
 }) async {
-  if (_running || !sync.signedIn) return 0;
+  // ML Kit hanya ada di HP; di uji dan perangkat lain dipakai pembaca palsu.
+  if (_running || !sync.signedIn || (PhotoReader.instance is DevicePhotoReader && !(Platform.isAndroid || Platform.isIOS))) return 0;
   _running = true;
   var found = 0;
   try {

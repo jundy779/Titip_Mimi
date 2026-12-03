@@ -97,7 +97,8 @@ class Entries extends StateNotifier<List<Entry>> {
       state = next;
       if (!quiet) afterWrite?.call();
       if (prefs.getBool(reminderPreference) == true) await syncDeviceReminders(prefs, next);
-      await updateHomeWidget(next);
+      // Tidak ditunggu: widget layar utama tidak boleh menahan penyimpanan titipan.
+      unawaited(updateHomeWidget(next));
     });
     _tail = operation.catchError((Object _) {});
     return operation;
@@ -157,7 +158,7 @@ Future<void> main() async {
     if (prefs.getBool(reminderPreference) == true) {
       await syncDeviceReminders(prefs, Entries.readStored(prefs));
     }
-    await updateHomeWidget(Entries.readStored(prefs));
+    unawaited(updateHomeWidget(Entries.readStored(prefs)));
   });
   runApp(
     ProviderScope(
