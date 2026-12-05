@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'device_reminders.dart' show storeReminderVia, syncDeviceReminders, reminderPreference;
 import 'entry.dart';
 import 'iqlima.dart' show parseLocalTime, stampOf;
 import 'jurnal.dart';
@@ -406,6 +407,14 @@ class MimiSync extends ChangeNotifier {
       } on ApiError catch (e) {
         if (e.status == 401) rethrow;
         // Server lama tanpa /v1/journal atau gangguan sesaat: titipan tetap tersinkron, catatan harian dicoba lagi nanti.
+      }
+      // Saluran pengingat dipilih di web atau HP: HP berhenti/mulai lagi menitipkan alarm agenda dan tagihan.
+      try {
+        if (await storeReminderVia(prefs, await _call('/v1/push')) && (prefs.getBool(reminderPreference) ?? false)) {
+          unawaited(syncDeviceReminders(prefs, _read()));
+        }
+      } on ApiError catch (e) {
+        if (e.status == 401) rethrow;
       }
       status = '';
     } on ApiError catch (e) {

@@ -6,6 +6,7 @@ import { TelegramRuntime } from './runtime';
 import { TelegramBot } from './bot';
 import { humanTime, inQuiet, quietEnds, toEpoch, wallNow } from './time';
 import { billsDue, billStillDue, billText } from '../bills';
+import { reminderVia } from '../reminder-via';
 
 // Pengingat terlambat lebih dari ini (misalnya server mati semalaman) tidak dikirim lagi,
 // supaya Iqlima tidak diserbu pengingat lama sekaligus.
@@ -95,7 +96,10 @@ export class Reminders implements OnModuleDestroy {
       const bill = c.occurrence.startsWith('bill|');
       const occ = item && user && !bill ? occurrenceOf(item, user.timezone) : null;
       const valid = bill ? billStillDue(item, c.occurrence.slice(5)) : !!item && !item.done && item.kind === 'agenda' && occ?.key === c.occurrence;
-      if (!link || !user || !item || !valid) {
+      // "HP dan browser saja": pengingat agenda dan tagihan tidak dikirim lewat Telegram.
+      const care = this.db.prepare('SELECT data FROM care_settings WHERE owner_id = ?').get(c.owner_id) as { data: string } | undefined;
+      const hpOnly = reminderVia(care ? JSON.parse(care.data) : null) === 'hp';
+      if (!link || !user || !item || !valid || hpOnly) {
         set(c, "status = 'skipped'"); tally.skipped++; continue;
       }
       if (inQuiet(now, user.timezone, user.quiet_start, user.quiet_end)) {

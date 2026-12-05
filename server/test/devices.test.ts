@@ -120,6 +120,8 @@ test('keluar dari satu perangkat dan dari semua perangkat lain', async () => {
 test('laporkan: perangkat dikeluarkan, tanda dilaporkan, kabar Telegram, dan berulang tetap aman', async () => {
   const hp = await login('cred-a', HP);
   ctx.db.prepare('INSERT INTO telegram_links (owner_id, tg_user_id, chat_id, linked_at) VALUES (?, ?, ?, ?)').run(ctx.ids['cred-a'], 777, 777, Date.now());
+  // Tes memakai jam sungguhan: matikan jam tenang supaya hasilnya tidak bergantung jam berapa tes dijalankan.
+  ctx.db.prepare('UPDATE users SET quiet_start = NULL, quiet_end = NULL WHERE id = ?').run(ctx.ids['cred-a']);
   const stranger = await login('cred-a', LAPTOP);
   // Kabar masuk baru sampai ke Telegram pemilik, tanpa token.
   await new Promise(r => setTimeout(r, 10));

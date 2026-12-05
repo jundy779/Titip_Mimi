@@ -144,11 +144,11 @@ Butuh sesi. Endpoint langganan datang dari browser dan hanya diterima untuk laya
 
 | Aksi | Permintaan | Respons |
 |---|---|---|
-| Status | `GET /v1/push` | `{ "publicKey": "<VAPID base64url>", "devices": 1, "care": { "water": true, "meal": true, "rest": true, "sleep": true }, "telegramFirst": false, "telegram": true }` (`care` `null` bila belum pernah dikirim; `telegram` = akun sudah menautkan Telegram) |
+| Status | `GET /v1/push` | `{ "publicKey": "<VAPID base64url>", "devices": 1, "care": { "water": true, "meal": true, "rest": true, "sleep": true }, "telegramFirst": false, "via": "semua", "telegram": true }` (`care` `null` bila belum pernah dikirim; `telegram` = akun sudah menautkan Telegram; `via` = saluran pengingat agenda dan tagihan, lihat di bawah; `telegramFirst` tetap dikirim untuk klien lama dan sama dengan `via == "telegram"`) |
 | Daftar | `POST /v1/push/subscribe` `{ "subscription": <PushSubscription.toJSON()>, "label": "Chrome di Android" }` | Status seperti di atas. Ulang aman. |
 | Cabut | `POST /v1/push/unsubscribe` `{ "endpoint": "https://fcm.googleapis.com/…" }` | `204`. Hanya milik sendiri. |
 | Jaga diri | `POST /v1/push/care` `{ "water": true, "meal": false, "rest": true, "sleep": true }` | Pilihan tersimpan (kolom lain dibuang, selain `true` = mati) |
-| Cukup lewat Telegram | `POST /v1/push/options` `{ "telegramFirst": true }` | Status seperti di atas. Selain `true` = mati. Pilihan jaga diri tidak ikut berubah. |
+| Saluran pengingat | `POST /v1/push/options` `{ "via": "semua" \| "hp" \| "telegram" }` | Status seperti di atas. Nilai lain jatuh ke `"semua"`. Klien lama yang mengirim `{ "telegramFirst": true }` dibaca sebagai `"telegram"`. Pilihan jaga diri tidak ikut berubah, dan mengubah jaga diri tidak menghapus pilihan ini. |
 | Tes | `POST /v1/push/test` | `{ "ok": true, "devices": 1 }`, atau `404 no_device` |
 | Tombol notifikasi | `POST /v1/push/action` `{ "t": "<token dari notifikasi>", "action": "done" \| "snooze" }` | `{ "ok": true, "message": "Selesai ♡ Mimi bangga" }`. Tanpa sesi: token HMAC berlaku 48 jam untuk satu titipan dan satu kejadian. Tetap butuh `X-Mimi: 1`. |
 
@@ -161,7 +161,15 @@ Butuh sesi. Endpoint langganan datang dari browser dan hanya diterima untuk laya
 
 `type` juga `care` (tag `water-09:00`, sama dengan notifikasi dari halaman sehingga tidak dobel) dan `test`. Service worker tidak menampilkan agenda atau jaga diri kalau Ruang Iqlima sedang dibuka dan dilihat.
 
-**Aturan kirim.** Sama dengan Telegram: periksa ulang pemilik, selesai, dan jadwal tepat sebelum kirim; satu kejadian sekali; jam tenang menunda agenda sampai jam tenang selesai, sedangkan jaga diri yang jatuh di jam tenang dilewati. Gagal sementara (5xx, 429, jaringan) dicoba lagi 1/5/15/60 menit, maksimal 5 kali. Pengguna yang juga menautkan Telegram menerima keduanya, kecuali `telegramFirst` aktif: selama Telegram masih tertaut, push agenda dan jaga diri dilewati (dicatat `error = 'telegram'` di `push_deliveries`, tidak dicoba lagi). Kalau Telegram belum atau tidak lagi tertaut, push tetap dikirim walau pilihan ini aktif. Tes push selalu terkirim.
+**Aturan kirim.** Sama dengan Telegram: periksa ulang pemilik, selesai, dan jadwal tepat sebelum kirim; satu kejadian sekali; jam tenang menunda agenda sampai jam tenang selesai, sedangkan jaga diri yang jatuh di jam tenang dilewati. Gagal sementara (5xx, 429, jaringan) dicoba lagi 1/5/15/60 menit, maksimal 5 kali. Saluran pengingat agenda dan tagihan (`via`, satu nilai per akun di `care_settings.data`, dipakai web, aplikasi HP, dan Telegram):
+
+| `via` | Web Push | Telegram | Alarm aplikasi HP |
+| --- | --- | --- | --- |
+| `semua` (bawaan) | dikirim | dikirim | dititipkan |
+| `hp` | dikirim | agenda dan tagihan dilewati (`status = 'skipped'`) | dititipkan |
+| `telegram` | agenda dan tagihan dilewati selama Telegram tertaut (`error = 'telegram'`) | dikirim | agenda dan tagihan tidak dititipkan selama Telegram tertaut |
+
+Jaga diri tidak punya jalur Telegram, jadi selalu lewat push dan alarm HP apa pun pilihannya. Kalau Telegram belum atau tidak lagi tertaut, pilihan `telegram` tidak berlaku dan push serta alarm HP kembali mengingatkan, supaya pengingat tidak hilang. Aplikasi HP membaca `GET /v1/push` setiap sinkron, jadi pilihan dari web ikut berlaku di HP pada sinkron berikutnya. Tes push selalu terkirim.
 
 | Status | `code` | Arti |
 |---|---|---|

@@ -886,6 +886,11 @@ class _RoomState extends ConsumerState<Room> {
         card: false,
         (r) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           DeviceReminderSettings(prefs: r.read(prefsProvider), entries: r.watch(entriesProvider)),
+          if (r.read(syncProvider).signedIn) ...[
+            const SizedBox(height: 12),
+            settingCard(ReminderViaSettings(prefs: r.read(prefsProvider), call: r.read(syncProvider).call,
+                signedIn: true, changed: resyncReminders)),
+          ],
           const SizedBox(height: 12),
           settingCard(CareSettings(prefs: r.read(prefsProvider), changed: resyncReminders)),
           const SizedBox(height: 12),

@@ -880,9 +880,12 @@ dialog #form > .row:last-child, .iqlima-dialog .row:last-child {
 .app-out { margin:.5rem 0; padding:.6rem .75rem; border-radius:var(--mimi-radius-field); background:var(--mimi-surface); border:1px dashed var(--line); overflow-wrap:anywhere; }
 .app-out b { overflow-wrap:anywhere; }
 .app-out .app-code { font-size:1.25rem; letter-spacing:.1em; font-family:ui-monospace,monospace; }
-.push-tg { display:flex; gap:.5rem; align-items:flex-start; margin:.4rem 0; }
+.push-tg { display:grid; gap:.35rem; margin:.6rem 0; padding:.7rem .8rem; border:1px solid var(--line); border-radius:var(--mimi-radius-field); }
 .push-tg[hidden] { display:none; }
-.push-tg input { width:1.3rem; height:1.3rem; margin-top:.15rem; flex:none; }
+.push-tg legend { padding:0 .3rem; font-weight:600; }
+.push-via { display:flex; gap:.6rem; align-items:center; min-height:44px; margin:0; cursor:pointer; }
+.push-via input { width:1.2rem; height:1.2rem; margin:0; padding:0; flex:none; accent-color:var(--mimi-primary); }
+.push-via-hint { margin:.2rem 0 0; font-size:.85rem; color:var(--mimi-on-surface-variant); }
 
 /* Hari Ini ringkas: muat satu layar HP. Fitur harian dibuka sebagai lembar, tidak ditumpuk. */
 /* Layar lebar: sapaan di kiri, Sekarang dan ubin di kanan, pintasan titip satu baris penuh di bawah

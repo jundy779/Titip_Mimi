@@ -19,7 +19,8 @@ Future<void> syncDeviceReminders(SharedPreferences prefs, List<Entry> entries) {
     // Agenda dan jaga diri (minum, makan, istirahat, tidur) dititipkan ke HP bersama,
     // diurutkan menurut waktu. iOS hanya menyimpan 64 notifikasi tertunda, jadi Mimi titip 60.
     final due = enabled
-        ? reminderTimes(entries, readCareSettings(prefs.getString(careSettingsKey)), readQuiet(prefs.getString(quietKey)), now)
+        ? reminderTimes(entries, readCareSettings(prefs.getString(careSettingsKey)), readQuiet(prefs.getString(quietKey)), now,
+            telegramOnly: telegramOnly(prefs))
         : <String, DateTime>{};
     final soonest = due.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
     final chosen = soonest.take(60).toList();
@@ -72,16 +73,125 @@ const quietKey = 'quiet_hours';
 /// Waktu notifikasi yang dititipkan ke HP. Aturannya sama dengan Telegram dan Web Push di server:
 /// agenda yang jatuh di jam tenang ditahan sampai jam tenang selesai (waktu agendanya sendiri
 /// tidak berubah), jaga diri di jam tenang dilewati.
-Map<String, DateTime> reminderTimes(List<Entry> entries, Map<String, bool> care, ({int? start, int? end}) quiet, DateTime now) {
+/// Bila Iqlima memilih "Telegram saja" (dan Telegram memang tersambung), agenda dan tagihan
+/// tidak dititipkan ke HP supaya tidak dobel. Jaga diri tetap di HP karena Telegram tidak mengirimnya.
+Map<String, DateTime> reminderTimes(List<Entry> entries, Map<String, bool> care, ({int? start, int? end}) quiet, DateTime now,
+    {bool telegramOnly = false}) {
   DateTime shift(DateTime t) => inQuiet(t, quiet.start, quiet.end) ? quietEnds(t, quiet.end!) : t;
   return {
-    for (final e in entries)
-      if (!e.done && e.due?.isAfter(now) == true) e.id: shift(e.due!),
+    if (!telegramOnly)
+      for (final e in entries)
+        if (!e.done && e.due?.isAfter(now) == true) e.id: shift(e.due!),
     for (final c in careSchedule(care, now).entries)
       if (!inQuiet(c.value, quiet.start, quiet.end)) c.key: c.value,
     // Tagihan langganan: 09.00 tiga hari sebelumnya dan pada harinya, digeser bila jam tenang.
-    for (final b in billReminders(entries, now).entries) b.key: shift(b.value),
+    if (!telegramOnly)
+      for (final b in billReminders(entries, now).entries) b.key: shift(b.value),
   };
+}
+
+// ---------- Saluran pengingat (sama dengan web, disimpan di server) ----------
+const reminderViaKey = 'reminder_via';
+const telegramLinkedKey = 'telegram_linked';
+const reminderVias = ['semua', 'hp', 'telegram'];
+
+String readReminderVia(SharedPreferences prefs) {
+  final v = prefs.getString(reminderViaKey);
+  return reminderVias.contains(v) ? v! : 'semua';
+}
+
+/// Agenda dan tagihan hanya lewat Telegram. Bila Telegram terputus, HP kembali mengingatkan.
+bool telegramOnly(SharedPreferences prefs) => readReminderVia(prefs) == 'telegram' && (prefs.getBool(telegramLinkedKey) ?? false);
+
+/// Simpan pilihan dari jawaban GET/POST /v1/push. Mengembalikan true bila ada yang berubah.
+Future<bool> storeReminderVia(SharedPreferences prefs, Map<String, dynamic> status) async {
+  final raw = status['via'];
+  final via = raw is String && reminderVias.contains(raw) ? raw : (status['telegramFirst'] == true ? 'telegram' : 'semua');
+  final linked = status['telegram'] == true;
+  final changed = readReminderVia(prefs) != via || (prefs.getBool(telegramLinkedKey) ?? false) != linked;
+  await prefs.setString(reminderViaKey, via);
+  await prefs.setBool(telegramLinkedKey, linked);
+  return changed;
+}
+
+typedef ApiCall = Future<Map<String, dynamic>> Function(String path, [Map<String, dynamic>? body]);
+
+class ReminderViaSettings extends StatefulWidget {
+  const ReminderViaSettings({super.key, required this.prefs, required this.call, required this.signedIn, required this.changed});
+  final SharedPreferences prefs;
+  final ApiCall call;
+  final bool signedIn;
+  final VoidCallback changed;
+  @override
+  State<ReminderViaSettings> createState() => _ReminderViaSettingsState();
+}
+
+class _ReminderViaSettingsState extends State<ReminderViaSettings> {
+  static const labels = {
+    'semua': ('HP, browser, dan Telegram', 'Semua saluran ikut mengingatkan.'),
+    'hp': ('HP dan browser saja', 'Telegram tidak mengirim pengingat agenda dan tagihan.'),
+    'telegram': ('Telegram saja', 'HP dan browser diam untuk agenda dan tagihan.'),
+  };
+  String note = '';
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.signedIn) pull();
+  }
+
+  Future<void> pull() async {
+    try {
+      if (await storeReminderVia(widget.prefs, await widget.call('/v1/push'))) widget.changed();
+      if (mounted) setState(() {});
+    } catch (_) {
+      // Tetap pakai yang tersimpan di HP.
+    }
+  }
+
+  Future<void> choose(String via) async {
+    setState(() { busy = true; note = ''; });
+    try {
+      await storeReminderVia(widget.prefs, await widget.call('/v1/push/options', {'via': via}));
+      widget.changed();
+      note = via == 'telegram'
+          ? 'Oke, agenda dan tagihan cukup lewat Telegram ♡'
+          : via == 'hp' ? 'Oke, Telegram tidak ikut mengingatkan agenda dan tagihan ♡' : 'Pengingat datang di semua tempat.';
+    } catch (_) {
+      note = 'Belum tersimpan. Cek internet, lalu coba lagi, ya.';
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.signedIn) return const SizedBox.shrink();
+    final linked = widget.prefs.getBool(telegramLinkedKey) ?? false;
+    final via = readReminderVia(widget.prefs);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Pengingat agenda dan tagihan lewat', style: Theme.of(context).textTheme.titleSmall),
+      if (!linked)
+        const Padding(
+          padding: EdgeInsets.only(top: 4),
+          child: Text('Telegram belum tersambung, jadi pengingat datang lewat HP dan browser. Pilihan ini muncul setelah Telegram tersambung.'),
+        )
+      else ...[
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          for (final v in reminderVias)
+            ChoiceChip(
+              label: Text(labels[v]!.$1),
+              selected: via == v,
+              onSelected: busy ? null : (_) { if (via != v) choose(v); },
+            ),
+        ]),
+        Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(labels[via]!.$2)),
+        const Text('Jaga diri (minum, makan, istirahat) tetap lewat HP. Pilihan ini juga berlaku di web.'),
+      ],
+      if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(note)),
+    ]);
+  }
 }
 
 class DeviceReminderSettings extends StatefulWidget {

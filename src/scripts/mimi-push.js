@@ -65,6 +65,17 @@ export function createPush({ sync, notify }) {
     busy = false; render();
   }
 
+  const reminderVias = [
+    ['semua', 'HP, browser, dan Telegram'],
+    ['hp', 'HP dan browser saja'],
+    ['telegram', 'Telegram saja'],
+  ];
+  const viaNotes = {
+    semua: 'Pengingat datang di HP, browser, dan Telegram.',
+    hp: 'Oke, Telegram tidak ikut mengingatkan agenda dan tagihan ♡',
+    telegram: 'Oke, pengingat agenda dan tagihan cukup lewat Telegram ♡',
+  };
+
   function render() {
     for (const box of views) {
       if (!box.isConnected) { views.delete(box); continue; }
@@ -81,10 +92,11 @@ export function createPush({ sync, notify }) {
       toggle.textContent = info.here ? 'Matikan di perangkat ini' : 'Aktifkan walau web ditutup';
       toggle.className = info.here ? 'quiet' : 'primary';
       test.hidden = !info.here; test.disabled = busy;
-      // Telegram juga tersambung: Iqlima yang memilih, dobel atau cukup satu.
-      tg.hidden = !(info.here && info.telegram);
-      tg.querySelector('input').checked = Boolean(info.telegramFirst);
-      tg.querySelector('input').disabled = busy;
+      // Telegram juga tersambung: Iqlima yang memilih saluran supaya pengingat tidak dobel.
+      // Pilihan ini disimpan di server, jadi aplikasi HP ikut memakainya.
+      tg.hidden = !info.telegram;
+      const via = info.via || (info.telegramFirst ? 'telegram' : 'semua');
+      for (const input of tg.querySelectorAll('input')) { input.checked = input.value === via; input.disabled = busy; }
     }
   }
 
@@ -95,11 +107,21 @@ export function createPush({ sync, notify }) {
       make('div', '', 'push-actions'),
       Object.assign(make('p', '', 'muted push-note'), { role: 'status' }),
     );
-    const tg = make('label', '', 'push-tg');
+    const tg = make('fieldset', '', 'push-tg');
     tg.dataset.pushTg = '';
-    const tgBox = Object.assign(document.createElement('input'), { type: 'checkbox' });
-    tg.append(tgBox, make('span', 'Telegram juga tersambung: cukup lewat Telegram saja, supaya pengingat tidak datang dua kali'));
-    tgBox.onchange = () => act(async () => { info = { ...(await sync.call('/v1/push/options', { telegramFirst: tgBox.checked })), here: info?.here }; note = tgBox.checked ? 'Oke, pengingat cukup lewat Telegram ♡' : 'Pengingat datang lewat Telegram dan notifikasi.'; });
+    tg.append(make('legend', 'Pengingat agenda dan tagihan lewat'));
+    const name = 'push-via-' + Math.random().toString(36).slice(2, 8);
+    for (const [value, label] of reminderVias) {
+      const row = make('label', '', 'push-via');
+      const input = Object.assign(document.createElement('input'), { type: 'radio', name, value });
+      input.onchange = () => input.checked && act(async () => {
+        info = { ...(await sync.call('/v1/push/options', { via: value })), here: info?.here };
+        note = viaNotes[value];
+      });
+      row.append(input, make('span', label));
+      tg.append(row);
+    }
+    tg.append(make('p', 'Jaga diri (minum, makan, istirahat) tetap lewat HP dan browser. Pilihan ini juga dipakai aplikasi HP.', 'muted push-via-hint'));
     box.insertBefore(tg, box.children[3]);
     const [status, actions, out] = [box.children[1], box.children[2], box.children[4]];
     status.dataset.pushStatus = ''; out.dataset.pushNote = '';

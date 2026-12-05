@@ -508,3 +508,13 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Dinding bangga, catatan lega, cek sebelum keluar, dan To-Do harian kini ikut sinkron (migrasi 9, `/v1/journal`). Rapor mingguan di web dan HP menghitung dari data yang sama.
 - Pertama kali tersambung, isi lokal digabung dengan isi server (tidak ada yang tertimpa). Kemenangan yang dihapus di satu perangkat tidak muncul lagi dari perangkat lain.
 - Hasil: server 93 tes (termasuk dua pemilik dan batas kunci), web 54 tes, Flutter `jurnal_test.dart` di CI.
+
+## 6 Desember 2026: saluran pengingat tanpa dobel
+
+- Pilihan "Pengingat agenda dan tagihan lewat": HP, browser, dan Telegram (bawaan) / HP dan browser saja / Telegram saja. Disimpan di akun (`via` di `/v1/push`), jadi pilihan dari web berlaku di HP pada sinkron berikutnya, dan sebaliknya.
+- Telegram saja: push browser dan alarm HP diam untuk agenda dan tagihan selama Telegram tertaut. Telegram terputus berarti HP dan browser kembali mengingatkan. Jaga diri tetap lewat HP dan browser karena Telegram tidak mengirimnya (sebelumnya pilihan lama ikut membungkam jaga diri).
+- HP dan browser saja: Telegram melewati agenda dan tagihan.
+- Hasil: server 95 tes (termasuk dua pemilik, data lama `telegramFirst`, nilai asing), web 54 tes, Flutter `saluran_test.dart` di CI.
+- Dicek di Chrome terhadap server uji dengan Telegram tiruan tertaut: pilihan muncul di Profil > Pengingat dan jam tenang (1400 px dan 400 px), memilih Telegram saja tersimpan di server, sesi lain akun yang sama langsung menampilkan pilihan itu. Tidak ada error JavaScript.
+- Perbaikan tes: dua tes server (kabar laporkan perangkat, kapsul waktu) gagal bila dijalankan antara 22.00 dan 06.00 WIB karena jam tenang bawaan ikut menahan kabar Telegram. Tes kini mematikan jam tenang lebih dulu.
+- Belum dicek di HP sungguhan: alarm agenda benar-benar berhenti setelah memilih Telegram saja.

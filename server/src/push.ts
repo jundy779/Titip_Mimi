@@ -13,6 +13,7 @@ import { ItemData, Items } from './items';
 import { TelegramBot } from './telegram/bot';
 import { humanTime, inQuiet, quietEnds, wallNow } from './telegram/time';
 import { occurrenceOf } from './telegram/reminders';
+import { ReminderVia, reminderVia, VIAS } from './reminder-via';
 import { billsDue, billStillDue, billText } from './bills';
 
 export interface PushSubscriptionData { endpoint: string; keys: { p256dh: string; auth: string } }
@@ -115,7 +116,8 @@ export class Push implements OnModuleDestroy {
   status(owner: string) {
     const devices = (this.db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE owner_id = ?').get(owner) as { n: number }).n;
     const telegram = Boolean(this.db.prepare('SELECT 1 FROM telegram_links WHERE owner_id = ?').get(owner));
-    return { publicKey: this.vapid().publicKey, devices, care: this.care(owner), telegramFirst: this.telegramFirst(owner), telegram };
+    const via = this.via(owner);
+    return { publicKey: this.vapid().publicKey, devices, care: this.care(owner), telegramFirst: via === 'telegram', via, telegram };
   }
   subscribe(owner: string, body: { subscription?: unknown; label?: unknown }, now = Date.now()) {
     const sub = cleanSubscription(body?.subscription);
@@ -139,11 +141,11 @@ export class Push implements OnModuleDestroy {
     const id = createHash('sha256').update(href).digest('base64url');
     this.db.prepare('DELETE FROM push_subscriptions WHERE id = ? AND owner_id = ?').run(id, owner);
   }
-  private raw(owner: string): Record<string, boolean> | null {
+  private raw(owner: string): Record<string, boolean | string> | null {
     const row = this.db.prepare('SELECT data FROM care_settings WHERE owner_id = ?').get(owner) as { data: string } | undefined;
     return row ? JSON.parse(row.data) : null;
   }
-  private write(owner: string, data: Record<string, boolean>, now: number) {
+  private write(owner: string, data: Record<string, boolean | string>, now: number) {
     this.db.prepare('INSERT INTO care_settings (owner_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(owner_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').run(owner, JSON.stringify(data), now);
   }
   care(owner: string): Record<string, boolean> | null {
@@ -154,14 +156,19 @@ export class Push implements OnModuleDestroy {
   saveCare(owner: string, body: Record<string, unknown>, now = Date.now()) {
     const data: Record<string, boolean> = {};
     for (const k of Object.keys(careKinds)) data[k] = body?.[k] === true;
-    this.write(owner, { ...data, telegramFirst: this.telegramFirst(owner) }, now);
+    const raw = this.raw(owner) || {};
+    this.write(owner, { ...data, ...(typeof raw.via === 'string' ? { via: raw.via } : {}), telegramFirst: this.telegramFirst(owner) }, now);
     return data;
   }
-  // Pilihan Iqlima: kalau Telegram tersambung, pengingat cukup lewat Telegram (tidak dobel).
-  telegramFirst(owner: string) { return this.raw(owner)?.telegramFirst === true; }
+  // Pengingat agenda dan tagihan lewat mana (dipakai web, HP, dan Telegram supaya tidak dobel):
+  // 'semua' = HP, browser, dan Telegram; 'hp' = HP dan browser saja; 'telegram' = Telegram saja.
+  // Pilihan lama `telegramFirst` dibaca sebagai 'telegram'.
+  via(owner: string): ReminderVia { return reminderVia(this.raw(owner)); }
+  telegramFirst(owner: string) { return this.via(owner) === 'telegram'; }
   saveOptions(owner: string, body: Record<string, unknown>, now = Date.now()) {
     const raw = this.raw(owner) || {};
-    this.write(owner, { ...raw, telegramFirst: body?.telegramFirst === true }, now);
+    const via: ReminderVia = VIAS.includes(body?.via as ReminderVia) ? body.via as ReminderVia : body?.telegramFirst === true ? 'telegram' : 'semua';
+    this.write(owner, { ...raw, via, telegramFirst: via === 'telegram' }, now);
     return this.status(owner);
   }
 
@@ -266,7 +273,8 @@ export class Push implements OnModuleDestroy {
       const msg = user ? this.message(c, user.timezone, now) : null;
       const subs = this.db.prepare('SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE owner_id = ?').all(c.owner_id) as SubRow[];
       if (!user || !msg || !subs.length) { set(c, "status = 'skipped'"); tally.skipped++; continue; }
-      if (this.telegramFirst(c.owner_id) && this.db.prepare('SELECT 1 FROM telegram_links WHERE owner_id = ?').get(c.owner_id)) {
+      // "Telegram saja": agenda dan tagihan tidak dikirim ke browser selama Telegram tersambung. Jaga diri tetap dikirim.
+      if (msg.type !== 'care' && this.telegramFirst(c.owner_id) && this.db.prepare('SELECT 1 FROM telegram_links WHERE owner_id = ?').get(c.owner_id)) {
         set(c, "status = 'skipped', error = 'telegram'"); tally.skipped++; continue;
       }
       if (inQuiet(now, user.timezone, user.quiet_start, user.quiet_end)) {

@@ -276,6 +276,35 @@ test('pilihan "cukup lewat Telegram": push dilewati hanya bila Telegram benar-be
   assert.equal((await ctx.push.tick(wib('12:00'))).sent, 1);
 });
 
+test('saluran pengingat: semua, HP saja, Telegram saja; jaga diri tetap lewat browser; pemilik lain tidak ikut', async () => {
+  await ctx.http.post('/v1/push/subscribe').set(as(ctx.a)).send({ subscription: device('a') });
+  await ctx.http.post('/v1/push/subscribe').set(as(ctx.b)).send({ subscription: device('b') });
+  assert.equal((await ctx.http.get('/v1/push').set(as(ctx.a))).body.via, 'semua', 'bawaan');
+  // Nilai asing jatuh ke "semua", bukan ke pilihan yang menyembunyikan pengingat.
+  assert.equal((await ctx.http.post('/v1/push/options').set(as(ctx.a)).send({ via: 'merpati' })).body.via, 'semua');
+  ctx.db.prepare('INSERT INTO telegram_links (owner_id, tg_user_id, chat_id, linked_at) VALUES (?, 101, 101, ?)').run(ctx.ids['cred-a'], Date.now());
+  const tg = await ctx.http.post('/v1/push/options').set(as(ctx.a)).send({ via: 'telegram' });
+  assert.equal(tg.body.via, 'telegram'); assert.equal(tg.body.telegramFirst, true);
+  assert.equal((await ctx.http.get('/v1/push').set(as(ctx.b))).body.via, 'semua', 'pilihan Iqlima tidak menular ke Jundy');
+  await agenda(ctx.a, 'via-tg-01', '2026-12-01T10:00');
+  await agenda(ctx.b, 'via-tg-02', '2026-12-01T10:00');
+  const r = await ctx.push.tick(wib('10:00'));
+  assert.equal(r.skipped, 1); assert.equal(r.sent, 1);
+  // Jaga diri tidak punya jalur Telegram, jadi tetap dikirim ke browser.
+  await ctx.http.post('/v1/push/care').set(as(ctx.a)).send({ water: true, meal: false, rest: false, sleep: false });
+  assert.equal((await ctx.http.get('/v1/push').set(as(ctx.a))).body.via, 'telegram', 'ubah jaga diri tidak menghapus pilihan');
+  assert.equal((await ctx.push.tick(wib('09:10', '2026-12-02'))).sent, 1);
+  // HP saja: browser tetap dapat.
+  assert.equal((await ctx.http.post('/v1/push/options').set(as(ctx.a)).send({ via: 'hp' })).body.via, 'hp');
+  await agenda(ctx.a, 'via-hp-01', '2026-12-02T13:00');
+  const before = sent.length;
+  await ctx.push.tick(wib('13:00', '2026-12-02'));
+  assert.deepEqual(sent.slice(before).map(x => x.msg.type).sort(), ['agenda', 'care'], 'agenda dan minum air jam 13.00');
+  // Data lama yang hanya punya telegramFirst tetap dibaca sebagai "telegram".
+  ctx.db.prepare('UPDATE care_settings SET data = ? WHERE owner_id = ?').run(JSON.stringify({ telegramFirst: true }), ctx.ids['cred-a']);
+  assert.equal((await ctx.http.get('/v1/push').set(as(ctx.a))).body.via, 'telegram');
+});
+
 const account = (token: string, clientId: string, bill: Record<string, unknown>) =>
   ctx.http.post('/v1/sync').set(as(token)).send({ changes: [{ clientId, kind: 'account', title: 'Netflix', identity: 'iqlima.uji@contoh.id', method: 'Google', note: '', time: '', done: false, updatedAt: Date.now(), ...bill }], since: 0 });
 

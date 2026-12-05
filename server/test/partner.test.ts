@@ -177,6 +177,8 @@ test('kapsul waktu: isi tidak sampai ke penerima sebelum waktunya, kabar dikirim
   await pair();
   // Hubungkan Telegram penerima (Iqlima = a) supaya kabar bisa dicek.
   ctx.db.prepare('INSERT INTO telegram_links (owner_id, tg_user_id, chat_id, linked_at) VALUES (?, ?, ?, ?)').run(ctx.ids['cred-a'], 777, 777, Date.now());
+  // Tes memakai jam sungguhan: matikan jam tenang supaya hasilnya tidak bergantung jam berapa tes dijalankan.
+  ctx.db.prepare('UPDATE users SET quiet_start = NULL, quiet_end = NULL WHERE id = ?').run(ctx.ids['cred-a']);
   const openAt = new Date(Date.now() + 3 * 86_400_000).toISOString();
   const s = await ctx.http.post('/v1/partner/letters').set(as(ctx.b)).send({ body: 'Selamat ulang tahun, sayang ♡', sticker: '🌸', openAt });
   assert.equal(s.status, 201, JSON.stringify(s.body));

@@ -682,3 +682,20 @@ test('tagihan langganan lewat Telegram: sekali, menghormati jam tenang, hanya ke
   assert.match(ctx.tg.last().text, /iCloud ditagih hari ini/);
   assert.equal(ctx.tg.sent('sendMessage').filter(s => s.params.chat_id === TG_B).length, 0, 'Jundy tidak menerima apa pun');
 });
+
+test('saluran "HP saja": agenda dan tagihan tidak dikirim lewat Telegram, pemilik lain tetap dapat', async () => {
+  await linkBoth();
+  await ctx.http.post('/v1/push/options').set(auth(ctx.a)).send({ via: 'hp' });
+  const at = (d: string, hm: string) => toEpoch(`${d}T${hm}`, 'Asia/Jakarta')!;
+  const agendaOf = (token: string, clientId: string) => ctx.http.post('/v1/sync').set(auth(token)).send({ changes: [{ clientId, kind: 'agenda', title: 'Kelas pagi', note: '', time: '2026-12-01T10:00', done: false, updatedAt: Date.now() }], since: 0 });
+  await agendaOf(ctx.a, 'hp-saja-01');
+  await agendaOf(ctx.b, 'hp-saja-02');
+  const r = await ctx.reminders.tick(at('2026-12-01', '10:00'));
+  assert.equal(r.sent, 1); assert.equal(r.skipped, 1);
+  assert.equal(ctx.tg.sent('sendMessage').filter(s => s.params.chat_id === TG_A).length, 0, 'Iqlima memilih HP saja');
+  // Kembali ke "semua": kejadian berikutnya dikirim lagi.
+  await ctx.http.post('/v1/push/options').set(auth(ctx.a)).send({ via: 'semua' });
+  await ctx.http.post('/v1/sync').set(auth(ctx.a)).send({ changes: [{ clientId: 'hp-saja-03', kind: 'agenda', title: 'Kelas siang', note: '', time: '2026-12-01T13:00', done: false, updatedAt: Date.now() }], since: 0 });
+  assert.equal((await ctx.reminders.tick(at('2026-12-01', '13:00'))).sent, 1);
+  assert.equal(ctx.tg.last().chat_id, TG_A);
+});
