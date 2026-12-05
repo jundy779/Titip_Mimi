@@ -1,0 +1,85 @@
+import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Injectable, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { DB, Db } from './db';
+import { AuthGuard, AuthedRequest } from './auth';
+
+// Sinkron catatan harian antara web dan HP. Kuncinya sama persis dengan kunci penyimpanan lokal
+// di kedua aplikasi. Dua jenis dokumen:
+// - daftar (dinding bangga, catatan lega): digabung per entri, entri yang dihapus diingat
+//   supaya tidak muncul lagi dari perangkat yang belum tahu;
+// - utuh (cek sebelum keluar, To-Do harian): yang terakhir diubah menang.
+// Semua baris dikunci ke pemilik sesi. Pasangan tidak pernah membaca jurnal orang lain.
+export const LIST_KEYS: Record<string, { cap: number; id: (e: Record<string, unknown>) => string }> = {
+  'mimi-wins-v1': { cap: 500, id: e => `${e.at}|${e.kind ?? ''}|${e.ref ?? ''}` },
+  'mimi-lega-v1': { cap: 300, id: e => String(e.at) },
+};
+const WHOLE = /^(mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$/;
+export const journalKey = (k: unknown): k is string => typeof k === 'string' && (k in LIST_KEYS || WHOLE.test(k));
+const MAX_BYTES = 200_000;
+const MAX_DOCS = 3000;
+const MAX_TOMBSTONES = 1000;
+
+interface Change { key: string; data: unknown; updatedAt: number; removed?: unknown }
+const bad = (message: string) => new BadRequestException({ code: 'bad_journal', message });
+
+@Injectable()
+export class Journal {
+  constructor(@Inject(DB) private db: Db) {}
+
+  pull(ownerId: string, since: number) {
+    const rows = this.db.prepare('SELECT key, data, updated_at, seq FROM journal WHERE owner_id = ? AND seq > ? ORDER BY seq LIMIT 500')
+      .all(ownerId, since) as { key: string; data: string; updated_at: number; seq: number }[];
+    const cursor = rows.length ? rows[rows.length - 1].seq : since;
+    return { docs: rows.map(r => ({ key: r.key, data: JSON.parse(r.data), updatedAt: r.updated_at })), cursor, more: rows.length === 500 };
+  }
+
+  push(ownerId: string, changes: unknown, now = Date.now()) {
+    if (!Array.isArray(changes) || changes.length > 100) throw bad('Kirim paling banyak 100 catatan sekaligus.');
+    const out: { key: string; data: unknown; updatedAt: number }[] = [];
+    this.db.transaction(() => {
+      for (const raw of changes as Change[]) {
+        if (!raw || !journalKey(raw.key)) throw bad('Kunci catatan tidak dikenal.');
+        const text = JSON.stringify(raw.data ?? null);
+        if (text.length > MAX_BYTES) throw bad('Catatan terlalu besar.');
+        const at = Number.isSafeInteger(raw.updatedAt) && raw.updatedAt > 0 ? Math.min(raw.updatedAt, now + 60000) : now;
+        const row = this.db.prepare('SELECT data, removed, updated_at FROM journal WHERE owner_id = ? AND key = ?').get(ownerId, raw.key) as { data: string; removed: string; updated_at: number } | undefined;
+        if (!row && (this.db.prepare('SELECT COUNT(*) n FROM journal WHERE owner_id = ?').get(ownerId) as { n: number }).n >= MAX_DOCS) throw bad('Catatan harian sudah terlalu banyak.');
+        let data: unknown, removed: string[] = row ? JSON.parse(row.removed) : [], updatedAt = row?.updated_at ?? 0;
+        const list = LIST_KEYS[raw.key];
+        if (list) {
+          if (!Array.isArray(raw.data)) throw bad('Catatan ini harus berupa daftar.');
+          const gone = new Set([...removed, ...(Array.isArray(raw.removed) ? raw.removed.filter((x): x is string => typeof x === 'string').slice(0, 500) : [])]);
+          const byId = new Map<string, Record<string, unknown>>();
+          for (const e of [...(row ? JSON.parse(row.data) as unknown[] : []), ...raw.data]) {
+            if (!e || typeof e !== 'object' || typeof (e as Record<string, unknown>).at !== 'string') continue;
+            const id = list.id(e as Record<string, unknown>);
+            if (!gone.has(id) && !byId.has(id)) byId.set(id, e as Record<string, unknown>);
+          }
+          data = [...byId.values()].sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(-list.cap);
+          removed = [...gone].slice(-MAX_TOMBSTONES);
+          updatedAt = Math.max(updatedAt, at);
+        } else {
+          if (!raw.data || typeof raw.data !== 'object' || Array.isArray(raw.data)) throw bad('Catatan ini harus berupa objek.');
+          if (row && row.updated_at > at) { out.push({ key: raw.key, data: JSON.parse(row.data), updatedAt: row.updated_at }); continue; }
+          data = raw.data; updatedAt = at;
+        }
+        const seq = ((this.db.prepare('SELECT MAX(seq) m FROM journal').get() as { m: number | null }).m ?? 0) + 1;
+        this.db.prepare(`INSERT INTO journal (owner_id, key, data, removed, updated_at, seq) VALUES (?, ?, ?, ?, ?, ?)
+          ON CONFLICT(owner_id, key) DO UPDATE SET data = excluded.data, removed = excluded.removed, updated_at = excluded.updated_at, seq = excluded.seq`)
+          .run(ownerId, raw.key, JSON.stringify(data), JSON.stringify(removed), updatedAt, seq);
+        out.push({ key: raw.key, data, updatedAt });
+      }
+    })();
+    return { docs: out };
+  }
+}
+
+@Controller('v1')
+@UseGuards(AuthGuard)
+export class JournalController {
+  constructor(private journal: Journal) {}
+  @Get('journal') pull(@Req() req: AuthedRequest, @Query('since') since?: string) {
+    const n = Number(since);
+    return this.journal.pull(req.user.id, Number.isSafeInteger(n) && n > 0 ? n : 0);
+  }
+  @Post('journal') @HttpCode(200) push(@Req() req: AuthedRequest, @Body() body: { changes?: unknown }) { return this.journal.push(req.user.id, body?.changes); }
+}

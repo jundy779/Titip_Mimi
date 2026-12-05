@@ -138,5 +138,7 @@ export function mountDailyList(sheet, today) {
   }
   priority.onchange = () => { if (!write(data => { data.priority = priority.value; })) priority.value = page.priority || ''; };
   date.onchange = () => { if (!date.value) date.value = today; open(); };
+  // Isi dari HP atau browser lain baru masuk: muat ulang hari yang sedang dibuka.
+  document.addEventListener('mimi-journal', e => { if (e.detail?.includes(key)) open(); });
   open();
 }

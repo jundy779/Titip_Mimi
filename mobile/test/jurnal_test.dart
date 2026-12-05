@@ -1,0 +1,115 @@
+import 'dart:convert';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:titip_mimi/jurnal.dart';
+
+// Catatan harian HP dan web lewat server tiruan dengan aturan gabung yang sama seperti server/src/journal.ts.
+class FakeJournalServer {
+  final docs = <String, Map<String, dynamic>>{};
+  var seq = 0;
+  String idOf(Map e) => '${e['at']}|${e['kind'] ?? ''}|${e['ref'] ?? ''}';
+
+  Future<Map<String, dynamic>> call(String path, [Map<String, dynamic>? body]) async {
+    if (body == null) {
+      final since = int.parse(Uri.parse('http://x$path').queryParameters['since'] ?? '0');
+      return {
+        'docs': [for (final e in docs.entries) if ((e.value['seq'] as int) > since) {'key': e.key, 'data': e.value['data'], 'updatedAt': e.value['updatedAt']}],
+        'cursor': seq,
+        'more': false,
+      };
+    }
+    final out = <Map<String, dynamic>>[];
+    for (final c in (body['changes'] as List).cast<Map<String, dynamic>>()) {
+      final key = c['key'] as String;
+      final cur = docs[key];
+      Object? data = c['data'];
+      if (key == 'mimi-wins-v1') {
+        final gone = {...?(cur?['removed'] as Set<String>?), ...((c['removed'] as List?) ?? const []).cast<String>()};
+        final m = <String, Map>{};
+        for (final e in [...((cur?['data'] as List?) ?? const []), ...(c['data'] as List)].cast<Map>()) {
+          final id = idOf(e);
+          if (!gone.contains(id)) m.putIfAbsent(id, () => e);
+        }
+        data = m.values.toList()..sort((a, b) => '${a['at']}'.compareTo('${b['at']}'));
+        docs[key] = {'data': data, 'removed': gone, 'updatedAt': c['updatedAt'], 'seq': ++seq};
+      } else if (cur == null || (cur['updatedAt'] as int) <= (c['updatedAt'] as int)) {
+        docs[key] = {'data': data, 'updatedAt': c['updatedAt'], 'seq': ++seq};
+      } else {
+        data = cur['data'];
+      }
+      out.add({'key': key, 'data': data, 'updatedAt': docs[key]!['updatedAt']});
+    }
+    return {'docs': out};
+  }
+}
+
+Map<String, dynamic> win(String at, String text) => {'kind': 'win', 'text': text, 'at': at};
+List<String> wins(SharedPreferences p) => (jsonDecode(p.getString('mimi-wins-v1') ?? '[]') as List).map((w) => '${w['text']}').toList();
+
+void main() {
+  // SharedPreferences tiruan hanya punya satu tempat; HP dan web dipisah dengan menukar isinya.
+  Future<SharedPreferences> device(Map<String, Object> values) async {
+    SharedPreferences.setMockInitialValues(values);
+    return SharedPreferences.getInstance();
+  }
+
+  Map<String, Object> dump(SharedPreferences p) => {for (final k in p.getKeys()) k: p.get(k)!};
+
+  test('dinding bangga HP dan web saling melihat, hapus ikut tersebar', () async {
+    final server = FakeJournalServer();
+    var hp = await device({'mimi-wins-v1': jsonEncode([win('2026-12-01T01:00:00Z', 'Presentasi lancar')])});
+    await syncJournal(server.call, hp, 'iqlima', now: 1000);
+    final hpState = dump(hp);
+    var web = await device({'mimi-wins-v1': jsonEncode([win('2026-12-02T01:00:00Z', 'Lari pagi')])});
+    await syncJournal(server.call, web, 'iqlima', now: 2000);
+    expect(wins(web), ['Presentasi lancar', 'Lari pagi']);
+    final webState = dump(web);
+    hp = await device(hpState);
+    await syncJournal(server.call, hp, 'iqlima', now: 3000);
+    expect(wins(hp), ['Presentasi lancar', 'Lari pagi']);
+    // Hapus "Lari pagi" di HP, web ikut.
+    await hp.setString('mimi-wins-v1', jsonEncode([win('2026-12-01T01:00:00Z', 'Presentasi lancar')]));
+    await syncJournal(server.call, hp, 'iqlima', now: 4000);
+    web = await device(webState);
+    await syncJournal(server.call, web, 'iqlima', now: 5000);
+    expect(wins(web), ['Presentasi lancar']);
+  });
+
+  test('To-Do harian: isi lokal pertama kali digabung, lalu yang terakhir diubah menang', () async {
+    final server = FakeJournalServer();
+    const key = 'mimi-daily-list:2026-12-05';
+    var web = await device({key: jsonEncode({'Tugasku': [{'id': 'a', 'title': 'Beli kado', 'done': false}]})});
+    await syncJournal(server.call, web, 'iqlima', now: 1000);
+    final webState = dump(web);
+    final hp = await device({key: jsonEncode({'Tugasku': [{'id': 'b', 'title': 'Telepon ibu', 'done': true}], 'Catatan': 'jangan lupa makan'})});
+    final changed = await syncJournal(server.call, hp, 'iqlima', now: 2000);
+    expect(changed, contains(key));
+    final merged = jsonDecode(hp.getString(key)!) as Map;
+    expect([for (final t in merged['Tugasku'] as List) t['title']], ['Beli kado', 'Telepon ibu']);
+    expect(merged['Catatan'], 'jangan lupa makan');
+    (merged['Tugasku'] as List).first['done'] = true;
+    await hp.setString(key, jsonEncode(merged));
+    await syncJournal(server.call, hp, 'iqlima', now: 3000);
+    web = await device(webState);
+    await syncJournal(server.call, web, 'iqlima', now: 4000);
+    expect(((jsonDecode(web.getString(key)!) as Map)['Tugasku'] as List).first['done'], isTrue);
+  });
+
+  test('tanpa perubahan tidak mengirim; ringkasan sama dengan web', () async {
+    final server = FakeJournalServer();
+    var posts = 0;
+    Future<Map<String, dynamic>> call(String p, [Map<String, dynamic>? b]) {
+      if (b != null) posts++;
+      return server.call(p, b);
+    }
+    final hp = await device({'mimi-out-v1': jsonEncode({'items': ['Kunci', 'Dompet'], 'day': '', 'checked': []})});
+    await syncJournal(call, hp, 'iqlima', now: 1);
+    await syncJournal(call, hp, 'iqlima', now: 2);
+    expect(posts, 1);
+    // Nilai dari src/scripts/mimi-journal.mjs digest('{"a":1}') supaya HP dan web sepakat kapan catatan berubah.
+    expect(journalDigest('{"a":1}'), journalDigestWeb);
+    expect(mergeJournalDoc({'a': ['x'], 'b': ''}, {'a': ['y'], 'b': 'isi'}), {'a': ['x', 'y'], 'b': 'isi'});
+  });
+}
+
+const journalDigestWeb = '12qlvkh:7';

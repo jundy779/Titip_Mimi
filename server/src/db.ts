@@ -201,6 +201,18 @@ const migrations: string[] = [
    );
    CREATE INDEX logins_user ON logins(user_id, at);
    CREATE INDEX logins_session ON logins(session_id);`,
+  // Catatan harian yang dulu hanya di perangkat: dinding bangga, catatan lega, cek sebelum keluar, To-Do harian.
+  // Satu baris per kunci localStorage/SharedPreferences yang sama di web dan HP. `seq` untuk tarik perubahan.
+  `CREATE TABLE journal (
+     owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     key TEXT NOT NULL,
+     data TEXT NOT NULL,
+     removed TEXT NOT NULL DEFAULT '[]',
+     updated_at INTEGER NOT NULL,
+     seq INTEGER NOT NULL,
+     PRIMARY KEY (owner_id, key)
+   );
+   CREATE INDEX journal_seq ON journal(owner_id, seq);`,
 ];
 
 export type Db = Database.Database;

@@ -1,0 +1,104 @@
+// Sinkron catatan harian (dinding bangga, catatan lega, cek sebelum keluar, To-Do harian) lewat server.
+// Kuncinya sama dengan penyimpanan lokal di web dan HP, jadi kedua aplikasi saling melihat isi yang sama.
+// Sama dengan mobile/lib/jurnal.dart. Aturan gabung ada di server/src/journal.ts.
+export const listIds = {
+  'mimi-wins-v1': e => `${e.at}|${e.kind ?? ''}|${e.ref ?? ''}`,
+  'mimi-lega-v1': e => String(e.at),
+};
+const WHOLE = /^(mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$/;
+export const isJournalKey = k => k in listIds || WHOLE.test(k);
+const stateKey = 'mimi-journal-sync-v1';
+
+/** Ringkasan isi untuk tahu apakah catatan berubah sejak sinkron terakhir. */
+export function digest(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36) + ':' + text.length;
+}
+
+/** Gabung isi server dengan isi lokal yang belum pernah disinkronkan (pertama kali di perangkat ini). */
+export function mergeDoc(server, local) {
+  if (Array.isArray(server) && Array.isArray(local)) {
+    const out = [...server];
+    for (const v of local) {
+      const id = v && typeof v === 'object' ? v.id : v;
+      const at = out.findIndex(s => (s && typeof s === 'object' ? s.id : s) === id && id !== undefined);
+      if (at >= 0) out[at] = v; else out.push(v);
+    }
+    return out;
+  }
+  if (server && local && typeof server === 'object' && typeof local === 'object' && !Array.isArray(server) && !Array.isArray(local)) {
+    const out = { ...server };
+    for (const [k, v] of Object.entries(local)) out[k] = k in server ? mergeDoc(server[k], v) : v;
+    return out;
+  }
+  return local === '' || local == null ? server : local;
+}
+
+const keysIn = storage => {
+  const out = new Set(Object.keys(listIds).concat('mimi-out-v1'));
+  for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (k && WHOLE.test(k)) out.add(k); }
+  return [...out];
+};
+
+/**
+ * Satu putaran sinkron: tarik dulu (gabung bila perangkat ini belum pernah sinkron), lalu kirim yang berubah.
+ * `call(path, body?)` adalah pemanggil API berotentikasi. Mengembalikan daftar kunci yang berubah di perangkat ini.
+ */
+export async function syncJournal(call, storage, userId, now = Date.now()) {
+  let st;
+  try { st = JSON.parse(storage.getItem(stateKey) || 'null'); } catch { st = null; }
+  if (!st || st.user !== userId) st = { user: userId, cursor: 0, seen: {} };
+  const changedHere = new Set();
+  const write = (key, data) => {
+    const text = JSON.stringify(data);
+    storage.setItem(key, text);
+    st.seen[key] = { hash: digest(text), ...(listIds[key] ? { ids: data.filter(e => e && typeof e === 'object').map(listIds[key]) } : {}) };
+    changedHere.add(key);
+  };
+  // 1. Tarik perubahan dari perangkat lain.
+  for (let round = 0; round < 20; round++) {
+    const res = await call('/v1/journal?since=' + st.cursor);
+    for (const doc of res.docs || []) {
+      if (!isJournalKey(doc.key)) continue;
+      const raw = storage.getItem(doc.key);
+      const seen = st.seen[doc.key];
+      if (raw == null || (seen && seen.hash === digest(raw))) write(doc.key, doc.data);
+      else if (!seen) {
+        // Perangkat ini punya isi lokal yang belum pernah dikirim: gabungkan, lalu kirim hasilnya.
+        let local; try { local = JSON.parse(raw); } catch { local = null; }
+        const merged = listIds[doc.key] ? doc.data : mergeDoc(doc.data, local);
+        if (!listIds[doc.key]) { storage.setItem(doc.key, JSON.stringify(merged)); changedHere.add(doc.key); }
+        // Daftar: belum ada yang pernah disinkronkan dari sini, jadi tidak ada yang dianggap dihapus.
+        st.seen[doc.key] = { hash: digest(JSON.stringify(doc.data)), ...(listIds[doc.key] ? { ids: [] } : {}) };
+      }
+      // Selain itu isi lokal sudah diubah sejak sinkron terakhir: dikirim di langkah 2, server yang menggabung.
+    }
+    st.cursor = res.cursor ?? st.cursor;
+    if (!res.more) break;
+  }
+  // 2. Kirim catatan yang berubah di perangkat ini.
+  const changes = [];
+  for (const key of keysIn(storage)) {
+    const raw = storage.getItem(key);
+    if (raw == null || st.seen[key]?.hash === digest(raw)) continue;
+    let data; try { data = JSON.parse(raw); } catch { continue; }
+    const change = { key, data, updatedAt: now };
+    if (listIds[key] && Array.isArray(data)) {
+      const have = new Set(data.filter(e => e && typeof e === 'object').map(listIds[key]));
+      change.removed = (st.seen[key]?.ids || []).filter(id => !have.has(id));
+    }
+    changes.push(change);
+  }
+  for (let i = 0; i < changes.length; i += 100) {
+    const res = await call('/v1/journal', { changes: changes.slice(i, i + 100) });
+    for (const doc of res.docs || []) {
+      const sent = changes.find(c => c.key === doc.key);
+      // Jangan timpa bila pengguna mengubah lagi selama permintaan berjalan.
+      if (sent && storage.getItem(doc.key) === JSON.stringify(sent.data)) write(doc.key, doc.data);
+      else if (JSON.stringify(doc.data) !== storage.getItem(doc.key)) changedHere.add(doc.key);
+    }
+  }
+  storage.setItem(stateKey, JSON.stringify(st));
+  return [...changedHere];
+}

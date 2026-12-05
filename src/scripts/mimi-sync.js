@@ -2,6 +2,8 @@
 // Titipan tetap tersimpan di browser (bisa dipakai offline); server menjadi salinan bersama antarperangkat.
 // Tanpa konfigurasi PUBLIC_GOOGLE_CLIENT_ID, semua fungsi ini diam dan web berjalan lokal seperti biasa.
 
+import { syncJournal } from './mimi-journal.mjs';
+
 const stateKey = 'titip-mimi-sync-v1';
 const tokenKey = 'titip-mimi-session';
 const apiBase = (import.meta.env.PUBLIC_MIMI_API || '').replace(/\/$/, '');
@@ -121,6 +123,9 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
           persist();
           if (res.more || state.dirty.length > 0 && changes.length === 500) again = true;
         } while (again);
+        // Catatan harian (dinding bangga, lega, cek keluar, To-Do harian) ikut sinkron dengan HP.
+        const changed = await syncJournal(api, localStorage, state.user.id);
+        if (changed.length) document.dispatchEvent(new CustomEvent('mimi-journal', { detail: changed }));
         setStatus('');
       } catch (error) {
         if (error.status === 401) { signedOut('Sesi berakhir. Masuk lagi, ya.'); }
@@ -367,6 +372,8 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
     setInterval(() => { if (!document.hidden) void sync(); }, 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) void sync(); });
     addEventListener('online', () => void sync());
+    // Catatan harian disimpan saat lembarnya dipakai; kirim begitu lembar ditutup.
+    document.addEventListener('close', e => { if (e.target instanceof HTMLDialogElement) schedule(1200); }, true);
     if (ready()) void sync();
     if (location.search.includes('mimi-debug')) globalThis.__mimiLogin = login;
   }

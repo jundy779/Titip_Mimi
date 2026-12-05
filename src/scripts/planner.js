@@ -525,6 +525,8 @@ const iqlimaApi={
 // Surat dan rencana berdua: lewat akun bila tersambung pasangan, atau lewat tautan WhatsApp.
 const partner=createPartner({sync,notify:text=>{el('notice').textContent=text},addItems:iqlimaApi.addItems});
 // Perangkat dan riwayat masuk: kirim data browser setelah masuk, menu di Profil.
+// Catatan harian dari perangkat lain: gambar ulang halaman supaya dinding bangga dan rapor ikut terbaru.
+document.addEventListener('mimi-journal',()=>{if(!document.querySelector('dialog[open]'))render()});
 const devices=createDevices({sync,notify:text=>{el('notice').textContent=text}});
 function mountGreeting(p){
   const title=p.querySelector('.greeting h1'), line=p.querySelector('.mimi-line');

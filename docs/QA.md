@@ -502,3 +502,9 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Kartu perangkat web: Windows 11 terbaca benar (sebelumnya "Windows 19"), baris sistem tanpa versi tidak diulang, lokasi ditulis "-6.3666, 106.8342 · akurasi 92 m".
 - Dicek di Chrome (1400 px dan 400 px): Perangkat, Telegram, Surat, To-Do, Dinding bangga.
 - Perbaikan: lembar modal ikut tergulir bersama halaman (judul dan tombol tutup hilang ke atas layar) karena `position:relative` menimpa posisi tetap bawaan dialog modal. Sekarang `.day-sheet:modal` tetap di layar dan halaman di belakang tidak bisa digulir selama lembar terbuka. Dicek: halaman digulir 179 px, lembar tetap di atas 38 px; gulir halaman kembali normal setelah lembar ditutup.
+
+## 5 Desember 2026: catatan harian sinkron web dan HP
+
+- Dinding bangga, catatan lega, cek sebelum keluar, dan To-Do harian kini ikut sinkron (migrasi 9, `/v1/journal`). Rapor mingguan di web dan HP menghitung dari data yang sama.
+- Pertama kali tersambung, isi lokal digabung dengan isi server (tidak ada yang tertimpa). Kemenangan yang dihapus di satu perangkat tidak muncul lagi dari perangkat lain.
+- Hasil: server 93 tes (termasuk dua pemilik dan batas kunci), web 54 tes, Flutter `jurnal_test.dart` di CI.

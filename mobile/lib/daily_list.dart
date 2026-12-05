@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'harian.dart';
+import 'jurnal.dart';
 
 class DailyList extends StatefulWidget {
   const DailyList({super.key, required this.prefs});
@@ -24,7 +25,14 @@ class _DailyListState extends State<DailyList> {
   void initState() {
     super.initState();
     load();
+    journalRevision.addListener(_fromSync);
   }
+
+  /// Isi dari web atau HP lain masuk lewat sinkron: muat ulang hari ini bila tidak sedang menyimpan.
+  void _fromSync() {
+    if (mounted && message.isEmpty) writes.then((_) { if (mounted) setState(load); });
+  }
+
 
   void load() {
     data = jsonDecode(widget.prefs.getString(key) ?? '{}') as Map<String, dynamic>;
@@ -109,6 +117,7 @@ class _DailyListState extends State<DailyList> {
 
   @override
   void dispose() {
+    journalRevision.removeListener(_fromSync);
     for (final field in fields.values) { field.dispose(); }
     super.dispose();
   }

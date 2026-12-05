@@ -223,3 +223,15 @@ Semua endpoint butuh sesi dan hanya membaca atau mengubah milik pemilik sesi. Pa
 | Hapus catatan | `POST /v1/logins/:id/remove` | `204`. Bila perangkatnya masih masuk, catatan disembunyikan dan dibuang saat perangkat keluar. |
 
 `ip` disamarkan sebelum disimpan (`103.10.20.x`, IPv6 tiga blok pertama). `agent` hanya ringkasan seperti `Chrome di Windows` atau `Aplikasi HP`. Setiap masuk baru dikabarkan ke Telegram pemilik (menghormati jam tenang), tanpa token.
+
+
+## Catatan harian (jurnal)
+
+Dinding bangga, catatan lega, cek sebelum keluar, dan To-Do harian disinkronkan antara web dan HP memakai kunci yang sama dengan penyimpanan lokal: `mimi-wins-v1`, `mimi-lega-v1`, `mimi-out-v1`, `mimi-daily-list:YYYY-MM-DD`. Kunci lain ditolak `400 bad_journal`. Hanya pemilik sesi yang bisa membaca atau mengubah.
+
+| Aksi | Request | Response |
+|---|---|---|
+| Tarik | `GET /v1/journal?since=0` | `{ "docs": [{ "key", "data", "updatedAt" }], "cursor": 12, "more": false }` (maks 500 per halaman) |
+| Kirim | `POST /v1/journal` `{ "changes": [{ "key": "mimi-wins-v1", "data": [{ "kind": "win", "text": "Presentasi lancar", "at": "2026-12-05T02:00:00.000Z" }], "removed": ["2026-12-02T02:00:00.000Z|win|"], "updatedAt": 1764900000000 }] }` | `{ "docs": [{ "key", "data", "updatedAt" }] }` berisi hasil gabungan yang harus disimpan klien |
+
+Aturan gabung: daftar (`mimi-wins-v1` per `at|kind|ref`, `mimi-lega-v1` per `at`) digabung per entri; entri di `removed` diingat server supaya tidak kembali dari perangkat lain. Dokumen utuh (`mimi-out-v1`, `mimi-daily-list:*`) memakai yang terakhir diubah; kiriman yang lebih lama mendapat isi server. Maks 100 perubahan per kiriman, 200 KB per dokumen, 3000 dokumen per akun. Klien: `src/scripts/mimi-journal.mjs` dan `mobile/lib/jurnal.dart` (dipanggil setelah sinkron titipan).

@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'entry.dart';
 import 'iqlima.dart' show parseLocalTime, stampOf;
+import 'jurnal.dart';
 
 const _toServer = {'Catatan': 'note', 'Akun': 'account', 'Agenda': 'agenda'};
 const _fromServer = {'note': 'Catatan', 'account': 'Akun', 'agenda': 'Agenda'};
@@ -398,6 +399,14 @@ class MimiSync extends ChangeNotifier {
         await _persist();
         if (res['more'] == true || (dirty.isNotEmpty && changes.length == 500)) _again = true;
       } while (_again);
+      // Catatan harian (dinding bangga, lega, cek keluar, To-Do harian) ikut sinkron dengan web.
+      try {
+        final changed = await syncJournal(_call, prefs, '${user?['id'] ?? ''}');
+        if (changed.isNotEmpty) journalRevision.value++;
+      } on ApiError catch (e) {
+        if (e.status == 401) rethrow;
+        // Server lama tanpa /v1/journal atau gangguan sesaat: titipan tetap tersinkron, catatan harian dicoba lagi nanti.
+      }
       status = '';
     } on ApiError catch (e) {
       if (e.status == 401) {
