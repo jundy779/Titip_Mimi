@@ -57,7 +57,8 @@ void main() {
     expect(find.text('Telegram saja'), findsOneWidget);
     await tester.tap(find.text('Telegram saja'));
     await tester.pumpAndSettle();
-    expect(calls.last, ('/v1/push/options', {'via': 'telegram'}));
+    expect(calls.last.$1, '/v1/push/options');
+    expect(calls.last.$2, {'via': 'telegram'});
     expect(readReminderVia(prefs), 'telegram');
     expect(changed, greaterThanOrEqualTo(1));
     expect(find.text('Oke, agenda dan tagihan cukup lewat Telegram ♡'), findsOneWidget);
