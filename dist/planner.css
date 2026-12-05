@@ -950,3 +950,23 @@ dialog #form > .row:last-child, .iqlima-dialog .row:last-child {
 /* Label pintasan tidak boleh terpotong: di lebar sedang ikon dikecilkan dan kata tidak dipatah. */
 .journal-actions button { overflow-wrap:normal; word-break:normal; hyphens:none; }
 @media (min-width:601px) and (max-width:1200px) { .journal-actions img { width:2.5rem; } .journal-actions button { gap:.5rem; padding-inline:.6rem; } }
+/* Perangkat dan riwayat masuk (Profil) */
+.bill-fields { display:grid; gap:0; margin-top:.25rem; }
+.devices h3 { margin:1rem 0 .25rem; }
+.devices h3:first-child { margin-top:.25rem; }
+.device-list { list-style:none; margin:.5rem 0; padding:0; display:grid; gap:.6rem; }
+.device-list .device { padding:.75rem .9rem .5rem; border-radius:var(--mimi-radius-field); border:1px solid var(--mimi-outline-variant); background:var(--mimi-surface); }
+.device-list .device.current { border-color:var(--mimi-primary); }
+.device-list .device.reported { border-color:var(--mimi-error); background:color-mix(in srgb, var(--mimi-error) 8%, var(--mimi-surface)); }
+.device-head { display:flex; align-items:center; gap:.5rem; margin:0 0 .25rem; }
+.devices .device-head strong { flex:1; display:block; padding:0; border:0; white-space:normal; font:600 1rem/1.35 system-ui,sans-serif; color:var(--mimi-on-surface); }
+.device-badge { font-size:.75rem; padding:.1rem .55rem; border-radius:999px; background:var(--mimi-surface-container); color:var(--mimi-on-surface-variant); white-space:nowrap; }
+.device-badge.strong { background:var(--mimi-primary-container); color:var(--mimi-on-primary-container); }
+.device-badge.danger { background:var(--mimi-error); color:var(--mimi-surface); }
+.device-line { display:flex; gap:.5rem; align-items:baseline; margin:.15rem 0; font-size:.875rem; color:var(--mimi-on-surface-variant); }
+.devices .device-line a { margin-left:auto; white-space:nowrap; font-weight:600; color:var(--mimi-primary); }
+.device-icon { width:1rem; text-align:center; flex:none; }
+.device-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:.4rem; margin-top:.35rem; }
+.devices button.danger-text, .danger-text { color:var(--mimi-error); }
+button.danger { background:var(--mimi-error); color:var(--mimi-surface); }
+.device-ask { max-width:28rem; }

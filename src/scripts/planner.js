@@ -11,6 +11,7 @@ import { greeting, readState, visit, writeState } from './mimi-manja.mjs';
 import { mergeInbox, inboxMessage } from './extension-inbox.mjs';
 import { createSync } from './mimi-sync.js';
 import { createPartner } from './mimi-partner.js';
+import { createDevices } from './mimi-devices.js';
 import { mountToday, mountProfile as mountCare, openHelp, careTick, logWin, unlogWin, applySetupLink } from './iqlima-ui.js';
 import { nextOccurrence, repeats, parseInvitation, vaults, looksSecret, billOf, billLine } from './iqlima.mjs';
 import { readImageText, mountMic, isOff } from './capture-extras.js';
@@ -99,9 +100,37 @@ function capture(kind, item = null){
   el('ulang').value = item?.repeat || '';
   el('tempat').value = item?.place || '';
   el('vault').value = item?.vault || '';
+  fillBill(item);
   el('ocr-status').textContent = '';
   configureForm();
   el('box').showModal();
+}
+// Langganan berbayar di kartu akun: sama dengan form HP (lib/editor.dart).
+const billMonthNames=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+if(!el('bill-day').options.length){
+  for(let d=1;d<=31;d++)el('bill-day').append(new Option(String(d),String(d)));
+  billMonthNames.forEach((m,i)=>el('bill-month').append(new Option(m,String(i+1))));
+}
+function showBill(){el('bill-fields').hidden=!el('bill-on').checked;el('bill-month-field').hidden=el('bill-every').value!=='yearly'}
+el('bill-on').onchange=showBill;el('bill-every').onchange=showBill;
+function fillBill(item){
+  const b=billOf(item);const today=new Date();
+  el('bill-on').checked=Boolean(b);
+  el('bill-every').value=b?.every||'monthly';
+  el('bill-day').value=String(b?.day||today.getDate());
+  el('bill-month').value=String(b?.month||today.getMonth()+1);
+  el('bill-price').value=b?.price!==undefined?b.price.toLocaleString('id-ID'):'';
+  showBill();
+}
+/** Nilai langganan dari form, atau null bila tidak dicentang. Harga boleh ditulis 54.990 atau Rp 54990. */
+function readBill(){
+  if(!el('bill-on').checked)return null;
+  const every=el('bill-every').value,day=Number(el('bill-day').value),month=Number(el('bill-month').value);
+  const digits=el('bill-price').value.replace(/[^0-9]/g,'');
+  const bill={billEvery:every,billDay:day};
+  if(every==='yearly')bill.billMonth=month;
+  if(digits&&digits.length<=10&&Number(digits)<=1e9)bill.billPrice=Number(digits);
+  return bill;
 }
 // Ingatkan (tidak memblokir) bila catatan atau label akun kelihatannya berisi kata sandi.
 function checkSecret(){
@@ -209,6 +238,7 @@ const p=el('page');p.replaceChildren();if(tab==='Profil'){
   sync.mountProfile(p.querySelector('[data-account]'));
   sync.mountTelegram(p.querySelector('[data-telegram]'));
   partner.mountProfile(p.querySelector('[data-partner]'));
+  devices.mountProfile(p.querySelector('[data-devices]'),p.querySelector('[data-open-sheet="devices"]'));
   push.mount(p.querySelector('[data-push]'));
   mountCare(p,iqlimaApi);
   const manja=p.querySelector('[data-manja-switch]');
@@ -464,6 +494,8 @@ const iqlimaApi={
 };
 // Surat dan rencana berdua: lewat akun bila tersambung pasangan, atau lewat tautan WhatsApp.
 const partner=createPartner({sync,notify:text=>{el('notice').textContent=text},addItems:iqlimaApi.addItems});
+// Perangkat dan riwayat masuk: kirim data browser setelah masuk, menu di Profil.
+const devices=createDevices({sync,notify:text=>{el('notice').textContent=text}});
 function mountGreeting(p){
   const title=p.querySelector('.greeting h1'), line=p.querySelector('.mimi-line');
   const pet=p.querySelector('.welcome-pet'), status=p.querySelector('#pet-status');
@@ -536,15 +568,16 @@ el('form').onsubmit = event => {
   if(editing && editing.time !== entry.time)delete entry.snoozeUntil;
   if(account)Object.assign(entry,{identity,method:el('method').value});
   delete entry.vault;delete entry.place;
-  // Data langganan diisi dari HP; tetap ikut selama titipan ini masih akun.
-  if(!account)for(const k of ['billEvery','billDay','billMonth','billPrice'])delete entry[k];
+  // Data langganan: hanya untuk kartu akun, ditulis ulang dari form.
+  for(const k of ['billEvery','billDay','billMonth','billPrice'])delete entry[k];
+  if(account)Object.assign(entry,readBill()||{});
   if(account&&el('vault').value)entry.vault=el('vault').value;
   if(!account&&el('tempat').value.trim())entry.place=el('tempat').value.trim().slice(0,160);
   delete entry.repeat;delete entry.repeatDay;
   if(kind==='agenda'&&el('ulang').value&&entry.time){entry.repeat=el('ulang').value;if(entry.repeat==='monthly')entry.repeatDay=Number(entry.time.slice(8,10))}
   if(account){
     if(!editing)entry=recordEvent(entry,'Ditambahkan');
-    else if(['title','identity','method','vault'].some(k=>entry[k]!==editing[k]))entry=recordEvent(entry,'Diedit');
+    else if(['title','identity','method','vault','billEvery','billDay','billMonth','billPrice'].some(k=>entry[k]!==editing[k]))entry=recordEvent(entry,'Diedit');
   }
   if(!save(editing ? items.map(item=>item===editing?entry:item) : [entry,...items]))return;
   el('box').close();

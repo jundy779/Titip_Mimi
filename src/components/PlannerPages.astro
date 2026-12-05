@@ -35,6 +35,7 @@ import ThemeChoice from './ThemeChoice.astro';
         <li><button type="button" class="menu-row" data-open-sheet="remind"><span class="menu-icon" aria-hidden="true">🔔</span><span class="menu-text"><strong>Pengingat dan jam tenang</strong><small>Notifikasi, push, pengingat jaga diri</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-open-sheet="telegram"><span class="menu-icon" aria-hidden="true">✈️</span><span class="menu-text"><strong>Telegram</strong><small>Bot, simpan file, jam tenang</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-open-sheet="partner"><span class="menu-icon" aria-hidden="true">💞</span><span class="menu-text"><strong>Pasangan</strong><small>Surat dan rencana berdua</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
+        <li><button type="button" class="menu-row" data-open-sheet="devices"><span class="menu-icon" aria-hidden="true">🔐</span><span class="menu-text"><strong>Perangkat dan riwayat masuk</strong><small>HP dan browser yang masuk, lokasi saat masuk</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-open-sheet="look"><span class="menu-icon" aria-hidden="true">🎀</span><span class="menu-text"><strong>Tampilan dan Mimi manja</strong><small>Mode gelap, sapaan Mimi</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-open-sheet="contact"><span class="menu-icon" aria-hidden="true">📞</span><span class="menu-text"><strong>Kontak Jundy</strong><small>WhatsApp, Instagram, ulang tahun</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
       </ul>
@@ -129,6 +130,11 @@ import ThemeChoice from './ThemeChoice.astro';
       <button type="button" class="quiet" data-partner-leave hidden>Putuskan pasangan</button>
       <p class="muted">Yang terbagi hanya surat dan rencana berdua. Koleksi, akun digital, catatan, dan ruang lega tetap milikmu sendiri.</p>
       </div>
+    </dialog>
+    <dialog class="day-sheet profile-sheet" data-sheet="devices" aria-labelledby="sheet-devices">
+      <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup">×</button>
+      <h2 id="sheet-devices">Perangkat dan riwayat masuk</h2>
+      <div class="devices" data-devices aria-live="polite"></div>
     </dialog>
     <dialog class="day-sheet profile-sheet" data-sheet="look" aria-labelledby="sheet-look">
       <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup">×</button>

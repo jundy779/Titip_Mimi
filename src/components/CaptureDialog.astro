@@ -24,6 +24,14 @@
         <option value="other">Tempat lain</option>
       </select></label>
       <p>Mimi cuma mencatat petunjuknya. Kata sandi, PIN, dan kode pemulihan tetap di pengelola kata sandimu.</p>
+      <label class="quiet-off"><input type="checkbox" id="bill-on"> Langganan berbayar</label>
+      <div class="bill-fields" id="bill-fields" hidden>
+        <label>Ditagih<select id="bill-every"><option value="monthly">Tiap bulan</option><option value="yearly">Tiap tahun</option></select></label>
+        <label>Tanggal<select id="bill-day"></select></label>
+        <label id="bill-month-field" hidden>Bulan<select id="bill-month"></select></label>
+        <label>Harga (Rp, boleh kosong)<input id="bill-price" inputmode="numeric" maxlength="13" placeholder="54.990" autocomplete="off"></label>
+        <p class="muted">Aplikasi HP mengingatkan 3 hari sebelum dan pada hari tagihan, pukul 09.00.</p>
+      </div>
     </fieldset>
     <div class="with-mic" id="note-field">
       <label for="isi">Catatan</label>

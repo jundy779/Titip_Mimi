@@ -395,5 +395,5 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
     return data;
   }
 
-  return { stamp, schedule, sync, call, upload, apiBase, onLogout: fn => logoutHooks.push(fn), mountProfile, mountTelegram, media, get state() { return state; }, enabled };
+  return { stamp, schedule, sync, call, upload, logout, apiBase, onLogout: fn => logoutHooks.push(fn), mountProfile, mountTelegram, media, get state() { return state; }, enabled };
 }

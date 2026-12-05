@@ -17,3 +17,8 @@ Data baru: merek dan spesifikasi HP, ringkasan browser, IP disamarkan, dan lokas
 ## Risiko tersisa
 - Lokasi, nama tempat (Geocoder), dan izin Android belum dicoba di HP sungguhan.
 - Web belum punya halaman ini; sesi web tetap tercatat dan bisa dikeluarkan dari HP.
+
+## Tambahan: web
+- `src/scripts/mimi-devices.js` (lembar Profil, `webDevice`, `locateOnce`, kirim data setelah event `mimi-login`), menu dan dialog di `PlannerPages.astro`, gaya `.device-*` di `public/planner.css`, `sync.logout` diekspor.
+- Form akun web: langganan berbayar (`CaptureDialog.astro`, `fillBill`/`readBill` di `planner.js`).
+- Web tidak punya nama tempat (tanpa layanan geocoding); yang tampil koordinat dan tautan Google Maps.

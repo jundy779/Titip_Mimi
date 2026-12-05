@@ -81,3 +81,31 @@ test('kapsul waktu: sisa hari dan jam buka 07.00', async () => {
   assert.equal(capsuleLeft(new Date(2027, 1, 14, 7).toISOString(), now), '73 hari lagi');
   assert.equal(new Date(capsuleOpenAt('2027-02-14')).getTime(), new Date(2027, 1, 14, 7).getTime());
 });
+
+test('perangkat web: data browser, spesifikasi, waktu, dan lokasi sekali', async () => {
+  const { webDevice, specs, agoText, whenText, placeLabel, titleOf, locateOnce } = await import('../src/scripts/mimi-devices.js');
+  const nav = {
+    userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+    hardwareConcurrency: 8,
+    userAgentData: { async getHighEntropyValues() { return { model: 'SM-A546E', platformVersion: '14.0.0' }; } },
+  };
+  globalThis.devicePixelRatio = 2.625;
+  const d = await webDevice(nav, { width: 412, height: 892 });
+  assert.deepEqual(d, { kind: 'web', name: 'Chrome di Android (SM-A546E)', os: 'Android', app: 'Chrome', model: 'SM-A546E', osVersion: '14', appVersion: '131', screen: '1082x2342', cpu: '8 inti' });
+  const win = await webDevice({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0' }, {});
+  assert.equal(win.name, 'Edge di Windows');
+  assert.deepEqual(specs({ brand: 'Samsung', model: 'SM-A546E', os: 'Android', osVersion: '14 (API 34)', ramMb: 7820, storageGb: 128, screen: '1080x2340', cpu: 'Exynos 1380', app: 'Ruang Iqlima', appVersion: '0.1.0 (2100)' }), [
+    'Samsung SM-A546E', 'Android 14 (API 34)', 'RAM 7,6 GB · Penyimpanan 128 GB · Layar 1080 x 2340 · Prosesor Exynos 1380', 'Ruang Iqlima 0.1.0 (2100)',
+  ]);
+  assert.equal(titleOf({ device: null, agent: 'Chrome di Windows' }), 'Chrome di Windows');
+  assert.equal(titleOf({ device: { name: 'Galaxy A54 Iqlima' } }), 'Galaxy A54 Iqlima');
+  const now = new Date(2026, 11, 5, 14, 5);
+  assert.equal(agoText(new Date(2026, 11, 5, 13, 53).toISOString(), now), '12 menit lalu');
+  assert.equal(agoText(new Date(2026, 11, 4, 9).toISOString(), now), 'kemarin');
+  assert.equal(whenText(new Date(2026, 11, 5, 9, 3).toISOString()), '5 Des 2026, 09.03');
+  assert.equal(placeLabel({ lat: -6.40251, lng: 106.7942, accuracy: 18.4, place: '' }), '-6.40251, 106.79420 (kurang lebih 18 m)');
+  const geo = { getCurrentPosition(ok) { ok({ coords: { latitude: -6.4, longitude: 106.8, accuracy: 30 } }); } };
+  assert.deepEqual(await locateOnce(geo), { lat: -6.4, lng: 106.8, accuracy: 30 });
+  assert.equal(await locateOnce({ getCurrentPosition(_ok, no) { no(new Error('ditolak')); } }), null);
+  assert.equal(await locateOnce(undefined), null);
+});

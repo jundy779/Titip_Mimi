@@ -476,3 +476,9 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Riwayat masuk 180 hari dengan status Perangkat ini, Masih masuk, Sudah keluar, Dilaporkan; tombol Laporkan dan Hapus.
 - Lokasi hanya sekali setelah masuk, didahului penjelasan dan tombol Izinkan atau Lewati. Telegram mengabari setiap masuk baru dan setiap laporan.
 - Hasil: server 85 tes; Flutter `perangkat_test.dart` di CI.
+
+## 5 Desember 2026: web menyusul
+
+- Profil web punya lembar Perangkat dan riwayat masuk (sama dengan HP): Keluarkan, Laporkan, Hapus, Keluarkan semua yang lain, tautan peta. Setelah masuk Google, web menawarkan catat lokasi sekali (Izinkan atau Lewati), lalu mengirim data browser (nama, model bila Chrome memberi, versi, layar, jumlah inti prosesor).
+- Form kartu akun di web bisa mengisi langganan berbayar (tiap bulan atau tahun, tanggal, bulan, harga).
+- Dicek di Chrome sungguhan terhadap server uji: izin lokasi, daftar perangkat, Laporkan mengeluarkan sesi lain (401), form langganan tersimpan dan tampil di detail. Web 47 tes lulus.
