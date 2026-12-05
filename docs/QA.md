@@ -501,3 +501,4 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Lembar (dialog) web: batang gulir tipis tanpa panah, tidak menabrak sudut bulat; judul dan tombol tutup menempel di atas saat digulir; gulir tidak tembus ke halaman di belakang.
 - Kartu perangkat web: Windows 11 terbaca benar (sebelumnya "Windows 19"), baris sistem tanpa versi tidak diulang, lokasi ditulis "-6.3666, 106.8342 · akurasi 92 m".
 - Dicek di Chrome (1400 px dan 400 px): Perangkat, Telegram, Surat, To-Do, Dinding bangga.
+- Perbaikan: lembar modal ikut tergulir bersama halaman (judul dan tombol tutup hilang ke atas layar) karena `position:relative` menimpa posisi tetap bawaan dialog modal. Sekarang `.day-sheet:modal` tetap di layar dan halaman di belakang tidak bisa digulir selama lembar terbuka. Dicek: halaman digulir 179 px, lembar tetap di atas 38 px; gulir halaman kembali normal setelah lembar ditutup.

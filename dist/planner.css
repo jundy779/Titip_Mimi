@@ -1034,3 +1034,8 @@ button.danger { background:var(--mimi-error); color:var(--mimi-surface); }
 .day-sheet > h2 { position:sticky; top:-1.25rem; z-index:3; margin:-1.25rem -1.25rem .75rem; padding:1.1rem 3.75rem .7rem 1.25rem; background:var(--mimi-surface-container); box-shadow:0 10px 10px -12px rgb(43 23 38 / .35); }
 .day-sheet .sheet-close + h2 { margin-top:-1.25rem; }
 .devices .device-line span:last-child { min-width:0; overflow-wrap:anywhere; }
+/* Lembar modal selalu menempel di layar. Tanpa ini, position:relative di atas membuat lembar
+   ikut tergulir bersama halaman di belakangnya dan judulnya hilang ke atas layar. */
+.day-sheet:modal { position:fixed; }
+/* Selama lembar terbuka, halaman di belakangnya tidak ikut digulir. */
+html:has(dialog:modal) { overflow:hidden; }
