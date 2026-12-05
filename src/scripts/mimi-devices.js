@@ -29,7 +29,8 @@ export function specs(d) {
   const join = (xs, sep = ' ') => xs.filter(Boolean).join(sep);
   return [
     join([d.brand, d.model]),
-    join([d.os, d.osVersion]),
+    // Browser tanpa versi sistem: nama sistemnya sudah ada di judul kartu ("Chrome di Linux").
+    d.kind === 'web' && !d.osVersion ? '' : join([d.os, d.osVersion]),
     join([d.ramMb && 'RAM ' + gb(d.ramMb), d.storageGb && `Penyimpanan ${d.storageGb} GB`, d.screen && 'Layar ' + d.screen.replace('x', ' x '), d.cpu && 'Prosesor ' + d.cpu], ' · '),
     join([d.app, d.appVersion]),
   ].filter(l => l.trim());
@@ -37,7 +38,7 @@ export function specs(d) {
 export const titleOf = x => x.device?.name || [x.device?.brand, x.device?.model].filter(Boolean).join(' ') || x.agent || 'Perangkat lama';
 export function placeLabel(p) {
   if (!p) return '';
-  return [p.place || `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`, p.accuracy != null ? `(kurang lebih ${Math.round(p.accuracy)} m)` : ''].filter(Boolean).join(' ');
+  return [p.place || `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`, p.accuracy != null ? `akurasi ${Math.round(p.accuracy)}\u00a0m` : ''].filter(Boolean).join(' · ');
 }
 const mapUrl = p => `https://www.google.com/maps?q=${p.lat},${p.lng}`;
 
@@ -52,7 +53,10 @@ export async function webDevice(nav = globalThis.navigator, scr = globalThis.scr
   try {
     const hints = await nav.userAgentData?.getHighEntropyValues?.(['model', 'platformVersion']);
     model = hints?.model || '';
-    osVersion = hints?.platformVersion ? hints.platformVersion.split('.')[0] : '';
+    const major = Number((hints?.platformVersion || '').split('.')[0]);
+    // Windows memberi nomor versi platform, bukan nama: 13 ke atas berarti Windows 11, 1-10 berarti Windows 10.
+    if (os === 'Windows') osVersion = major >= 13 ? '11' : major > 0 ? '10' : '';
+    else if (major > 0) osVersion = String(major);
   } catch { /* browser tidak memberi */ }
   const dpr = globalThis.devicePixelRatio || 1;
   const w = Math.round((scr?.width || 0) * dpr), h = Math.round((scr?.height || 0) * dpr);

@@ -495,3 +495,9 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 
 - Semua emoji di web (menu Profil, Agenda, form titip, surat, perangkat, panduan Telegram, kamar Mimi) diganti ikon garis atau gambar Mimi; pesan Telegram, push, dan caption backup dari server tanpa emoji. ♡ tetap boleh.
 - Dicek di Chrome: teks halaman Hari Ini, Agenda, Profil, Koleksi, Tulis surat, form titip, panduan Telegram, dan kamar Mimi tidak berisi emoji. Web 51 tes, server 90 tes.
+
+## 5 Desember 2026: gulir lembar web
+
+- Lembar (dialog) web: batang gulir tipis tanpa panah, tidak menabrak sudut bulat; judul dan tombol tutup menempel di atas saat digulir; gulir tidak tembus ke halaman di belakang.
+- Kartu perangkat web: Windows 11 terbaca benar (sebelumnya "Windows 19"), baris sistem tanpa versi tidak diulang, lokasi ditulis "-6.3666, 106.8342 · akurasi 92 m".
+- Dicek di Chrome (1400 px dan 400 px): Perangkat, Telegram, Surat, To-Do, Dinding bangga.

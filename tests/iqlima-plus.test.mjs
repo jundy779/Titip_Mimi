@@ -103,7 +103,9 @@ test('perangkat web: data browser, spesifikasi, waktu, dan lokasi sekali', async
   assert.equal(agoText(new Date(2026, 11, 5, 13, 53).toISOString(), now), '12 menit lalu');
   assert.equal(agoText(new Date(2026, 11, 4, 9).toISOString(), now), 'kemarin');
   assert.equal(whenText(new Date(2026, 11, 5, 9, 3).toISOString()), '5 Des 2026, 09.03');
-  assert.equal(placeLabel({ lat: -6.40251, lng: 106.7942, accuracy: 18.4, place: '' }), '-6.40251, 106.79420 (kurang lebih 18 m)');
+  assert.equal(placeLabel({ lat: -6.40251, lng: 106.7942, accuracy: 18.4, place: '' }), '-6.4025, 106.7942 · akurasi 18\u00a0m');
+  const win11 = await webDevice({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0 Safari/537.36', userAgentData: { async getHighEntropyValues() { return { model: '', platformVersion: '19.0.0' }; } } }, {});
+  assert.equal(win11.osVersion, '11', 'platformVersion 19 di Windows berarti Windows 11, bukan "Windows 19"');
   const geo = { getCurrentPosition(ok) { ok({ coords: { latitude: -6.4, longitude: 106.8, accuracy: 30 } }); } };
   assert.deepEqual(await locateOnce(geo), { lat: -6.4, lng: 106.8, accuracy: 30 });
   assert.equal(await locateOnce({ getCurrentPosition(_ok, no) { no(new Error('ditolak')); } }), null);
