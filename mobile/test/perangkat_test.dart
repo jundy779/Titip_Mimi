@@ -163,7 +163,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls['/v1/logins/masuk-laptop/report'], isNotNull);
     expect(find.text('Dilaporkan'), findsOneWidget);
-    expect(sync.signedIn, isTrue, 'melapor perangkat lain tidak mengeluarkan HP ini');
+    expect(sync.signedIn, isTrue, reason: 'melapor perangkat lain tidak mengeluarkan HP ini');
 
     // Hapus catatan laptop dari riwayat.
     await tester.tap(find.text('Hapus').last);
