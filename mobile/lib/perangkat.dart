@@ -381,7 +381,7 @@ class _DevicesPageState extends State<DevicesPage> {
           if (d.current) badge('Perangkat ini', strong: true),
         ]),
         for (final spec in d.device?.specs ?? const <String>[]) line(Icons.memory_outlined, spec),
-        if (d.device == null && d.agent.isNotEmpty) line(Icons.public, d.agent),
+        // Tanpa data HP, judul kartu sudah berupa ringkasan browser; tidak perlu diulang.
         line(Icons.login, 'Masuk ${whenText(d.signedInAt)} lewat ${methodNames[d.method] ?? d.method}${d.ip.isEmpty ? '' : ' · IP ${d.ip}'}'),
         line(Icons.schedule, 'Terakhir aktif ${d.current ? 'sekarang' : agoText(d.lastSeenAt, now)}'),
         if (d.place case final p?)
