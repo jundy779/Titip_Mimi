@@ -970,3 +970,35 @@ dialog #form > .row:last-child, .iqlima-dialog .row:last-child {
 .devices button.danger-text, .danger-text { color:var(--mimi-error); }
 button.danger { background:var(--mimi-error); color:var(--mimi-surface); }
 .device-ask { max-width:28rem; }
+/* Ketik ala ngobrol di form titip */
+.quick-hint { display:flex; align-items:center; gap:.65rem; margin:.4rem 0 .2rem; padding:.55rem .6rem .55rem .7rem; border-radius:var(--mimi-radius-field); background:var(--mimi-primary-container); color:var(--mimi-on-primary-container); }
+.quick-hint[hidden] { display:none; }
+.quick-hint img { width:40px; height:40px; flex:none; }
+.quick-hint div { flex:1; display:grid; gap:.1rem; min-width:0; }
+.quick-hint strong { font-size:.95rem; overflow-wrap:anywhere; }
+.quick-hint span { font-size:.875rem; }
+/* Ringkasan langganan di Koleksi */
+.bill-summary { display:flex; align-items:center; gap:.75rem; width:100%; text-align:left; padding:.75rem .9rem; margin-bottom:.6rem; border-radius:var(--mimi-radius-field); border:1px solid var(--mimi-outline-variant); background:var(--mimi-surface); color:var(--mimi-on-surface); }
+.bill-summary img { width:40px; height:40px; flex:none; border-radius:12px; background:var(--mimi-journal-lilac); padding:2px; }
+.bill-summary div { display:grid; gap:.1rem; }
+.bill-summary span { font-size:.9rem; color:var(--mimi-on-surface-variant); font-weight:400; }
+/* Rapor mingguan: warna tetap terang seperti gambar yang dibagikan */
+.rapor-card { padding:1.25rem 1.25rem 1rem; border-radius:28px; background:linear-gradient(135deg,#fbe3ea,#fff1e3); color:#402e39; font-size:.95rem; line-height:1.4; }
+.rapor-card p { margin:.25rem 0; color:#402e39; }
+.rapor-head { display:flex; align-items:center; gap:.75rem; }
+.rapor-head img { width:64px; height:64px; }
+.rapor-head div { display:grid; }
+.rapor-head strong { font:700 1.5rem/1.2 Georgia,serif; }
+.rapor-head span { color:#705965; }
+.rapor-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:.5rem; margin:1rem 0 .85rem; }
+.rapor-stats div { display:grid; justify-items:center; align-content:start; gap:.1rem; padding:.75rem .35rem; border-radius:18px; background:rgba(255,255,255,.72); text-align:center; }
+.rapor-stats b { font:700 1.75rem/1.1 Georgia,serif; color:#96395f; }
+.rapor-stats span { font-size:.8rem; color:#705965; line-height:1.2; }
+.rapor-card .rapor-sub { font-weight:700; margin-top:.6rem; }
+.rapor-card ul { margin:.1rem 0 0; padding-left:1.1rem; }
+.rapor-card .rapor-cheer { font-style:italic; color:#96395f; margin-top:.75rem; }
+.rapor-card .rapor-foot { text-align:right; font-size:.75rem; color:#705965; }
+.rapor-sheet .agenda-actions { margin-top:1rem; }
+.rapor-banner { display:flex; align-items:center; gap:.75rem; width:100%; text-align:left; margin:.75rem 0 0; padding:.6rem .9rem; border-radius:var(--mimi-radius-field); background:var(--mimi-journal-rose); color:var(--ink); font-weight:600; }
+.rapor-banner img { width:40px; height:40px; }
+.rapor-banner span:nth-child(2) { flex:1; }

@@ -482,3 +482,11 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Profil web punya lembar Perangkat dan riwayat masuk (sama dengan HP): Keluarkan, Laporkan, Hapus, Keluarkan semua yang lain, tautan peta. Setelah masuk Google, web menawarkan catat lokasi sekali (Izinkan atau Lewati), lalu mengirim data browser (nama, model bila Chrome memberi, versi, layar, jumlah inti prosesor).
 - Form kartu akun di web bisa mengisi langganan berbayar (tiap bulan atau tahun, tanggal, bulan, harga).
 - Dicek di Chrome sungguhan terhadap server uji: izin lokasi, daftar perangkat, Laporkan mengeluarkan sesi lain (401), form langganan tersimpan dan tampil di detail. Web 47 tes lulus.
+
+## 5 Desember 2026: web sejajar dengan HP
+
+- Ketik ala ngobrol di form titip web (`readQuick` di `iqlima.mjs`, kasus uji sama dengan `ketik_ngobrol_test.dart`), kartu saran dan tombol Pakai.
+- Rapor mingguan di web: menu Profil, pita Hari Ini Minggu siang sampai Senin, Bagikan sebagai gambar (lembar bagikan bila browser bisa, selain itu diunduh), Tutup rapor minggu ini.
+- Ringkasan langganan di Koleksi web (Semua atau Akun, tanpa pencarian).
+- Pengingat tagihan dari server lewat Web Push dan Telegram, 09.00 H-3 dan hari H. Server 89 tes, web 50 tes.
+- Dicek di Chrome terhadap server uji dengan jam dipalsukan ke Minggu 6 Desember 13.00: saran ngobrol terisi ke agenda, ringkasan "2 langganan · sekitar Rp 64.990 per bulan", pita rapor muncul lalu hilang setelah ditutup, gambar rapor terunduh. Tidak ada error JavaScript.

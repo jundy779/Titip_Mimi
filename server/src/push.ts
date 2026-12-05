@@ -13,10 +13,11 @@ import { ItemData, Items } from './items';
 import { TelegramBot } from './telegram/bot';
 import { humanTime, inQuiet, quietEnds, wallNow } from './telegram/time';
 import { occurrenceOf } from './telegram/reminders';
+import { billsDue, billStillDue, billText } from './bills';
 
 export interface PushSubscriptionData { endpoint: string; keys: { p256dh: string; auth: string } }
 export interface PushMessage {
-  type: 'agenda' | 'care' | 'test'; title: string; body: string; tag: string;
+  type: 'agenda' | 'care' | 'bill' | 'test'; title: string; body: string; tag: string;
   id?: string; kind?: string; actions?: { action: string; title: string }[]; t?: string;
 }
 // Hasil satu kiriman: status HTTP dari layanan push (201 = diterima). 0 = jaringan gagal.
@@ -217,6 +218,8 @@ export class Push implements OnModuleDestroy {
     let queued = 0;
     const agenda = this.db.prepare(`SELECT i.owner_id, i.client_id, i.data, u.timezone FROM items i JOIN users u ON u.id = i.owner_id
       WHERE i.kind = 'agenda' AND i.deleted = 0 AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.owner_id = i.owner_id)`).all() as { owner_id: string; client_id: string; data: string; timezone: string }[];
+    const accounts = this.db.prepare(`SELECT i.owner_id, i.client_id, i.data, u.timezone FROM items i JOIN users u ON u.id = i.owner_id
+      WHERE i.kind = 'account' AND i.deleted = 0 AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.owner_id = i.owner_id)`).all() as { owner_id: string; client_id: string; data: string; timezone: string }[];
     const care = this.db.prepare(`SELECT c.owner_id, c.data, u.timezone FROM care_settings c JOIN users u ON u.id = c.owner_id
       WHERE EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.owner_id = c.owner_id)`).all() as { owner_id: string; data: string; timezone: string }[];
     this.db.transaction(() => {
@@ -226,6 +229,12 @@ export class Push implements OnModuleDestroy {
         const occ = occurrenceOf(item, r.timezone);
         if (!occ || occ.dueAt > now || occ.dueAt < now - CATCH_UP_MS) continue;
         queued += insert.run(r.owner_id, `agenda|${r.client_id}|${occ.key}`, occ.dueAt).changes;
+      }
+      // Tagihan langganan: 09.00 tiga hari sebelum dan pada harinya, di zona waktu pemilik.
+      for (const r of accounts) {
+        for (const due of billsDue(JSON.parse(r.data) as ItemData, wallNow(now, r.timezone))) {
+          queued += insert.run(r.owner_id, `bill|${r.client_id}|${due.key}`, now).changes;
+        }
       }
       for (const r of care) {
         const settings = JSON.parse(r.data) as Record<string, boolean>;
@@ -285,6 +294,11 @@ export class Push implements OnModuleDestroy {
       if (!def || !this.care(c.owner_id)?.[kind]) return null;
       const wall = wallNow(now, tz);
       return { type: 'care', kind, title: def.label + ' ♡', body: def.lines[(wall.getDate() + Number(a.split('-')[1].slice(0, 2))) % def.lines.length], tag: a };
+    }
+    if (type === 'bill') {
+      const item = this.items.get(c.owner_id, a);
+      if (!item || !billStillDue(item, occurrence)) return null;
+      return { type: 'bill', title: 'Tagihan langganan', body: billText(item, Number(occurrence.split('|')[1])), tag: `bill-${a}-${occurrence}`, id: item.clientId };
     }
     if (type !== 'agenda') return null;
     const item = this.items.get(c.owner_id, a);

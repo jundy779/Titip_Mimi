@@ -4,7 +4,8 @@ import { ItemData, Items } from '../items';
 import { TelegramError } from './api';
 import { TelegramRuntime } from './runtime';
 import { TelegramBot } from './bot';
-import { humanTime, inQuiet, quietEnds, toEpoch } from './time';
+import { humanTime, inQuiet, quietEnds, toEpoch, wallNow } from './time';
+import { billsDue, billStillDue, billText } from '../bills';
 
 // Pengingat terlambat lebih dari ini (misalnya server mati semalaman) tidak dikirim lagi,
 // supaya Iqlima tidak diserbu pengingat lama sekaligus.
@@ -57,8 +58,15 @@ export class Reminders implements OnModuleDestroy {
       JOIN telegram_links l ON l.owner_id = i.owner_id JOIN users u ON u.id = i.owner_id
       WHERE i.kind = 'agenda' AND i.deleted = 0`).all() as { owner_id: string; client_id: string; data: string; timezone: string }[];
     const insert = this.db.prepare("INSERT OR IGNORE INTO reminder_deliveries (owner_id, client_id, occurrence, status, next_try) VALUES (?, ?, ?, 'pending', ?)");
+    // Tagihan langganan dari kartu akun. Kejadiannya "bill|<tanggal>|<hari sebelum>".
+    const accounts = this.db.prepare(`SELECT i.owner_id, i.client_id, i.data, u.timezone FROM items i
+      JOIN telegram_links l ON l.owner_id = i.owner_id JOIN users u ON u.id = i.owner_id
+      WHERE i.kind = 'account' AND i.deleted = 0`).all() as { owner_id: string; client_id: string; data: string; timezone: string }[];
     let queued = 0;
     this.db.transaction(() => {
+      for (const r of accounts) {
+        for (const due of billsDue(JSON.parse(r.data) as ItemData, wallNow(now, r.timezone))) queued += insert.run(r.owner_id, r.client_id, 'bill|' + due.key, now).changes;
+      }
       for (const r of rows) {
         const item = JSON.parse(r.data) as ItemData;
         if (item.done || !item.time) continue;
@@ -84,15 +92,19 @@ export class Reminders implements OnModuleDestroy {
       const link = this.db.prepare('SELECT chat_id FROM telegram_links WHERE owner_id = ?').get(c.owner_id) as { chat_id: number } | undefined;
       const user = this.db.prepare('SELECT timezone, quiet_start, quiet_end FROM users WHERE id = ?').get(c.owner_id) as { timezone: string; quiet_start: number | null; quiet_end: number | null } | undefined;
       const item = this.items.get(c.owner_id, c.client_id);
-      const occ = item && user ? occurrenceOf(item, user.timezone) : null;
-      if (!link || !user || !item || item.done || item.kind !== 'agenda' || occ?.key !== c.occurrence) {
+      const bill = c.occurrence.startsWith('bill|');
+      const occ = item && user && !bill ? occurrenceOf(item, user.timezone) : null;
+      const valid = bill ? billStillDue(item, c.occurrence.slice(5)) : !!item && !item.done && item.kind === 'agenda' && occ?.key === c.occurrence;
+      if (!link || !user || !item || !valid) {
         set(c, "status = 'skipped'"); tally.skipped++; continue;
       }
       if (inQuiet(now, user.timezone, user.quiet_start, user.quiet_end)) {
         set(c, "status = 'pending', next_try = ?, attempts = attempts - 1", quietEnds(now, user.timezone, user.quiet_end!)); tally.deferred++; continue;
       }
       try {
-        const messageId = await this.send(c.owner_id, link.chat_id, item);
+        const messageId = bill
+          ? (await this.api!.call<{ message_id?: number }>('sendMessage', { chat_id: link.chat_id, text: '💳 Tagihan langganan\n' + billText(item, Number(c.occurrence.split('|')[2])) }))?.message_id ?? null
+          : await this.send(c.owner_id, link.chat_id, item);
         set(c, "status = 'sent', sent_at = ?, message_id = ?, error = ''", now, messageId); tally.sent++;
       } catch (error) {
         const e = error instanceof TelegramError ? error : new TelegramError(0, 'unknown');

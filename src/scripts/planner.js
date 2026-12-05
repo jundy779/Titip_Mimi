@@ -12,8 +12,9 @@ import { mergeInbox, inboxMessage } from './extension-inbox.mjs';
 import { createSync } from './mimi-sync.js';
 import { createPartner } from './mimi-partner.js';
 import { createDevices } from './mimi-devices.js';
+import { openRapor, mountRaporBanner } from './mimi-rapor.js';
 import { mountToday, mountProfile as mountCare, openHelp, careTick, logWin, unlogWin, applySetupLink } from './iqlima-ui.js';
-import { nextOccurrence, repeats, parseInvitation, vaults, looksSecret, billOf, billLine } from './iqlima.mjs';
+import { nextOccurrence, repeats, parseInvitation, vaults, looksSecret, billOf, billLine, billSummary, readQuick } from './iqlima.mjs';
 import { readImageText, mountMic, isOff } from './capture-extras.js';
 function addImport(card){
   const input=document.createElement('input');
@@ -103,6 +104,7 @@ function capture(kind, item = null){
   fillBill(item);
   el('ocr-status').textContent = '';
   configureForm();
+  quick = null; el('quick-hint').hidden = true;
   el('box').showModal();
 }
 // Langganan berbayar di kartu akun: sama dengan form HP (lib/editor.dart).
@@ -163,7 +165,25 @@ el('ocr-file').onchange = async () => {
     out.textContent = navigator.onLine === false ? 'Pembaca foto butuh internet saat pertama dipakai. Coba lagi saat online.' : 'Fotonya belum bisa dibaca. Coba lagi, atau ketik manual dulu, ya.';
   }
 };
-el('jenis').onchange = configureForm;
+el('jenis').onchange = () => { configureForm(); readQuickHint(); };
+// Ketik ala ngobrol: jadwal dan tempat dibaca dari judul, sama dengan form di HP.
+let quick = null;
+function readQuickHint(){
+  const kind = el('jenis').value;
+  quick = editing || kind === 'account' ? null : readQuick(el('judul').value, new Date());
+  el('quick-hint').hidden = !quick;
+  if (!quick) return;
+  el('quick-title').textContent = 'Mimi baca: ' + quick.title;
+  el('quick-when').textContent = [quick.time ? 'Agenda · ' + new Date(quick.time).toLocaleString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '', quick.place ? 'di ' + quick.place : ''].filter(Boolean).join(' · ');
+}
+el('judul').addEventListener('input', readQuickHint);
+el('quick-use').onclick = () => {
+  if (!quick) return;
+  if (quick.time) { el('jenis').value = 'agenda'; configureForm(); el('waktu').value = quick.time; }
+  if (quick.place) el('tempat').value = quick.place;
+  el('judul').value = quick.title;
+  quick = null; el('quick-hint').hidden = true; el('judul').focus();
+};
 function dateOffset(offset, now=new Date()){
   return new Date(now.getFullYear(),now.getMonth(),now.getDate()+offset);
 }
@@ -238,6 +258,7 @@ const p=el('page');p.replaceChildren();if(tab==='Profil'){
   sync.mountProfile(p.querySelector('[data-account]'));
   sync.mountTelegram(p.querySelector('[data-telegram]'));
   partner.mountProfile(p.querySelector('[data-partner]'));
+  p.querySelector('[data-rapor-open]').onclick=()=>openRapor(items,text=>{el('notice').textContent=text});
   devices.mountProfile(p.querySelector('[data-devices]'),p.querySelector('[data-open-sheet="devices"]'));
   push.mount(p.querySelector('[data-push]'));
   mountCare(p,iqlimaApi);
@@ -324,6 +345,14 @@ function collection(page){
     reset.hidden=!search && !selectedKind;
     summary.textContent=rows.length+' titipan';
     results.replaceChildren();
+    // Ringkasan langganan di atas daftar (Semua atau Akun, tanpa pencarian), sama dengan HP.
+    const bills=(!selectedKind||selectedKind==='account')&&!query?billSummary(items):null;
+    if(bills){
+      const card=make('button','');card.type='button';card.className='bill-summary';
+      const art=new Image();art.src='/mimi/privacy.webp';art.alt='';art.width=40;art.height=40;
+      const copy=make('div','');copy.append(make('b',bills.title),make('span',bills.line));
+      card.append(art,copy);card.onclick=()=>detail(bills.soon);results.append(card);
+    }
     if(!rows.length){
       const empty=make('div','');
       empty.className='collection-empty';
@@ -520,6 +549,7 @@ function home(p){
  p.querySelector('.date').textContent=today.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'});
  mountGreeting(p);
  mountToday(p,iqlimaApi);
+ mountRaporBanner(p,items,text=>{el('notice').textContent=text});
  partner.mountToday(p.querySelector('[data-letters]'));
  p.querySelector('.quick').onclick=()=>capture(tab==='Agenda'?'agenda':tab==='Koleksi'&&selectedKind?selectedKind:'note');
  for(const shortcut of p.querySelectorAll('[data-capture-kind]')){

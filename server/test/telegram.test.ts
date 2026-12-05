@@ -663,3 +663,22 @@ test('tulisan di foto lampiran ikut dicari, hanya milik pemiliknya, dan dipotong
   assert.equal(a[2].text.length, 2000);
   assert.equal((await ctx.http.get('/v1/items?q=indomaret').set(auth(ctx.b))).body.items.length, 0);
 });
+
+test('tagihan langganan lewat Telegram: sekali, menghormati jam tenang, hanya ke pemilik', async () => {
+  await linkBoth();
+  const sync = await ctx.http.post('/v1/sync').set(auth(ctx.a)).send({ changes: [{ clientId: 'akun-icloud', kind: 'account', title: 'iCloud', identity: 'iqlima.uji@contoh.id', method: 'Apple', note: '', time: '', done: false, updatedAt: Date.now(), billEvery: 'yearly', billDay: 4, billMonth: 12, billPrice: 120000 }], since: 0 });
+  assert.equal(sync.status, 200);
+  const at = (d: string, hm: string) => toEpoch(`${d}T${hm}`, 'Asia/Jakarta')!;
+  assert.equal((await ctx.reminders.tick(at('2026-12-01', '09:02'))).sent, 1);
+  const m = ctx.tg.last();
+  assert.equal(m.chat_id, TG_A);
+  assert.equal(m.text, '💳 Tagihan langganan\niCloud ditagih 3 hari lagi (Rp 120.000). Cek saldo atau berhenti langganan kalau sudah tidak dipakai.');
+  assert.equal((await ctx.reminders.tick(at('2026-12-01', '09:20'))).sent, 0, 'tidak dobel');
+  // Jam tenang 08.00-10.00: ditahan sampai 10.00.
+  await ctx.http.post('/v1/telegram/settings').set(auth(ctx.a)).send({ quietStart: 480, quietEnd: 600 });
+  const held = await ctx.reminders.tick(at('2026-12-04', '09:01'));
+  assert.equal(held.deferred, 1);
+  assert.equal((await ctx.reminders.tick(at('2026-12-04', '10:01'))).sent, 1);
+  assert.match(ctx.tg.last().text, /iCloud ditagih hari ini/);
+  assert.equal(ctx.tg.sent('sendMessage').filter(s => s.params.chat_id === TG_B).length, 0, 'Jundy tidak menerima apa pun');
+});

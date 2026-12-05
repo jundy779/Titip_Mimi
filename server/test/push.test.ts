@@ -10,6 +10,7 @@ import { openDatabase, Db } from '../src/db';
 import { GoogleVerifier } from '../src/google';
 import { careKinds as serverCare, Push, PushSender } from '../src/push';
 import { Sessions } from '../src/sessions';
+import { nextBill } from '../src/bills';
 
 // Dua akun fiktif; layanan push palsu yang mencatat kiriman dan bisa disuruh gagal.
 const people: Record<string, { sub: string; email: string; emailVerified: boolean; name: string }> = {
@@ -273,4 +274,52 @@ test('pilihan "cukup lewat Telegram": push dilewati hanya bila Telegram benar-be
   await ctx.http.post('/v1/push/options').set(as(ctx.a)).send({ telegramFirst: false });
   await agenda(ctx.a, 'tg-pilih-03', '2026-12-01T12:00');
   assert.equal((await ctx.push.tick(wib('12:00'))).sent, 1);
+});
+
+const account = (token: string, clientId: string, bill: Record<string, unknown>) =>
+  ctx.http.post('/v1/sync').set(as(token)).send({ changes: [{ clientId, kind: 'account', title: 'Netflix', identity: 'iqlima.uji@contoh.id', method: 'Google', note: '', time: '', done: false, updatedAt: Date.now(), ...bill }], since: 0 });
+
+test('tagihan langganan: 09.00 tiga hari sebelum dan pada harinya, sekali, hanya ke pemiliknya', async () => {
+  const hpA = device('a'), hpB = device('b');
+  await ctx.http.post('/v1/push/subscribe').set(as(ctx.a)).send({ subscription: hpA });
+  await ctx.http.post('/v1/push/subscribe').set(as(ctx.b)).send({ subscription: hpB });
+  const r = await account(ctx.a, 'akun-netflix', { billEvery: 'monthly', billDay: 15, billPrice: 54990 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await ctx.push.tick(wib('08:59', '2026-12-12'))).queued, 0, 'belum jam 9');
+  await ctx.push.tick(wib('09:00', '2026-12-12'));
+  await ctx.push.tick(wib('09:10', '2026-12-12'));
+  assert.equal(sent.length, 1, 'sekali saja');
+  assert.equal(sent[0].endpoint, hpA.endpoint);
+  assert.equal(sent[0].msg.type, 'bill');
+  assert.equal(sent[0].msg.body, 'Netflix ditagih 3 hari lagi (Rp 54.990). Cek saldo atau berhenti langganan kalau sudah tidak dipakai.');
+  assert.equal((await ctx.push.tick(wib('09:00', '2026-12-13'))).queued, 0, 'H-2 tidak ada');
+  await ctx.push.tick(wib('09:30', '2026-12-15'));
+  assert.equal(sent.at(-1)!.msg.body.startsWith('Netflix ditagih hari ini'), true);
+  assert.equal((await ctx.push.tick(wib('10:00', '2026-12-15'))).queued, 0, 'lewat 45 menit tidak diantre lagi');
+  assert.equal(sent.length, 2);
+});
+
+test('tagihan langganan: dihapus atau tanggal diganti sebelum dikirim berarti dilewati', async () => {
+  await ctx.http.post('/v1/push/subscribe').set(as(ctx.a)).send({ subscription: device('a') });
+  await account(ctx.a, 'akun-spotify', { billEvery: 'monthly', billDay: 31 });
+  // Desember punya 31 hari: H-3 jatuh 28 Desember.
+  assert.equal(ctx.push.queue(wib('09:05', '2026-12-28')), 1);
+  await account(ctx.a, 'akun-spotify', { billEvery: 'monthly', billDay: 20 });
+  const t = await ctx.push.deliver(wib('09:06', '2026-12-28'));
+  assert.equal(t.skipped, 1);
+  assert.equal(sent.length, 0);
+  // Februari: tanggal 31 jadi 28 Februari, H-3 jatuh 25 Februari.
+  await account(ctx.a, 'akun-spotify', { billEvery: 'monthly', billDay: 31 });
+  await ctx.push.tick(wib('09:01', '2027-02-25'));
+  assert.equal(sent.length, 1);
+});
+
+test('hitungan tanggal tagih server sama dengan web (iqlima.mjs)', async () => {
+  const web = await import(['..', '..', '..', 'src', 'scripts', 'iqlima.mjs'].join('/'));
+
+  const bills = [{ every: 'monthly', day: 31 }, { every: 'monthly', day: 1 }, { every: 'monthly', day: 15 }, { every: 'yearly', day: 29, month: 2 }, { every: 'yearly', day: 4, month: 12 }] as const;
+  for (let i = 0; i < 400; i += 7) {
+    const today = new Date(2026, 11, 1 + i);
+    for (const b of bills) assert.equal(nextBill(b as any, today).getTime(), web.nextBill(b, today).getTime(), JSON.stringify({ b, today }));
+  }
 });

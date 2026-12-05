@@ -88,6 +88,77 @@ export function parseDump(text, now = new Date()) {
     });
 }
 
+// ---------- Ketik ala ngobrol (form titip) ----------
+// Sama dengan HP (readQuick di mobile/lib/iqlima.dart): jadwal dan tempat dibaca dari judul.
+// Jam 1-6 tanpa keterangan dianggap sore; "jam 7" di kalimat yang menyebut malam/sore dianggap malam.
+// Tempat hanya dibaca dari "di ..." atau "ke ..." di akhir kalimat, dan hanya bila ada jadwal.
+export function readQuick(text, now = new Date()) {
+  const line = String(text || '').trim();
+  if (line.length < 4) return null;
+  const lower = line.toLowerCase();
+  let time = readTime(line);
+  if (time && !/\b(pagi|siang|sore|malam)\b/.test(time.match)) {
+    let h = time.h;
+    if (h >= 1 && h <= 6) h += 12;
+    if (h < 12 && h >= 7 && /\b(malam|sore)\b/.test(lower)) h += 12;
+    if (h !== time.h && h <= 23) time = { ...time, h };
+  }
+  const date = readDate(line, now);
+  let when = null;
+  if (date) {
+    when = new Date(date.date.getFullYear(), date.date.getMonth(), date.date.getDate(), time ? time.h : 9, time ? time.min : 0);
+    if (date.sameWeekday && when <= now) when = at(when, 7, when.getHours(), when.getMinutes());
+  } else if (time) {
+    when = at(now, 0, time.h, time.min);
+    if (when <= now) when = at(now, 1, time.h, time.min);
+  }
+  let rest = line;
+  for (const p of [date?.match, time?.match]) if (p) rest = rest.replace(new RegExp(p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' ');
+  rest = rest.replace(/\s{2,}/g, ' ').trim();
+  let place = null;
+  const m = /\s(?:di|ke)\s+([^,.;!?]{2,60})$/i.exec(rest);
+  if (m && when) { place = m[1].trim(); place = place.charAt(0).toUpperCase() + place.slice(1); rest = rest.slice(0, m.index); }
+  if (!when && !place) return null;
+  const title = (tidy(rest, []) || line).slice(0, 100);
+  return { title, time: when ? stamp(when) : '', place };
+}
+
+// ---------- Rapor mingguan (sama dengan mobile/lib/rapor.dart) ----------
+const reportDays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+/** Senin sampai Minggu. Pada hari Senin, rapor minggu lalu. */
+export function reportRange(now = new Date()) {
+  const start = weekStart(now);
+  return now.getDay() === 1 ? [at(start, -7, 0, 0), start] : [start, at(start, 7, 0, 0)];
+}
+/** Pita rapor muncul dari Minggu siang sampai akhir Senin. */
+export const reportTime = (now = new Date()) => (now.getDay() === 0 && now.getHours() >= 12) || now.getDay() === 1;
+export function weekReport(wins, items, now = new Date()) {
+  const [from, to] = reportRange(now);
+  const inside = d => d && d >= from && d < to;
+  const week = (wins || []).map(w => [w, new Date(w.at)]).filter(([, d]) => !isNaN(d) && inside(d));
+  const count = test => week.filter(([w]) => test(w.kind)).length;
+  const agenda = (items || []).filter(i => (i.kind || (i.time ? 'agenda' : 'note')) === 'agenda' && inside(parseLocal(i.time)));
+  const perDay = Array(7).fill(0);
+  for (const [, d] of week) perDay[(d.getDay() + 6) % 7]++;
+  for (const i of agenda) perDay[(parseLocal(i.time).getDay() + 6) % 7]++;
+  let best = -1;
+  perDay.forEach((n, i) => { if (n > 0 && (best < 0 || n > perDay[best])) best = i; });
+  const mine = week.filter(([w]) => w.kind === 'win').map(([w]) => String(w.text));
+  const r = {
+    from, to, done: count(k => k === 'done' || k === 'task'), small: count(k => k === 'win'), care: count(k => k === 'care'),
+    agenda: agenda.length, agendaDone: agenda.filter(i => i.done).length, busiest: best < 0 ? null : reportDays[best],
+    highlights: mine.slice(-3).reverse(),
+  };
+  r.total = r.done + r.small + r.care;
+  const last = at(to, -1, 0, 0);
+  r.range = from.getMonth() === last.getMonth()
+    ? `${from.getDate()}–${last.getDate()} ${shortMonths[last.getMonth()]} ${last.getFullYear()}`
+    : `${from.getDate()} ${shortMonths[from.getMonth()]} – ${last.getDate()} ${shortMonths[last.getMonth()]} ${last.getFullYear()}`;
+  r.cheer = praise({ total: r.total });
+  return r;
+}
+
 // ---------- Rutinitas berulang ----------
 export const repeats = { daily: 'Setiap hari', weekly: 'Setiap minggu', monthly: 'Setiap bulan' };
 export function nextOccurrence(item, now = new Date()) {
@@ -345,4 +416,20 @@ export function billLine(b, now = new Date()) {
     `berikutnya ${next.getDate()} ${billMonths[next.getMonth()]}`,
     ...(b.price !== undefined ? [rupiah(b.price)] : []),
   ].join(' · ');
+}
+
+/** Perkiraan biaya per bulan: langganan tahunan dibagi 12. */
+export const billMonthly = b => b.price === undefined ? 0 : b.every === 'yearly' ? Math.round(b.price / 12) : b.price;
+/** Ringkasan Koleksi, sama dengan BillSummary di HP. null bila belum ada langganan. */
+export function billSummary(items, now = new Date()) {
+  const bills = (items || []).map(i => [i, billOf(i)]).filter(([, b]) => b).map(([i, b]) => ({ item: i, bill: b, next: nextBill(b, now) })).sort((x, y) => x.next - y.next);
+  if (!bills.length) return null;
+  const total = bills.reduce((sum, x) => sum + billMonthly(x.bill), 0);
+  const soon = bills[0];
+  const days = Math.round((soon.next - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+  return {
+    soon: soon.item,
+    title: `${bills.length} langganan${total > 0 ? ` · sekitar ${rupiah(total)} per bulan` : ''}`,
+    line: `Berikutnya ${soon.item.title}, ${days === 0 ? 'hari ini' : days === 1 ? 'besok' : `${soon.next.getDate()} ${billMonths[soon.next.getMonth()]} (${days} hari lagi)`}`,
+  };
 }

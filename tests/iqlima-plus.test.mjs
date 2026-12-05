@@ -109,3 +109,59 @@ test('perangkat web: data browser, spesifikasi, waktu, dan lokasi sekali', async
   assert.equal(await locateOnce({ getCurrentPosition(_ok, no) { no(new Error('ditolak')); } }), null);
   assert.equal(await locateOnce(undefined), null);
 });
+
+test('ketik ala ngobrol di web sama dengan HP (ketik_ngobrol_test.dart)', async () => {
+  const { readQuick } = await import('../src/scripts/iqlima.mjs');
+  const now = new Date(2026, 11, 3, 10);
+  assert.deepEqual(readQuick('besok jam 7 makan malam di rumah nenek', now), { title: 'Makan malam', time: '2026-12-04T19:00', place: 'Rumah nenek' });
+  assert.equal(readQuick('rapat jam 9 pagi besok', now).time, '2026-12-04T09:00');
+  assert.equal(readQuick('jemput adik jam 3', now).time, '2026-12-03T15:00');
+  assert.equal(readQuick('kelas pilates sabtu 07.30', now).time, '2026-12-05T07:30');
+  assert.equal(readQuick('ulang tahun ibu 12 januari', now).time, '2027-01-12T09:00');
+  assert.equal(readQuick('kondangan minggu jam 11 di gedung serbaguna', now).place, 'Gedung serbaguna');
+  assert.equal(readQuick('beli kado di toko buku', now), null);
+  assert.equal(readQuick('ide', now), null);
+  assert.equal(readQuick(null, now), null);
+});
+
+test('rapor mingguan web: Senin sampai Minggu, Senin melihat minggu lalu', async () => {
+  const { weekReport, reportRange, reportTime } = await import('../src/scripts/iqlima.mjs');
+  const sunday = new Date(2026, 11, 6, 13);
+  const wins = [
+    { kind: 'done', at: new Date(2026, 11, 1, 9).toISOString() },
+    { kind: 'task', at: new Date(2026, 11, 2, 9).toISOString() },
+    { kind: 'win', text: 'Presentasi lancar', at: new Date(2026, 11, 2, 15).toISOString() },
+    { kind: 'care', at: new Date(2026, 11, 2, 10).toISOString() },
+    { kind: 'win', text: 'Minggu lalu', at: new Date(2026, 10, 29, 9).toISOString() },
+  ];
+  const items = [
+    { kind: 'agenda', title: 'Kelas', time: '2026-12-02T08:00', done: true },
+    { kind: 'agenda', title: 'Dokter', time: '2026-12-04T10:00', done: false },
+    { kind: 'agenda', title: 'Depan', time: '2026-12-08T10:00', done: false },
+  ];
+  const r = weekReport(wins, items, sunday);
+  assert.deepEqual([r.done, r.small, r.care, r.total, r.agenda, r.agendaDone, r.busiest], [2, 1, 1, 4, 2, 1, 'Rabu']);
+  assert.deepEqual(r.highlights, ['Presentasi lancar']);
+  assert.equal(r.range, '30 Nov – 6 Des 2026');
+  assert.equal(r.cheer, 'Pelan-pelan juga tetap maju. Mimi lihat usahamu ♡');
+  const [from] = reportRange(new Date(2026, 11, 7, 9));
+  assert.deepEqual(from, new Date(2026, 10, 30), 'Senin melihat minggu yang baru lewat');
+  assert.equal(reportTime(sunday), true);
+  assert.equal(reportTime(new Date(2026, 11, 6, 11)), false);
+  assert.equal(reportTime(new Date(2026, 11, 8, 9)), false);
+});
+
+test('ringkasan langganan di Koleksi web sama dengan HP', async () => {
+  const { billSummary } = await import('../src/scripts/iqlima.mjs');
+  const now = new Date(2026, 11, 3, 10);
+  const s = billSummary([
+    { kind: 'account', title: 'Netflix', billEvery: 'monthly', billDay: 15, billPrice: 54990 },
+    { kind: 'account', title: 'iCloud', billEvery: 'yearly', billDay: 4, billMonth: 12, billPrice: 120000 },
+    { kind: 'note', title: 'Belanja' },
+  ], now);
+  assert.equal(s.title, '2 langganan · sekitar Rp 64.990 per bulan');
+  assert.equal(s.line, 'Berikutnya iCloud, besok');
+  assert.equal(s.soon.title, 'iCloud');
+  assert.equal(billSummary([{ kind: 'account', title: 'Gmail' }], now), null);
+  assert.equal(billSummary([{ kind: 'account', title: 'Spotify', billEvery: 'monthly', billDay: 20 }], now).line, 'Berikutnya Spotify, 20 Des (17 hari lagi)');
+});
