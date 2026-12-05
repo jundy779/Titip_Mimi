@@ -177,6 +177,30 @@ const migrations: string[] = [
   `ALTER TABLE letters ADD COLUMN open_at INTEGER;
    ALTER TABLE letters ADD COLUMN open_told INTEGER NOT NULL DEFAULT 0;
    CREATE INDEX letters_open ON letters(open_at) WHERE open_at IS NOT NULL AND open_told = 0;`,
+  // Perangkat dan riwayat masuk: tiap sesi punya id publik (bukan token) dan satu baris riwayat.
+  // Lokasi GPS hanya diisi aplikasi sekali saat masuk dan hanya bila pemilik mengizinkan.
+  `ALTER TABLE sessions ADD COLUMN id TEXT;
+   ALTER TABLE sessions ADD COLUMN last_seen_at INTEGER;
+   UPDATE sessions SET id = lower(hex(randomblob(12))), last_seen_at = created_at;
+   CREATE UNIQUE INDEX sessions_id ON sessions(id);
+   CREATE TABLE logins (
+     id TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     session_id TEXT,
+     at INTEGER NOT NULL,
+     method TEXT NOT NULL,
+     ip TEXT NOT NULL DEFAULT '',
+     agent TEXT NOT NULL DEFAULT '',
+     device TEXT,
+     place TEXT,
+     lat REAL,
+     lng REAL,
+     accuracy REAL,
+     reported_at INTEGER,
+     hidden INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE INDEX logins_user ON logins(user_id, at);
+   CREATE INDEX logins_session ON logins(session_id);`,
 ];
 
 export type Db = Database.Database;

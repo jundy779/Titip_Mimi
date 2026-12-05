@@ -9,7 +9,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:titip_mimi/entry.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:titip_mimi/main.dart';
+import 'package:titip_mimi/perangkat.dart';
+import 'package:titip_mimi/server.dart';
 import 'package:titip_mimi/splash.dart';
 
 final shots = Platform.environment['MIMI_SHOTS'] == '1';
@@ -173,6 +177,7 @@ void main() {
         'Pasangan',
         'Tampilan dan Mimi manja',
         'Kunci aplikasi',
+        'Perangkat dan riwayat masuk',
         'Kontak dan ulang tahun',
         'Telegram dan kalender',
       ];
@@ -185,6 +190,45 @@ void main() {
         await tester.pumpAndSettle();
         await back(tester);
       }
+    });
+  }
+
+  for (final dark in [false, true]) {
+    testWidgets('perangkat dan riwayat masuk (${dark ? 'gelap' : 'terang'})', skip: !shots, (tester) async {
+      const hp = {'kind': 'android', 'brand': 'Samsung', 'model': 'SM-A546E', 'name': 'Galaxy A54 Iqlima', 'os': 'Android', 'osVersion': '14 (API 34)',
+        'app': 'Ruang Iqlima', 'appVersion': '0.1.0 (2097)', 'ramMb': 7820, 'storageGb': 128, 'screen': '1080x2340', 'cpu': 'Exynos 1380'};
+      const place = {'lat': -6.40251, 'lng': 106.7942, 'accuracy': 18, 'place': 'Beji, Depok, Jawa Barat'};
+      final at = DateTime.now().toUtc();
+      String ago(int m) => at.subtract(Duration(minutes: m)).toIso8601String();
+      final data = {
+        '/v1/devices': {'devices': [
+          {'id': 'a', 'current': true, 'method': 'google-hp', 'ip': '36.70.1.x', 'agent': 'Aplikasi HP', 'device': hp, 'location': place, 'signedInAt': ago(300), 'lastSeenAt': ago(0)},
+          {'id': 'b', 'current': false, 'method': 'google', 'ip': '103.10.20.x', 'agent': 'Chrome di Windows', 'device': null, 'location': null, 'signedInAt': ago(3000), 'lastSeenAt': ago(15)},
+        ]},
+        '/v1/logins': {'logins': [
+          {'id': '1', 'at': ago(300), 'method': 'google-hp', 'ip': '36.70.1.x', 'agent': 'Aplikasi HP', 'device': hp, 'location': place, 'active': true, 'current': true, 'reported': false},
+          {'id': '2', 'at': ago(3000), 'method': 'google', 'ip': '103.10.20.x', 'agent': 'Chrome di Windows', 'device': null, 'location': null, 'active': true, 'current': false, 'reported': false},
+          {'id': '3', 'at': ago(9000), 'method': 'telegram', 'ip': '182.1.2.x', 'agent': 'Aplikasi HP', 'device': {'kind': 'android', 'brand': 'Xiaomi', 'model': 'Redmi Note 13', 'os': 'Android', 'osVersion': '14 (API 34)'}, 'location': null, 'active': false, 'current': false, 'reported': true},
+        ]},
+      };
+      SharedPreferences.setMockInitialValues({
+        'mimi_server': 'https://mimi.contoh.id', 'mimi_token': 'tok-iqlima', 'mimi_migrated': true,
+        'mimi_user': jsonEncode({'id': 'iqlima', 'name': 'Iqlima Uji', 'email': 'iqlima.uji@contoh.id'}),
+      });
+      final sync = MimiSync(await SharedPreferences.getInstance(),
+          client: MockClient((req) async => http.Response.bytes(utf8.encode(jsonEncode(data[req.url.path] ?? {})), 200, headers: {'content-type': 'application/json'})));
+      size(tester, const Size(411, 2000));
+      addTearDown(tester.view.reset);
+      final app = const MimiApp();
+      await tester.pumpWidget(MaterialApp(
+        theme: app.theme(dark ? Brightness.dark : Brightness.light),
+        home: Scaffold(
+          appBar: AppBar(title: const Text('Perangkat dan riwayat masuk')),
+          body: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 32), children: [DevicesPage(sync: sync)]),
+        ),
+      ));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await shot(tester, '${dark ? 'gelap' : 'terang'}-48-perangkat-berisi');
     });
   }
 

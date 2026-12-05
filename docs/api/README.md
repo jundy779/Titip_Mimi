@@ -206,3 +206,20 @@ POST /v1/auth/app-login/poll       {"id":"q9X…","secret":"Zk1…"}
 ### Masuk dengan Google bawaan Android
 
 `GET /v1/auth/google/client` → `{ "clientId": "<client ID web>" | null }` (bukan rahasia). Aplikasi HP memakai client ID ini sebagai `serverClientId` di Credential Manager, lalu mengirim ID token ke `POST /v1/auth/google` dengan header `X-Mimi-Client: token` seperti login web. Bila Credential Manager belum bisa dipakai (tidak ada Play Services, klien OAuth Android belum dibuat, atau tanda tangan APK belum cocok), aplikasi otomatis memakai alur `/v1/auth/app-login` lewat browser.
+
+## Perangkat dan riwayat masuk
+
+Semua endpoint butuh sesi dan hanya membaca atau mengubah milik pemilik sesi. Pasangan dan akun lain mendapat `404 not_found`. Token tidak pernah muncul; perangkat dikenali dengan `id` publik sesi.
+
+| Aksi | Request | Response |
+|---|---|---|
+| Daftar perangkat | `GET /v1/devices` | `{ "devices": [{ "id", "current", "method", "ip", "agent", "device", "location", "signedInAt", "lastSeenAt", "expiresAt", "loginId" }] }`. Perangkat yang sedang dipakai di urutan pertama. `method`: `google`, `google-hp`, `telegram`, `code`, atau `lama` (sesi dari sebelum riwayat dicatat). |
+| Data perangkat ini | `POST /v1/devices/current` `{ "device": { "kind": "android", "brand": "Samsung", "model": "SM-A546E", "name": "Galaxy A54 Uji", "os": "Android", "osVersion": "14 (API 34)", "app": "Ruang Iqlima", "appVersion": "0.1.0 (2097)", "ramMb": 7820, "storageGb": 128, "screen": "1080x2340", "cpu": "Exynos 1380" }, "location"?: { "lat": -6.40251, "lng": 106.7942, "accuracy": 18, "place": "Beji, Depok, Jawa Barat" } }` | `200 { "device", "located": true }`. Kolom lain dibuang. Lokasi hanya diterima sekali, paling lama 15 menit setelah masuk, dibulatkan 5 angka desimal; selain itu `located: false`. |
+| Keluarkan satu | `POST /v1/devices/:id/sign-out` | `204`; `404` bila bukan milikmu atau sudah keluar |
+| Keluarkan yang lain | `POST /v1/devices/sign-out-others` | `{ "signedOut": 2 }` |
+| Laporkan perangkat | `POST /v1/devices/:id/report` | `{ "signedOut": true, "signedOutHere": false }`. Perangkat dikeluarkan, catatannya ditandai dilaporkan, pemilik dikabari lewat Telegram (juga saat jam tenang). Aman diulang. |
+| Riwayat masuk | `GET /v1/logins` | `{ "logins": [{ "id", "at", "method", "ip", "agent", "device", "location", "active", "current", "reported" }] }`, terbaru dulu, maks 100, disimpan 180 hari |
+| Laporkan catatan | `POST /v1/logins/:id/report` | sama dengan Laporkan perangkat |
+| Hapus catatan | `POST /v1/logins/:id/remove` | `204`. Bila perangkatnya masih masuk, catatan disembunyikan dan dibuang saat perangkat keluar. |
+
+`ip` disamarkan sebelum disimpan (`103.10.20.x`, IPv6 tiga blok pertama). `agent` hanya ringkasan seperti `Chrome di Windows` atau `Aplikasi HP`. Setiap masuk baru dikabarkan ke Telegram pemilik (menghormati jam tenang), tanpa token.

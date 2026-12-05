@@ -469,3 +469,10 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Kartu akun bisa ditandai langganan berbayar (tiap bulan atau tiap tahun, tanggal, harga). Detail akun di HP dan web menampilkan tanggal tagih berikutnya; Koleksi menampilkan jumlah langganan dan perkiraan biaya per bulan. HP mengingatkan pukul 09.00 tiga hari sebelum dan pada harinya.
 - Surat ke pasangan bisa dijadikan kapsul waktu: penerima melihat amplop terkunci dengan tanggal buka, isinya baru dikirim server di tanggal itu pukul 07.00, lalu Telegram mengabari.
 - Hasil: server 78 tes, web 46 tes lulus; tes Flutter `langganan_kapsul_test.dart` di CI.
+
+## 5 Desember 2026: perangkat dan riwayat masuk
+
+- Profil > Perangkat dan riwayat masuk: daftar HP dan browser yang sedang masuk (merek, model, Android, RAM, penyimpanan, layar, prosesor, versi aplikasi, IP disamarkan, terakhir aktif, lokasi saat masuk dengan tombol Lihat peta), tombol Keluarkan, Laporkan, dan Keluarkan semua perangkat lain.
+- Riwayat masuk 180 hari dengan status Perangkat ini, Masih masuk, Sudah keluar, Dilaporkan; tombol Laporkan dan Hapus.
+- Lokasi hanya sekali setelah masuk, didahului penjelasan dan tombol Izinkan atau Lewati. Telegram mengabari setiap masuk baru dan setiap laporan.
+- Hasil: server 85 tes; Flutter `perangkat_test.dart` di CI.

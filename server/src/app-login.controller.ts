@@ -1,7 +1,8 @@
 import { BadRequestException, Body, Controller, Get, GoneException, HttpCode, Inject, Param, Post, Req, ServiceUnavailableException } from '@nestjs/common';
 import type { Request } from 'express';
 import { AppLogins } from './app-login';
-import { identifyGoogle, limiter, tooMany } from './auth';
+import { identifyGoogle, limiter, metaOf, tooMany } from './auth';
+import { Devices } from './devices';
 import { CONFIG, Config } from './config';
 import { GOOGLE_VERIFIER, GoogleVerifier } from './google';
 import { Sessions } from './sessions';
@@ -13,7 +14,7 @@ const gone = (message = 'Permintaan masuk ini sudah kedaluwarsa. Mulai lagi dari
 // Alurnya di app-login.ts; kontrak di docs/api/README.md.
 @Controller('v1/auth/app-login')
 export class AppLoginController {
-  constructor(private logins: AppLogins, private sessions: Sessions, private bot: TelegramBot, @Inject(GOOGLE_VERIFIER) private google: GoogleVerifier, @Inject(CONFIG) private config: Config) {}
+  constructor(private logins: AppLogins, private sessions: Sessions, private bot: TelegramBot, @Inject(GOOGLE_VERIFIER) private google: GoogleVerifier, @Inject(CONFIG) private config: Config, private devices: Devices) {}
   private limited = limiter();
 
   @Post()
@@ -56,7 +57,8 @@ export class AppLoginController {
     if (got.state === 'gone') throw gone('Permintaan masuk sudah kedaluwarsa. Coba masuk lagi, ya.');
     const user = this.sessions.user(got.userId);
     if (!user) throw gone('Akun tidak ditemukan. Coba masuk lagi, ya.');
-    const { token, expiresAt } = this.sessions.create(user.id);
+    const { token, expiresAt, loginId } = this.sessions.create(user.id, Date.now(), { method: got.method === 'telegram' ? 'telegram' : 'google-hp', ...metaOf(req) });
+    void this.devices.tellNewLogin(user.id, loginId);
     return { status: 'ok', user: { id: user.id, name: user.name, email: user.email }, token, expiresAt };
   }
 }

@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { CONFIG, Config } from './config';
 import { GOOGLE_VERIFIER, GoogleVerifier } from './google';
 import { Sessions, User } from './sessions';
+import { Devices } from './devices';
 
 export const COOKIE = 'mimi_session';
 
@@ -35,7 +36,9 @@ export async function identifyGoogle(credential: unknown, google: GoogleVerifier
   }
   return sessions.upsertUser({ ...identity, email });
 }
-export type AuthedRequest = Request & { user: User; sessionToken: string };
+export type AuthedRequest = Request & { user: User; sessionToken: string; sessionId: string };
+/** IP dan User-Agent untuk riwayat masuk. */
+export const metaOf = (req: Request) => ({ ip: req.ip, agent: String(req.headers['user-agent'] || '') });
 
 export function tokenOf(req: Request): string | undefined {
   const auth = req.headers.authorization;
@@ -49,17 +52,18 @@ export class AuthGuard implements CanActivate {
   canActivate(ctx: ExecutionContext) {
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
     const token = tokenOf(req);
-    const user = this.sessions.find(token);
-    if (!user || !token) throw new UnauthorizedException({ code: 'session_expired', message: 'Sesi berakhir. Masuk lagi, ya.' });
-    req.user = user;
+    const found = this.sessions.findSession(token);
+    if (!found || !token) throw new UnauthorizedException({ code: 'session_expired', message: 'Sesi berakhir. Masuk lagi, ya.' });
+    req.user = found.user;
     req.sessionToken = token;
+    req.sessionId = found.sessionId;
     return true;
   }
 }
 
 @Controller('v1')
 export class AuthController {
-  constructor(private sessions: Sessions, @Inject(GOOGLE_VERIFIER) private google: GoogleVerifier, @Inject(CONFIG) private config: Config) {}
+  constructor(private sessions: Sessions, @Inject(GOOGLE_VERIFIER) private google: GoogleVerifier, @Inject(CONFIG) private config: Config, private devices: Devices) {}
 
   // Batas sederhana untuk login: 10 percobaan per menit per alamat.
   private limited = limiter();
@@ -76,7 +80,8 @@ export class AuthController {
   async login(@Body() body: { credential?: unknown }, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     if (this.limited(req.ip || 'unknown')) throw tooMany();
     const user = await this.identify(body?.credential);
-    const { token, expiresAt } = this.sessions.create(user.id);
+    const { token, expiresAt, loginId } = this.sessions.create(user.id, Date.now(), { method: 'google', ...metaOf(req) });
+    void this.devices.tellNewLogin(user.id, loginId);
     res.cookie(COOKIE, token, { httpOnly: true, secure: this.config.cookieSecure, sameSite: 'lax', path: '/', expires: new Date(expiresAt) });
     // Aplikasi HP dan web di domain lain meminta token agar bisa memakai header Authorization.
     const wantsToken = req.headers['x-mimi-client'] === 'token';
@@ -101,9 +106,10 @@ export class AuthController {
   @HttpCode(200)
   redeem(@Body() body: { code?: unknown }, @Req() req: Request) {
     if (this.limited('device:' + (req.ip || 'unknown'))) throw new HttpException({ code: 'too_many', message: 'Terlalu sering. Tunggu sebentar, ya.' }, HttpStatus.TOO_MANY_REQUESTS);
-    const got = this.sessions.redeemDeviceCode(body?.code);
+    const got = this.sessions.redeemDeviceCode(body?.code, Date.now(), metaOf(req));
     if (!got) throw new BadRequestException({ code: 'bad_code', message: 'Kodenya salah atau sudah kedaluwarsa. Buat kode baru di Profil web, ya.' });
-    const { user, token, expiresAt } = got;
+    const { user, token, expiresAt, loginId } = got;
+    void this.devices.tellNewLogin(user.id, loginId);
     return { user: { id: user.id, name: user.name, email: user.email }, token, expiresAt };
   }
 

@@ -23,6 +23,7 @@ import 'splash.dart';
 import 'baca_foto.dart';
 import 'rapor.dart';
 import 'langganan.dart';
+import 'perangkat.dart';
 
 final prefsProvider = Provider<SharedPreferences>(
   (ref) => throw StateError('Penyimpanan belum siap'),
@@ -114,7 +115,10 @@ const icons = [
   Icons.calendar_month_outlined,
   Icons.person_outline,
 ];
+/// Kunci navigator utama: dipakai untuk dialog yang muncul di luar halaman (izin lokasi saat masuk).
+final rootNavigatorKey = GlobalKey<NavigatorState>();
 final router = GoRouter(
+  navigatorKey: rootNavigatorKey,
   routes: [
     for (var i = 0; i < paths.length; i++)
       GoRoute(
@@ -136,6 +140,7 @@ final router = GoRouter(
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
+  MimiSync.deviceReporter = (sync, fresh) => reportDevice(sync, fresh: fresh, nav: rootNavigatorKey);
   Future<void> openPending() async {
     final id = await reminderChannel.invokeMethod<String>('take');
     if (id != null) router.go(Uri(path: '/agenda', queryParameters: {'reminder': id}).toString());
@@ -931,6 +936,11 @@ class _RoomState extends ConsumerState<Room> {
             )),
         (Icons.insights_outlined, 'Rapor mingguan', 'Ringkasan minggu ini, bisa dibagikan', () => openRapor(context, ref.read(prefsProvider), ref.read(entriesProvider))),
         (Icons.lock_outline, 'Kunci aplikasi', 'Sidik jari atau kunci layar HP', () => openSetting('Kunci aplikasi', (r) => LockSettings(prefs: r.read(prefsProvider)))),
+        (Icons.devices_outlined, 'Perangkat dan riwayat masuk', 'HP dan browser yang masuk, lokasi saat masuk', () => openSetting(
+              'Perangkat dan riwayat masuk',
+              card: false,
+              (r) => DevicesPage(sync: r.read(syncProvider)),
+            )),
         (Icons.contact_phone_outlined, 'Kontak dan ulang tahun', 'WhatsApp Jundy, ulang tahunmu', () => openSetting('Kontak dan ulang tahun', (r) => PersonalSettings(prefs: r.read(prefsProvider)))),
         (Icons.send_outlined, 'Telegram dan kalender', 'Yang diatur dari web', () => openSetting(
               'Telegram dan kalender',

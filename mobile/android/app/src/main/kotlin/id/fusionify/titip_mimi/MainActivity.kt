@@ -19,6 +19,7 @@ class MainActivity : FlutterFragmentActivity() {
     private lateinit var inbox: MethodChannel
     private var unlocking: MethodChannel.Result? = null
     private var permissionResult: MethodChannel.Result? = null
+    private var locateResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
@@ -90,6 +91,33 @@ class MainActivity : FlutterFragmentActivity() {
                 "signOut" -> MimiGoogle.signOut(this, result)
                 else -> result.notImplemented()
             }
+        }
+        // Perangkat & riwayat masuk: data HP dan lokasi sekali saat masuk.
+        MethodChannel(engine.dartExecutor.binaryMessenger, "id.fusionify.titip_mimi/device").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "info" -> result.success(MimiDevice.info(this))
+                    "locationAllowed" -> result.success(MimiDevice.allowed(this))
+                    "locate" -> {
+                        if (locateResult != null) result.error("busy", "Sedang mencari lokasi", null)
+                        else if (MimiDevice.allowed(this)) MimiDevice.locate(this) { result.success(it) }
+                        else if (call.argument<Boolean>("ask") != true) result.success(null)
+                        else {
+                            locateResult = result
+                            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 7262)
+                        }
+                    }
+                    "openMap" -> {
+                        val lat = call.argument<Double>("lat"); val lng = call.argument<Double>("lng")
+                        if (lat == null || lng == null) result.success(false)
+                        else {
+                            val geo = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:$lat,$lng?q=$lat,$lng"))
+                            try { startActivity(geo); result.success(true) } catch (e: Exception) { result.success(false) }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) { result.error("device", e.message, null) }
         }
         inbox = MethodChannel(engine.dartExecutor.binaryMessenger, "id.fusionify.titip_mimi/inbox")
         inbox.setMethodCallHandler { call, result ->
@@ -164,6 +192,13 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 7262) {
+            val pending = locateResult
+            locateResult = null
+            if (pending != null) {
+                if (MimiDevice.allowed(this)) MimiDevice.locate(this) { pending.success(it) } else pending.success(null)
+            }
+        }
         if (requestCode == 7261) {
             permissionResult?.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && MimiAlarm.prepare(this))
             permissionResult = null

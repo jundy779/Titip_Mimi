@@ -117,7 +117,13 @@ String? cleanServer(String raw) {
 class MimiSync extends ChangeNotifier {
   MimiSync(this.prefs, {http.Client? client}) : _client = client ?? http.Client() {
     _load();
+    // Perangkat yang sudah masuk sebelumnya: kirim data HP bila berubah (tanpa lokasi).
+    if (signedIn && deviceReporter != null) scheduleMicrotask(() => deviceReporter?.call(this, false));
   }
+
+  /// Dipasang di main(): kirim data perangkat setelah masuk (true) atau saat dibuka (false).
+  /// Di uji tidak dipasang, jadi tidak ada panggilan tambahan.
+  static Future<void> Function(MimiSync sync, bool fresh)? deviceReporter;
   final SharedPreferences prefs;
   final http.Client _client;
   String server = '', _token = '', status = '';
@@ -341,6 +347,8 @@ class MimiSync extends ChangeNotifier {
     status = '';
     await _persist();
     notifyListeners();
+    final report = deviceReporter;
+    if (report != null) unawaited(report(this, true).catchError((Object _) {}));
     if (migrated) await sync();
   }
 

@@ -52,14 +52,14 @@ export class AppLogins {
   }
 
   /** HP menanyakan hasil. Bila disetujui: baris dihapus dan userId dikembalikan (sekali pakai). */
-  take(id: unknown, secret: unknown, now = Date.now()): { state: 'pending' } | { state: 'gone' } | { state: 'ok'; userId: string } {
+  take(id: unknown, secret: unknown, now = Date.now()): { state: 'pending' } | { state: 'gone' } | { state: 'ok'; userId: string; method: AppLoginMethod } {
     if (typeof id !== 'string' || !APP_LOGIN_ID.test(id) || typeof secret !== 'string' || secret.length > 100) return { state: 'gone' };
     const row = this.db.prepare('SELECT secret_hash, user_id, expires_at FROM app_logins WHERE id_hash = ?').get(hash(id)) as
       { secret_hash: string; user_id: string | null; expires_at: number } | undefined;
     if (!row || row.secret_hash !== hash(secret)) return { state: 'gone' };
     if (!row.user_id) return row.expires_at < now ? { state: 'gone' } : { state: 'pending' };
     // Hapus dulu baru buat sesi: dua tanya bersamaan tidak bisa mendapat dua sesi.
-    const taken = this.db.prepare('DELETE FROM app_logins WHERE id_hash = ? AND secret_hash = ? AND user_id IS NOT NULL RETURNING user_id').get(hash(id), hash(secret)) as { user_id: string } | undefined;
-    return taken ? { state: 'ok', userId: taken.user_id } : { state: 'gone' };
+    const taken = this.db.prepare('DELETE FROM app_logins WHERE id_hash = ? AND secret_hash = ? AND user_id IS NOT NULL RETURNING user_id, method').get(hash(id), hash(secret)) as { user_id: string; method: AppLoginMethod } | undefined;
+    return taken ? { state: 'ok', userId: taken.user_id, method: taken.method } : { state: 'gone' };
   }
 }
