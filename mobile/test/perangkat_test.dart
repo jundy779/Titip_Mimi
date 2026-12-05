@@ -32,7 +32,8 @@ void main() {
     expect(agoText(now.subtract(const Duration(seconds: 30)), now), 'baru saja');
     expect(agoText(now.subtract(const Duration(minutes: 12)), now), '12 menit lalu');
     expect(agoText(now.subtract(const Duration(hours: 3)), now), '3 jam lalu');
-    expect(agoText(DateTime(2026, 12, 4, 23), now), 'kemarin');
+    expect(agoText(DateTime(2026, 12, 4, 23), now), '15 jam lalu');
+    expect(agoText(DateTime(2026, 12, 4, 9), now), 'kemarin');
     expect(agoText(DateTime(2026, 12, 1, 8), now), '4 hari lalu');
     expect(Place.fromJson({'lat': -6.40251, 'lng': 106.7942, 'accuracy': 18.4, 'place': 'Beji, Depok, Jawa Barat'}).label, 'Beji, Depok, Jawa Barat (kurang lebih 18 m)');
     expect(Place.fromJson({'lat': -6.4, 'lng': 106.8}).label, '-6.40000, 106.80000');
