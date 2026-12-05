@@ -1,4 +1,5 @@
 // Antarmuka fitur Iqlima di Hari Ini dan Profil. Logika murni ada di iqlima.mjs.
+import { icon } from './line-icons.mjs';
 import { mountMic } from './capture-extras.js';
 import { cleanIg, igLink, cleanPhone, parseSetupHash, parseDump, weekStats, praise, helpMessage, waLink, needsSupport, support, feelings, firstbornLine, careKinds, defaultCare, dueCare, isLeoSeason, birthdayInfo, dayKey } from './iqlima.mjs';
 
@@ -56,7 +57,7 @@ function openDump(api) {
       check.onchange = () => { if (check.checked) skip.delete(i); else skip.add(i); label.classList.toggle('skipped', !check.checked); count(); };
       const text = make('span', '', 'dump-text');
       const when = r.time ? new Date(r.time).toLocaleString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(' pukul ', ' · ') : 'Catatan tanpa jadwal';
-      text.append(make('b', r.title), make('small', (r.time ? '🗓 ' : '📝 ') + when, r.time ? 'dump-when is-scheduled' : 'dump-when'));
+      text.append(make('b', r.title), (() => { const s = make('small', '', r.time ? 'dump-when is-scheduled' : 'dump-when'); s.append(icon(r.time ? 'calendar' : 'pencil'), document.createTextNode(' ' + when)); return s; })());
       label.append(check, text);
       label.classList.toggle('skipped', skip.has(i));
       preview.append(label);
@@ -76,7 +77,7 @@ function openDump(api) {
   cancel.onclick = () => box.close();
   const actions = make('div', '', 'row dump-actions'); actions.append(cancel, save);
   const mic = make('button', '', 'mic'); mic.type = 'button'; mic.setAttribute('aria-label', 'Dikte pikiran'); mic.setAttribute('aria-pressed', 'false');
-  mic.append(make('span', '🎤'));
+  mic.append(icon('mic'));
   const stopMic = mountMic(mic, area, text => api.notice(text), { lines: true });
   box.addEventListener('close', () => stopMic());
   const write = make('div', '', 'with-mic'); write.append(area, mic);

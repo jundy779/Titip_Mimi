@@ -49,9 +49,9 @@ const commands = [
   <section class="sheet ready">
     <h2>Siapkan dulu</h2>
     <ul>
-      <li>📱 HP dengan aplikasi <b>Telegram</b> yang sudah bisa dipakai chat.</li>
-      <li>🌸 <b>Ruang Iqlima</b> sudah dibuka dan kamu sudah <b>masuk dengan Google</b> di Profil.</li>
-      <li>☕ Sekitar 10 menit. Kalau berhenti di tengah, centang di tiap langkah tersimpan, jadi bisa lanjut kapan saja.</li>
+      <li>HP dengan aplikasi <b>Telegram</b> yang sudah bisa dipakai chat.</li>
+      <li><b>Ruang Iqlima</b> sudah dibuka dan kamu sudah <b>masuk dengan Google</b> di Profil.</li>
+      <li>Sekitar 10 menit. Kalau berhenti di tengah, centang di tiap langkah tersimpan, jadi bisa lanjut kapan saja.</li>
     </ul>
     <div class="progress" aria-live="polite"><progress max={steps.length} value="0" data-progress></progress><span data-progress-text>0 dari {steps.length} langkah</span></div>
     <div class="chips" role="navigation" aria-label="Daftar langkah">
@@ -70,7 +70,7 @@ const commands = [
       <li>Ketik <b>BotFather</b>.</li>
       <li>Pilih yang username-nya <b>persis @BotFather</b>, lalu ketuk <b>Mulai</b> atau <b>Start</b> di bawah.</li>
     </ol>
-    <p class="warn">⚠️ Ada akun tiruan yang namanya mirip. Pastikan tulisannya persis <b>@BotFather</b>, tanpa tambahan huruf atau angka.</p>
+    <p class="warn"><b>Hati-hati:</b> Ada akun tiruan yang namanya mirip. Pastikan tulisannya persis <b>@BotFather</b>, tanpa tambahan huruf atau angka.</p>
     <label class="done"><input type="checkbox" data-step="cari" /> Sudah ♡</label>
   </section>
 
@@ -83,7 +83,7 @@ const commands = [
       <p class="me">/newbot</p>
       <p class="them"><small>BotFather, kira-kira artinya:</small>Oke, bot baru. Mau dikasih nama apa?</p>
     </div>
-    <p class="tip">💡 BotFather membalas dalam bahasa Inggris. Di panduan ini balasannya Mimi terjemahkan, jadi tulisan aslinya mungkin sedikit beda. Yang penting urutannya: nama dulu, lalu username.</p>
+    <p class="tip"><b>Tips:</b> BotFather membalas dalam bahasa Inggris. Di panduan ini balasannya Mimi terjemahkan, jadi tulisan aslinya mungkin sedikit beda. Yang penting urutannya: nama dulu, lalu username.</p>
     <label class="done"><input type="checkbox" data-step="newbot" /> Sudah ♡</label>
   </section>
 
@@ -110,7 +110,7 @@ const commands = [
       <li><b>Tidak bisa diganti</b> nanti, jadi pilih yang kamu suka.</li>
     </ul>
     <p class="copy"><code>mimi_iqlima_bot</code><button type="button" data-copy="mimi_iqlima_bot">Salin</button></p>
-    <p class="tip">💡 Kalau BotFather bilang username itu sudah dipakai (biasanya ada kata <i>taken</i> atau <i>already</i>), tambahkan angka, misalnya <b>mimi_iqlima28_bot</b>, lalu kirim lagi.</p>
+    <p class="tip"><b>Tips:</b> Kalau BotFather bilang username itu sudah dipakai (biasanya ada kata <i>taken</i> atau <i>already</i>), tambahkan angka, misalnya <b>mimi_iqlima28_bot</b>, lalu kirim lagi.</p>
     <label class="done"><input type="checkbox" data-step="username" /> Sudah ♡</label>
   </section>
 
@@ -144,7 +144,7 @@ const commands = [
       <li>Ketuk <b>Pasang bot</b>.</li>
     </ol>
     <p>Mimi mengecek tokennya ke Telegram, lalu otomatis memasang deskripsi dan menu perintah bot. Kalau berhasil, muncul tulisan <b>Bot Mimi: @nama_bot_kamu</b>.</p>
-    <p class="tip">💡 Kolom token tidak muncul? Berarti botnya sudah dipasang Jundy dari server. Langsung lompat ke <a href="#hubung">langkah 8</a>.</p>
+    <p class="tip"><b>Tips:</b> Kolom token tidak muncul? Berarti botnya sudah dipasang Jundy dari server. Langsung lompat ke <a href="#hubung">langkah 8</a>.</p>
     <a class="go" href="/#profil">Buka Profil ›</a>
     <label class="done"><input type="checkbox" data-step="pasang" /> Sudah ♡</label>
   </section>
@@ -161,7 +161,7 @@ const commands = [
     <ol>
       <li>Di obrolan BotFather, kirim <code>/setuserpic</code> <button type="button" data-copy="/setuserpic">Salin</button></li>
       <li>BotFather menampilkan daftar bot. Ketuk bot Mimi kamu.</li>
-      <li>Kirim foto Mimi tadi lewat ikon 📎, pilih dari <b>Galeri</b> sebagai foto biasa.</li>
+      <li>Kirim foto Mimi tadi lewat ikon klip kertas (lampiran), pilih dari <b>Galeri</b> sebagai foto biasa.</li>
     </ol>
     <label class="done"><input type="checkbox" data-step="foto" /> Sudah ♡</label>
   </section>
@@ -176,7 +176,7 @@ const commands = [
       <li>Mimi menyapa: <i>"Yeay, nyambung ♡"</i>.</li>
       <li>Kembali ke Ruang Iqlima. Profil sekarang bertuliskan <b>Tersambung</b>.</li>
     </ol>
-    <p class="tip">💡 Tautan Hubungkan hanya berlaku 10 menit dan sekali pakai. Kalau Mimi bilang tautannya kedaluwarsa, ketuk Hubungkan Telegram sekali lagi.</p>
+    <p class="tip"><b>Tips:</b> Tautan Hubungkan hanya berlaku 10 menit dan sekali pakai. Kalau Mimi bilang tautannya kedaluwarsa, ketuk Hubungkan Telegram sekali lagi.</p>
     <label class="done"><input type="checkbox" data-step="hubung" /> Sudah ♡</label>
   </section>
 
@@ -189,12 +189,12 @@ const commands = [
     <p>Coba kirim foto apa saja ke bot Mimi, misalnya foto nota. Di kolom keterangan foto, tulis kapan mau diingetin:</p>
     <p class="copy"><code>ambil jahitan jumat jam 4 sore</code><button type="button" data-copy="ambil jahitan jumat jam 4 sore">Salin</button></p>
     <div class="chat">
-      <p class="me">📷 ambil jahitan jumat jam 4 sore</p>
+      <p class="me">(foto nota) ambil jahitan jumat jam 4 sore</p>
       <p class="them">Mimi simpan ♡ Ambil jahitan<br />Mau Mimi ingetin Jumat, 4 Des, 16.00?</p>
       <p class="buttons"><span>Iya, ingetin ♡</span><span>Simpan aja, tanpa jadwal</span></p>
     </div>
     <p>Ketuk <b>Iya, ingetin ♡</b>. Selesai! Fotonya juga muncul di <b>Koleksi</b> Ruang Iqlima.</p>
-    <p class="tip">💡 Lupa tulis waktunya? Mimi menawarkan <b>Nanti malam 19.00</b> atau <b>Besok pagi 08.00</b>. Atau <b>balas pesan Mimi</b> dengan waktunya, misalnya "besok jam 9 pagi".</p>
+    <p class="tip"><b>Tips:</b> Lupa tulis waktunya? Mimi menawarkan <b>Nanti malam 19.00</b> atau <b>Besok pagi 08.00</b>. Atau <b>balas pesan Mimi</b> dengan waktunya, misalnya "besok jam 9 pagi".</p>
     <p>Mimi paham tulisan seperti: <i>besok jam 9</i>, <i>lusa jam 7 pagi</i>, <i>senin jam 16.30</i>, <i>tgl 5 jam 10</i>, <i>12 des jam 19:00</i>, <i>nanti jam 9 malam</i>.</p>
     <label class="done"><input type="checkbox" data-step="coba" /> Sudah ♡</label>
   </section>
@@ -205,8 +205,8 @@ const commands = [
     <img class="art" src={remind} width="96" height="96" alt="" />
     <p>Mimi mengirim foto yang sama dengan tiga tombol:</p>
     <div class="chat">
-      <p class="them">📷 Mimi mau ingetin ♡<br />Ambil jahitan<br />🗓 Jumat, 4 Des, 16.00</p>
-      <p class="buttons"><span>✓ Sudah selesai</span><span>Tunda 10 menit</span><span>Tunda 1 jam</span></p>
+      <p class="them">(foto nota) Mimi mau ingetin ♡<br />Ambil jahitan<br />Jumat, 4 Des, 16.00</p>
+      <p class="buttons"><span>Sudah selesai</span><span>Tunda 10 menit</span><span>Tunda 1 jam</span></p>
     </div>
     <p>Jam <b>22.00 sampai 06.00</b> adalah jam tenang: pengingat di jam itu ditahan sampai pagi, biar tidurmu nggak terganggu. Bisa diubah di Profil atau lewat <code>/tenang</code>.</p>
     <label class="done"><input type="checkbox" data-step="ingat" /> Sudah ♡</label>
@@ -218,7 +218,7 @@ const commands = [
     <p>Kirim ke bot Mimi:</p>
     <p class="copy"><code>/id</code><button type="button" data-copy="/id">Salin</button></p>
     <div class="chat"><p class="them">ID Telegram kamu: 123456789<br />Username: @namakamu</p></div>
-    <p class="tip">💡 ID ini <b>nggak perlu diisi di mana-mana</b>. Mimi sudah kenal kamu otomatis sejak kamu ketuk Hubungkan Telegram. Simpan saja kalau suatu saat ditanya.</p>
+    <p class="tip"><b>Tips:</b> ID ini <b>nggak perlu diisi di mana-mana</b>. Mimi sudah kenal kamu otomatis sejak kamu ketuk Hubungkan Telegram. Simpan saja kalau suatu saat ditanya.</p>
     <label class="done"><input type="checkbox" data-step="id" /> Sudah ♡</label>
   </section>
 

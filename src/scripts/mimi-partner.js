@@ -3,6 +3,7 @@
 // Tanpa akun: surat dan ajakan dikirim sebagai tautan (#surat?d=… / #rencana?d=…) lewat WhatsApp.
 // Yang dibagi hanya surat dan rencana. Koleksi, akun digital, dan ruang lega tetap pribadi.
 import { encodeShare, decodeShare, stickers, waLink, cleanPhone } from './iqlima.mjs';
+import { icon, stickerImage, stickerNames } from './line-icons.mjs';
 
 const localKey = 'mimi-letters-v1';
 const meKey = 'mimi-iqlima-v1';
@@ -76,14 +77,14 @@ export function createPartner({ sync, notify, addItems }) {
     const capsuleLine = !capsules.length ? '' : capsules.length === 1 ? ` Ada kapsul waktu, boleh dibuka ${capsuleLeft(soonest)}.` : ` Ada ${capsules.length} kapsul waktu, yang terdekat boleh dibuka ${capsuleLeft(soonest)}.`;
     line.textContent = (unread.length ? `Ada ${unread.length} surat baru untukmu ♡` : list.length ? `Surat terakhir dari ${latest.from}, ${dayTime(latest.at)}.` : capsules.length ? 'Belum ada surat yang bisa dibaca.' : 'Belum ada surat. Mau kirim duluan?') + capsuleLine;
     quote.hidden = !latest;
-    if (latest) { quote.replaceChildren(make('span', latest.sticker + ' ', 'letter-sticker'), document.createTextNode(latest.body.length > 140 ? latest.body.slice(0, 140) + '…' : latest.body)); }
+    if (latest) { quote.replaceChildren(stickerImage(latest.sticker, 24), document.createTextNode(' ' + latest.body.length > 140 ? latest.body.slice(0, 140) + '…' : latest.body)); }
     el.querySelector('[data-letter-open]').hidden = !all.length;
     el.classList.toggle('has-new', unread.length > 0);
     // Di Hari Ini, surat baru juga muncul di kartu Sekarang dan sebagai titik di pintasan Surat.
     const page = el.closest('.journal');
     page?.querySelector('[data-open-sheet="letters"]')?.classList.toggle('has-new', unread.length > 0);
     const now = page?.querySelector('[data-now-letter]');
-    if (now) { now.hidden = !unread.length; now.textContent = unread.length ? `💌 Ada ${unread.length} surat baru untukmu` : ''; }
+    if (now) { now.hidden = !unread.length; now.replaceChildren(...(unread.length ? [icon('mail'), document.createTextNode(` Ada ${unread.length} surat baru untukmu`)] : [])); }
   }
   async function openLetters() {
     const box = dialog('Surat untukmu ♡', 'letters');
@@ -93,7 +94,9 @@ export function createPartner({ sync, notify, addItems }) {
     for (const l of list) {
       const li = make('li', '', 'letter' + (l.locked ? ' locked' : l.read ? '' : ' unread'));
       const head = make('p', '', 'letter-head');
-      head.append(make('b', l.locked ? '🔒 Kapsul waktu dari ' + l.from : l.sticker + ' ' + l.from), make('small', ' · ' + dayTime(l.at)));
+      const who = make('b', '');
+      who.append(l.locked ? icon('lock') : stickerImage(l.sticker, 24), document.createTextNode(' ' + (l.locked ? 'Kapsul waktu dari ' + l.from : l.from)));
+      head.append(who, make('small', ' · ' + dayTime(l.at)));
       const body = l.locked
         ? make('p', `Terkunci sampai ${capsuleDate(l.openAt)} · ${capsuleLeft(l.openAt)}. Isinya terbuka sendiri di tanggal itu.`, 'letter-body muted')
         : make('p', l.body, 'letter-body');
@@ -129,7 +132,7 @@ export function createPartner({ sync, notify, addItems }) {
     const pick = make('div', '', 'sticker-pick'); pick.setAttribute('role', 'radiogroup'); pick.setAttribute('aria-label', 'Stiker');
     let sticker = stickers[0];
     for (const s of stickers) {
-      const b = button(s); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(s === sticker));
+      const b = button(''); b.append(stickerImage(s, 32), make('span', stickerNames[s] || 'Sayang')); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(s === sticker));
       b.onclick = () => { sticker = s; for (const x of pick.children) x.setAttribute('aria-checked', String(x === b)); };
       pick.append(b);
     }
@@ -158,7 +161,7 @@ export function createPartner({ sync, notify, addItems }) {
       if (!area.value.trim()) { area.focus(); return; }
       write(meKey, { ...read(meKey, {}), letterName: from.value.trim() });
       const url = shareUrl(encodeShare('surat', payload()));
-      const text = `💌 Ada surat untukmu dari ${from.value.trim() || 'aku'}. Buka di Ruang Iqlima ya: ${url}`;
+      const text = `Ada surat untukmu dari ${from.value.trim() || 'aku'} ♡ Buka di Ruang Iqlima ya: ${url}`;
       if (useWa) {
         const phone = cleanPhone(me.waPhone);
         const wa = phone ? waLink(phone, text) : 'https://wa.me/?text=' + encodeURIComponent(text);
@@ -272,7 +275,7 @@ export function createPartner({ sync, notify, addItems }) {
       copy.append(make('b', p.title), make('small', planTime(p.time) + (p.place ? ' · ' + p.place : '') + ' · ' + (p.byMe ? 'ajakanmu' : 'dari ' + p.by.split(' ')[0])));
       if (p.note) copy.append(make('span', p.note));
       const mine = button('Ke agendaku', 'quiet'); mine.hidden = !p.time || p.done;
-      mine.onclick = () => { if (addItems([{ kind: 'agenda', title: p.title, note: [p.place && '📍 ' + p.place, p.note, 'Rencana berdua ♡'].filter(Boolean).join('\n'), time: p.time, done: false, ...(p.place ? { place: p.place } : {}) }])) notify('Masuk agendamu. Mimi ingetin nanti ♡'); };
+      mine.onclick = () => { if (addItems([{ kind: 'agenda', title: p.title, note: [p.place && 'Tempat: ' + p.place, p.note, 'Rencana berdua ♡'].filter(Boolean).join('\n'), time: p.time, done: false, ...(p.place ? { place: p.place } : {}) }])) notify('Masuk agendamu. Mimi ingetin nanti ♡'); };
       const remove = button('Hapus', 'quiet');
       remove.onclick = async () => { try { await sync.call(`/v1/partner/plans/${p.id}/remove`, {}); } catch { notify('Belum bisa dihapus.'); } void refresh(); };
       const acts = make('div', '', 'plan-actions'); acts.append(mine, remove);
@@ -299,7 +302,7 @@ export function createPartner({ sync, notify, addItems }) {
       if (paired()) { box.close(); await savePlan(data); notify(`Rencana tersimpan. ${partnerName()} bisa melihatnya ♡`); return; }
       const me = read(meKey, {});
       const url = shareUrl(encodeShare('rencana', { ...data, from: me.letterName || sync.state.user?.name?.split(' ')[0] || 'Aku' }));
-      const text = `🗓 Aku ngajak: ${title.value.trim()}${when.value ? ' (' + planTime(when.value) + ')' : ''}. Buka untuk masukkan ke agendamu: ${url}`;
+      const text = `Aku ngajak: ${title.value.trim()}${when.value ? ' (' + planTime(when.value) + ')' : ''}. Buka untuk masukkan ke agendamu: ${url}`;
       const phone = cleanPhone(me.waPhone);
       const a = Object.assign(document.createElement('a'), { href: phone ? waLink(phone, text) : 'https://wa.me/?text=' + encodeURIComponent(text), target: '_blank', rel: 'noopener' });
       document.body.append(a); a.click(); a.remove();
@@ -334,7 +337,7 @@ export function createPartner({ sync, notify, addItems }) {
     if (p.note) box.append(make('p', p.note, 'muted'));
     const yes = button(p.time ? 'Masukkan ke agendaku' : 'Simpan sebagai catatan', 'primary'), later = button('Nanti dulu', 'quiet');
     yes.onclick = () => {
-      if (addItems([{ kind: p.time ? 'agenda' : 'note', title: p.title, note: [p.place && '📍 ' + p.place, p.note, `Rencana berdua dengan ${p.from} ♡`].filter(Boolean).join('\n'), time: p.time, done: false, ...(p.place ? { place: p.place } : {}) }])) notify(p.time ? 'Masuk agenda. Mimi ingetin nanti ♡' : 'Tersimpan di Koleksi ♡');
+      if (addItems([{ kind: p.time ? 'agenda' : 'note', title: p.title, note: [p.place && 'Tempat: ' + p.place, p.note, `Rencana berdua dengan ${p.from} ♡`].filter(Boolean).join('\n'), time: p.time, done: false, ...(p.place ? { place: p.place } : {}) }])) notify(p.time ? 'Masuk agenda. Mimi ingetin nanti ♡' : 'Tersimpan di Koleksi ♡');
       box.close();
     };
     later.onclick = () => box.close();

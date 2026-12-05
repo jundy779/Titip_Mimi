@@ -8,11 +8,11 @@ const HOUR = 3600000;
 
 export const moods = {
   kangen: { label: 'Seneng kamu datang', icon: '♡' },
-  ceria: { label: 'Ceria', icon: '☀' },
+  ceria: { label: 'Ceria', icon: '♡' },
   manja: { label: 'Lagi manja', icon: '♡' },
-  ngantuk: { label: 'Ngantuk', icon: '☾' },
-  kenyang: { label: 'Kenyang', icon: '🐟' },
-  semangat: { label: 'Semangat main', icon: '🧶' },
+  ngantuk: { label: 'Ngantuk', icon: '♡' },
+  kenyang: { label: 'Kenyang', icon: '♡' },
+  semangat: { label: 'Semangat main', icon: '♡' },
 };
 
 export const favoriteLines = {

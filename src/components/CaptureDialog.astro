@@ -1,3 +1,6 @@
+---
+import LineIcon from './LineIcon.astro';
+---
 <dialog id="box" aria-labelledby="capture-title">
   <form id="form">
     <h2 id="capture-title">Titip ke Mimi ♡</h2>
@@ -5,7 +8,7 @@
       <select id="jenis"><option value="note">Catatan</option><option value="account">Akun digital</option><option value="agenda">Agenda</option></select>
     </label>
     <div class="capture-tools" id="ocr-row">
-      <label class="file-pick"><input type="file" id="ocr-file" accept="image/*" class="visually-hidden"><span aria-hidden="true">📷</span> Baca dari foto undangan</label>
+      <label class="file-pick"><input type="file" id="ocr-file" accept="image/*" class="visually-hidden"><LineIcon name="camera" size={18} /> Baca dari foto undangan</label>
       <p id="ocr-status" role="status" aria-live="polite"></p>
     </div>
     <label><span id="title-label">Judul catatan</span><input id="judul" required maxlength="100" placeholder="Boleh ala ngobrol: besok jam 7 makan malam di rumah nenek"></label>
@@ -41,7 +44,7 @@
     <div class="with-mic" id="note-field">
       <label for="isi">Catatan</label>
       <textarea id="isi" placeholder="Tulis seadanya, yaa" rows="3"></textarea>
-      <button type="button" class="mic" id="isi-mic" aria-label="Dikte catatan" aria-pressed="false" hidden><span aria-hidden="true">🎤</span></button>
+      <button type="button" class="mic" id="isi-mic" aria-label="Dikte catatan" aria-pressed="false" hidden><LineIcon name="mic" size={22} /></button>
     </div>
     <p class="secret-warning" id="secret-warning" role="alert" hidden>Sepertinya ada kata sandi atau kode di sini. Lebih aman simpan di pengelola kata sandi, lalu tulis di sini cukup petunjuknya, ya.</p>
     <label id="place-field">Tempat (boleh kosong)<input id="tempat" maxlength="160" placeholder="Misalnya, Gedung Serbaguna Melati" autocomplete="off"></label>

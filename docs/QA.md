@@ -490,3 +490,8 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Ringkasan langganan di Koleksi web (Semua atau Akun, tanpa pencarian).
 - Pengingat tagihan dari server lewat Web Push dan Telegram, 09.00 H-3 dan hari H. Server 89 tes, web 50 tes.
 - Dicek di Chrome terhadap server uji dengan jam dipalsukan ke Minggu 6 Desember 13.00: saran ngobrol terisi ke agenda, ringkasan "2 langganan · sekitar Rp 64.990 per bulan", pita rapor muncul lalu hilang setelah ditutup, gambar rapor terunduh. Tidak ada error JavaScript.
+
+## 5 Desember 2026: web tanpa emoji
+
+- Semua emoji di web (menu Profil, Agenda, form titip, surat, perangkat, panduan Telegram, kamar Mimi) diganti ikon garis atau gambar Mimi; pesan Telegram, push, dan caption backup dari server tanpa emoji. ♡ tetap boleh.
+- Dicek di Chrome: teks halaman Hari Ini, Agenda, Profil, Koleksi, Tulis surat, form titip, panduan Telegram, dan kamar Mimi tidak berisi emoji. Web 51 tes, server 90 tes.

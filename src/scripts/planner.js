@@ -13,6 +13,7 @@ import { createSync } from './mimi-sync.js';
 import { createPartner } from './mimi-partner.js';
 import { createDevices } from './mimi-devices.js';
 import { openRapor, mountRaporBanner } from './mimi-rapor.js';
+import { icon } from './line-icons.mjs';
 import { mountToday, mountProfile as mountCare, openHelp, careTick, logWin, unlogWin, applySetupLink } from './iqlima-ui.js';
 import { nextOccurrence, repeats, parseInvitation, vaults, looksSecret, billOf, billLine, billSummary, readQuick } from './iqlima.mjs';
 import { readImageText, mountMic, isOff } from './capture-extras.js';
@@ -223,7 +224,7 @@ function agendaList(target,rows){
     for(const item of entries){
       const article=make('article','');article.className='entry';
       const at=new Date(item.time);
-      const time=at.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})+' · '+(item.allDay?'Seharian':at.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}))+(item.repeat?' · ↻ '+repeats[item.repeat]:'');
+      const time=at.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})+' · '+(item.allDay?'Seharian':at.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}))+(item.repeat?' · '+repeats[item.repeat]:'');
       const open=make('button',item.title);open.className='agenda-title';open.onclick=()=>detail(item);
       const toggle=make('button',item.done?'Batalkan selesai':'Tandai selesai');
       toggle.onclick=()=>{if(setDone(item,!item.done))render()};
@@ -365,7 +366,7 @@ function collection(page){
       const button=make('button','');
       button.className='collection-item';button.dataset.kind=kindOf(item);
       const copy=make('div','');
-      copy.append(make('small',kinds[kindOf(item)]+(item.attachments?.length?' · 📎 '+item.attachments.length+' lampiran':'')+(item.source==='telegram'?' · dari Telegram':'')),make('b',item.title));
+      copy.append(make('small',kinds[kindOf(item)]+(item.attachments?.length?' · '+item.attachments.length+' lampiran':'')+(item.source==='telegram'?' · dari Telegram':'')),make('b',item.title));
       const preview=kindOf(item)==='account'?[item.identity,item.method].filter(Boolean).join(' · '):item.note;
       if(preview)copy.append(make('span',preview));
       button.append(copy);
@@ -447,7 +448,7 @@ function attachmentsOf(x){
    let node;
    if(a.kind==='photo'){node=new Image();node.src=url;node.alt='Foto: '+x.title;node.loading='lazy';node.className='full'}
    else if(a.kind==='video'){node=document.createElement('video');node.src=url;node.controls=true;node.preload='metadata';node.className='full'}
-   else{node=document.createElement('a');node.href=url;node.textContent='📎 '+(a.name||'Buka dokumen');node.className='button quiet';node.rel='noopener';if(url.startsWith('blob:'))node.download=a.name||'dokumen'}
+   else{node=document.createElement('a');node.href=url;node.replaceChildren(icon('clip'),document.createTextNode(' '+(a.name||'Buka dokumen')));node.className='button quiet';node.rel='noopener';if(url.startsWith('blob:'))node.download=a.name||'dokumen'}
    node.addEventListener('error',()=>{wait.textContent='Lampiran belum bisa dibuka. Coba lagi nanti, atau buka dari Telegram.';node.replaceWith(wait)});
    wait.replaceWith(node);
   }).catch(e=>{wait.textContent=e.message||'Lampiran ini ada di Telegram. Masuk dulu untuk membukanya.'});
@@ -465,7 +466,7 @@ function detail(x){
  if(x.place)dlg.append(placeLine(x.place));
  if(x.attachments?.length)dlg.append(attachmentsOf(x));
  if(sync?.enabled&&sync.state.user&&!x.icsId&&(x.attachments?.length||0)<10)dlg.append(uploadLine(x,dlg));
- if(x.repeat)dlg.append(make('p','↻ '+repeats[x.repeat]));
+ if(x.repeat){const r=make('p','');r.className='icon-line';r.append(icon('repeat'),document.createTextNode(' '+repeats[x.repeat]));dlg.append(r)}
  if(x.helpAskedAt)dlg.append(make('p','Udah minta tolong Jundy · '+new Date(x.helpAskedAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})));
  if(!x.icsId){const edit=make('button','Ubah');edit.onclick=()=>{dlg.close();capture(kindOf(x),x)};dlg.append(edit)}
  if(kindOf(x)!=='account'){const help=make('button','Minta tolong Jundy');help.onclick=()=>{dlg.close();openHelp(x,()=>{if(save(items.map(i=>i===x?{...i,helpAskedAt:new Date().toISOString()}:i))){render();el('notice').textContent='Pesan untuk Jundy siap. Kamu nggak sendirian ♡'}})};dlg.append(help)}
@@ -486,7 +487,7 @@ function detail(x){
 function uploadLine(x,dlg){
  const wrap=make('div','');wrap.className='upload-line';
  const input=document.createElement('input');input.type='file';input.hidden=true;input.setAttribute('aria-label','Pilih foto atau file');
- const btn=make('button','📎 Tambah foto atau file');btn.type='button';btn.className='quiet';
+ const btn=make('button','');btn.append(icon('clip'),document.createTextNode(' Tambah foto atau file'));btn.type='button';btn.className='quiet';
  const status=make('small','');status.setAttribute('role','status');
  btn.onclick=()=>input.click();
  input.onchange=async()=>{
@@ -505,13 +506,13 @@ function uploadLine(x,dlg){
 }
 // Tempat acara: satu ketukan ke Google Maps.
 function placeLine(place){
-  const p=make('p','📍 '+place+' ');p.className='place-line';
+  const p=make('p','');p.append(icon('pin'),document.createTextNode(' '+place+' '));p.className='place-line icon-line';
   const a=make('a','Buka peta');a.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(place);a.target='_blank';a.rel='noopener';
   p.append(a);return p;
 }
 // Pengelola kata sandi: tunjukkan tempatnya dan, bila ada versi web, tautan untuk membukanya.
 function vaultLine(id){
-  const v=vaults[id];const p=make('p','🔐 Kata sandi di: '+v.label+' ');p.className='vault-line';
+  const v=vaults[id];const p=make('p','');p.append(icon('key'),document.createTextNode(' Kata sandi di: '+v.label+' '));p.className='vault-line icon-line';
   if(v.url){const a=make('a','Buka '+v.label.replace(/ \(.*\)$/,''));a.href=v.url;a.target='_blank';a.rel='noopener noreferrer';p.append(a)}
   else if(v.hint)p.append(make('small',v.hint));
   return p;

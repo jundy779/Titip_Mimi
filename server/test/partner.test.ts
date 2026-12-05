@@ -147,7 +147,7 @@ test('surat dan ajakan dikabarkan ke Telegram pasangan, kecuali saat jam tenang'
   partner.send(ctx.ids['cred-b'], { body: 'Jangan lupa makan siang ♡', sticker: '☕' }, noon);
   await new Promise(r => setTimeout(r, 20));
   assert.equal(sent.at(-1)!.params.chat_id, 7001);
-  assert.match(sent.at(-1)!.params.text, /^💌 Surat dari Jundy Uji ☕\n\nJangan lupa makan siang ♡$/);
+  assert.match(sent.at(-1)!.params.text, /^Surat dari Jundy Uji ♡\n\nJangan lupa makan siang ♡$/);
   partner.savePlan(ctx.ids['cred-b'], { title: 'Piknik' }, noon);
   await new Promise(r => setTimeout(r, 20));
   assert.match(sent.at(-1)!.params.text, /Jundy Uji ngajak: Piknik/);

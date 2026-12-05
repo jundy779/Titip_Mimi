@@ -336,3 +336,25 @@ test('client ID web untuk login Google bawaan Android', async () => {
   assert.equal(res.status, 200);
   assert.equal(typeof res.body.token, 'string');
 });
+
+test('tanpa emoji: pesan dari server (Telegram, push, backup) hanya memakai teks dan ♡', async () => {
+  const { readdirSync, readFileSync, statSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const emoji = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{2190}-\u{21FF}\u{FE0F}]/u;
+  const found: string[] = [];
+  const walk = (dir: string) => {
+    for (const f of readdirSync(dir)) {
+      const p = join(dir, f);
+      if (statSync(p).isDirectory()) { walk(p); continue; }
+      if (!p.endsWith('.ts')) continue;
+      readFileSync(p, 'utf8').split('\n').forEach((line, i) => {
+        // Kode stiker surat disimpan sebagai data (sama dengan HP dan web), tidak pernah ditampilkan.
+        if (line.includes('const STICKERS')) return;
+        const hits = [...line].filter(c => c !== '♡' && emoji.test(c));
+        if (hits.length) found.push(`${p}:${i + 1} ${hits.join(' ')}`);
+      });
+    }
+  };
+  walk(join(__dirname, '..', '..', 'src'));
+  assert.deepEqual(found, []);
+});

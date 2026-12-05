@@ -304,9 +304,9 @@ export class Push implements OnModuleDestroy {
     const item = this.items.get(c.owner_id, a);
     if (!item || item.done || item.kind !== 'agenda' || occurrenceOf(item, tz)?.key !== occurrence) return null;
     return {
-      type: 'agenda', title: 'Mimi mau ingetin ♡', body: [item.title, '🗓 ' + humanTime(item.time), item.note ? item.note.slice(0, 200) : ''].filter(Boolean).join('\n'),
+      type: 'agenda', title: 'Mimi mau ingetin ♡', body: [item.title, humanTime(item.time), item.note ? item.note.slice(0, 200) : ''].filter(Boolean).join('\n'),
       tag: 'mimi-' + (item.reminderId || item.clientId), id: item.reminderId || item.clientId,
-      actions: [{ action: 'done', title: '✓ Sudah selesai' }, { action: 'snooze', title: 'Tunda 10 menit' }],
+      actions: [{ action: 'done', title: 'Sudah selesai' }, { action: 'snooze', title: 'Tunda 10 menit' }],
       t: this.actionToken(c.owner_id, item.clientId, occurrence, now),
     };
   }

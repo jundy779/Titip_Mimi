@@ -19,7 +19,7 @@ el('score').textContent=hearts;
 const life=createLife(),voice=makeVoice();
 function reward(words,kind){el('speech').textContent=words;hearts++;el('score').textContent=hearts;try{localStorage.setItem('mimi-room-hearts-v2',String(hearts))}catch{}if(kind)life.bond(kind)}
 const soundButton=el('sound');
-function showSound(){soundButton.setAttribute('aria-pressed',String(voice.enabled));soundButton.textContent=voice.enabled?'🔊 Suara nyala':'🔈 Suara mati'}
+function showSound(){soundButton.setAttribute('aria-pressed',String(voice.enabled));soundButton.textContent=voice.enabled?'Suara nyala':'Suara mati'}
 soundButton.onclick=()=>{voice.setEnabled(!voice.enabled);showSound();if(voice.enabled)voice.meow('happy')};
 showSound();
 let shownMood='';

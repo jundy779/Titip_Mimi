@@ -201,3 +201,7 @@ Iqlima gampang lupa, anak pertama, berzodiak Leo, dan terbiasa menanggung semuan
 ### Aplikasi HP tanpa emoji (1 Desember)
 
 Aplikasi HP tidak memakai emoji. Ikon dan hiasan memakai gambar Mimi (`assets/mimi/v1`). Hati teks ♡ boleh untuk suara Mimi. Kode stiker surat disimpan sama dengan web, tapi di HP ditampilkan sebagai gambar Mimi bernama (Sayang, Bunga, Ngopi, Malam, Peluk, Semangat). `mobile/test/tanpa_emoji_test.dart` menggagalkan CI bila emoji masuk lagi.
+
+### Web, extension, dan pesan server juga tanpa emoji (5 Desember)
+
+Aturan yang sama berlaku untuk web, extension, dan semua teks yang dikirim server (Telegram, Web Push, caption backup). Ikon di web memakai ikon garis dari `src/scripts/line-icons.mjs` (komponen `LineIcon.astro` untuk markup), stiker surat tampil sebagai gambar Mimi lewat `stickerImage`. Pengganti teks: "Tips:", "Hati-hati:", "(ada lampiran)", "[selesai]". `tests/tanpa-emoji.test.mjs` (web dan extension) dan tes `tanpa emoji` di `server/test/api.test.ts` menggagalkan CI bila emoji masuk lagi.

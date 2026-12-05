@@ -121,7 +121,7 @@ export class MediaController {
     try {
       msg = await this.api.upload<TgMessage>(method, {
         chat_id: link.chat_id, disable_notification: true,
-        caption: ('📎 Dari Ruang Iqlima' + (caption ? ': ' + caption : '')).slice(0, 1000),
+        caption: ('Dari Ruang Iqlima' + (caption ? ': ' + caption : '')).slice(0, 1000),
       }, kind, { data, name, type });
     } catch (error) {
       if (error instanceof TelegramError && error.gone) throw new ConflictException({ code: 'telegram_unlinked', message: 'Telegram-mu tidak bisa dihubungi bot. Buka bot Mimi di Telegram, lalu coba lagi.' });

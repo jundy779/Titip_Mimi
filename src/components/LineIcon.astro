@@ -1,0 +1,7 @@
+---
+// Ikon garis untuk markup Astro. Jalurnya dari src/scripts/line-icons.mjs (dipakai juga oleh skrip).
+import { iconPaths } from '../scripts/line-icons.mjs';
+interface Props { name: keyof typeof iconPaths; size?: number; class?: string }
+const { name, size = 20, class: cls = 'line-icon' } = Astro.props;
+---
+<svg class={cls} aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d={iconPaths[name]} /></svg>

@@ -109,7 +109,7 @@ export class BackupJob {
             const day = new Date(at + 7 * 3600_000).toISOString().slice(0, 10);
             await api.upload('sendDocument', {
               chat_id: chat,
-              caption: `🗄️ Backup Ruang Iqlima ${day} · ${r.original.live} titipan · terenkripsi`,
+              caption: `Backup Ruang Iqlima ${day} · ${r.original.live} titipan · terenkripsi`,
               disable_notification: true,
             }, 'document', { data: sealed, name: r.target.split('/').pop()!.replace(/\.sqlite$/, '.mimibak'), type: 'application/octet-stream' });
             status.sent = 'telegram';

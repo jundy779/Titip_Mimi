@@ -103,7 +103,7 @@ export class Reminders implements OnModuleDestroy {
       }
       try {
         const messageId = bill
-          ? (await this.api!.call<{ message_id?: number }>('sendMessage', { chat_id: link.chat_id, text: '💳 Tagihan langganan\n' + billText(item, Number(c.occurrence.split('|')[2])) }))?.message_id ?? null
+          ? (await this.api!.call<{ message_id?: number }>('sendMessage', { chat_id: link.chat_id, text: 'Tagihan langganan\n' + billText(item, Number(c.occurrence.split('|')[2])) }))?.message_id ?? null
           : await this.send(c.owner_id, link.chat_id, item);
         set(c, "status = 'sent', sent_at = ?, message_id = ?, error = ''", now, messageId); tally.sent++;
       } catch (error) {
@@ -122,11 +122,11 @@ export class Reminders implements OnModuleDestroy {
 
   // Satu panggilan API per pengingat (atomik): lampiran pertama ikut sebagai foto/video/dokumen.
   private async send(owner: string, chat: number, item: ItemData): Promise<number | null> {
-    const text = ['Mimi mau ingetin ♡', item.title, '🗓 ' + humanTime(item.time), item.note ? '\n' + item.note.slice(0, 500) : ''].filter(Boolean).join('\n');
+    const text = ['Mimi mau ingetin ♡', item.title, humanTime(item.time), item.note ? '\n' + item.note.slice(0, 500) : ''].filter(Boolean).join('\n');
     const rows = [
-      [{ text: '✓ Sudah selesai', callback_data: 'd:' + item.clientId }],
+      [{ text: 'Sudah selesai', callback_data: 'd:' + item.clientId }],
       [{ text: 'Tunda 10 menit', callback_data: `s:${item.clientId}:10` }, { text: 'Tunda 1 jam', callback_data: `s:${item.clientId}:60` }],
-      ...((item.attachments?.length || 0) > 1 ? [[{ text: `📎 Semua lampiran (${item.attachments!.length})`, callback_data: 'f:' + item.clientId }]] : []),
+      ...((item.attachments?.length || 0) > 1 ? [[{ text: `Semua lampiran (${item.attachments!.length})`, callback_data: 'f:' + item.clientId }]] : []),
     ];
     const markup = { reply_markup: { inline_keyboard: rows } };
     const first = item.attachments?.length ? this.bot.resend(owner, chat, { ...item, attachments: item.attachments.slice(0, 1) }, text, markup)[0] : undefined;

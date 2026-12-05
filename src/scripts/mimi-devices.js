@@ -1,6 +1,8 @@
 // Perangkat dan riwayat masuk di Profil web. Sama dengan menu di aplikasi HP (lib/perangkat.dart):
 // perangkat yang sedang masuk, riwayat 180 hari, tombol Keluarkan, Laporkan, Hapus.
 // Lokasi diambil sekali tepat setelah masuk, hanya bila pemilik menekan Izinkan. Pasangan tidak bisa melihat apa pun di sini.
+import { icon } from './line-icons.mjs';
+
 const toldKey = 'mimi-device-told';
 const make = (tag, text = '', cls = '') => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -116,7 +118,7 @@ export function createDevices({ sync, notify }) {
   document.addEventListener('mimi-login', () => { void report(true); });
   if (sync.state.user) setTimeout(() => { void report(false); }, 1500);
 
-  const line = (icon, text, extra) => { const p = make('p', '', 'device-line'); p.append(make('span', icon, 'device-icon'), make('span', text)); if (extra) p.append(' ', extra); return p; };
+  const line = (name, text, extra) => { const p = make('p', '', 'device-line'); p.append(icon(name, 'line-icon device-icon'), make('span', text)); if (extra) p.append(' ', extra); return p; };
   const mapLink = p => { const a = make('a', 'Lihat peta'); a.href = mapUrl(p); a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
   const button = (text, cls, onclick) => { const b = make('button', text, cls); b.type = 'button'; b.onclick = onclick; return b; };
 
@@ -152,10 +154,10 @@ export function createDevices({ sync, notify }) {
     head.append(make('strong', titleOf(d)));
     if (d.current) head.append(make('span', 'Perangkat ini', 'device-badge strong'));
     li.append(head);
-    for (const s of specs(d.device)) li.append(line('⚙', s));
-    li.append(line('↪', `Masuk ${whenText(d.signedInAt)} lewat ${methodNames[d.method] || d.method}${d.ip ? ' · IP ' + d.ip : ''}`));
-    li.append(line('◷', `Terakhir aktif ${d.current ? 'sekarang' : agoText(d.lastSeenAt)}`));
-    li.append(d.location ? line('⌖', 'Lokasi saat masuk: ' + placeLabel(d.location), mapLink(d.location)) : line('⌖', 'Lokasi saat masuk tidak dicatat'));
+    for (const s of specs(d.device)) li.append(line('chip', s));
+    li.append(line('login', `Masuk ${whenText(d.signedInAt)} lewat ${methodNames[d.method] || d.method}${d.ip ? ' · IP ' + d.ip : ''}`));
+    li.append(line('clock', `Terakhir aktif ${d.current ? 'sekarang' : agoText(d.lastSeenAt)}`));
+    li.append(d.location ? line('pin', 'Lokasi saat masuk: ' + placeLabel(d.location), mapLink(d.location)) : line('pin', 'Lokasi saat masuk tidak dicatat'));
     const row = make('div', '', 'device-actions');
     row.append(button('Laporkan', 'quiet danger-text', () => report2(`/v1/devices/${d.id}/report`, titleOf(d), d.current)),
       button(d.current ? 'Keluar dari browser ini' : 'Keluarkan', '', () => signOut(d)));
@@ -167,12 +169,12 @@ export function createDevices({ sync, notify }) {
     const head = make('p', '', 'device-head');
     const status = l.reported ? 'Dilaporkan' : l.current ? 'Perangkat ini' : l.active ? 'Masih masuk' : 'Sudah keluar';
     head.append(make('strong', titleOf(l)), make('span', status, 'device-badge' + (l.reported ? ' danger' : l.current ? ' strong' : '')));
-    li.append(head, line('↪', `${whenText(l.at)} lewat ${methodNames[l.method] || l.method}`));
+    li.append(head, line('login', `${whenText(l.at)} lewat ${methodNames[l.method] || l.method}`));
     const sp = specs(l.device).slice(0, 2);
-    if (sp.length) li.append(line('⚙', sp.join(' · ')));
+    if (sp.length) li.append(line('chip', sp.join(' · ')));
     const net = [l.agent, l.ip && 'IP ' + l.ip].filter(Boolean).join(' · ');
-    if (net) li.append(line('◍', net));
-    if (l.location) li.append(line('⌖', placeLabel(l.location), mapLink(l.location)));
+    if (net) li.append(line('globe', net));
+    if (l.location) li.append(line('pin', placeLabel(l.location), mapLink(l.location)));
     const row = make('div', '', 'device-actions');
     if (!l.reported) row.append(button('Laporkan', 'quiet danger-text', () => report2(`/v1/logins/${l.id}/report`, titleOf(l), l.current)));
     row.append(button('Hapus', 'quiet', () => forget(l)));

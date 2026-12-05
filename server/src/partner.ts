@@ -113,8 +113,8 @@ export class Partner implements OnModuleInit, OnModuleDestroy {
     const id = randomUUID();
     this.db.prepare('INSERT INTO letters (id, from_id, to_id, body, sticker, created_at, open_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, userId, l.partner_id, text, sticker, now, openAt);
     void this.ping(l.partner_id, openAt
-      ? `💌 Ada kapsul waktu dari ${this.nameOf(userId)} ${sticker}\n\nIsinya baru bisa dibuka ${capsuleDay(openAt)}. Sabar ya, Mimi yang jaga amplopnya ♡`
-      : `💌 Surat dari ${this.nameOf(userId)} ${sticker}\n\n${text}`, now);
+      ? `Ada kapsul waktu dari ${this.nameOf(userId)} ♡\n\nIsinya baru bisa dibuka ${capsuleDay(openAt)}. Sabar ya, Mimi yang jaga amplopnya ♡`
+      : `Surat dari ${this.nameOf(userId)} ♡\n\n${text}`, now);
     return { id, body: text, sticker, at: new Date(now).toISOString(), read: false, ...(openAt ? { openAt: new Date(openAt).toISOString(), locked: true } : {}) };
   }
 
@@ -122,7 +122,7 @@ export class Partner implements OnModuleInit, OnModuleDestroy {
   async openCapsules(now = Date.now()) {
     const due = this.db.prepare('SELECT id, from_id, to_id, sticker FROM letters WHERE open_at IS NOT NULL AND open_at <= ? AND open_told = 0 AND hidden_to = 0 LIMIT 20').all(now) as { id: string; from_id: string; to_id: string; sticker: string }[];
     for (const c of due) {
-      const sent = await this.ping(c.to_id, `💌 Kapsul waktu dari ${this.nameOf(c.from_id)} ${c.sticker} sudah boleh dibuka! Buka Surat di Ruang Iqlima ♡`, now);
+      const sent = await this.ping(c.to_id, `Kapsul waktu dari ${this.nameOf(c.from_id)} sudah boleh dibuka ♡ Buka Surat di Ruang Iqlima ♡`, now);
       if (sent !== 'quiet') this.db.prepare('UPDATE letters SET open_told = 1 WHERE id = ?').run(c.id);
     }
     return due.length;
@@ -169,7 +169,7 @@ export class Partner implements OnModuleInit, OnModuleDestroy {
       if (existing) this.db.prepare('UPDATE plans SET title = ?, note = ?, place = ?, time = ?, done = ?, deleted = 0, updated_at = ?, updated_by = ? WHERE id = ?').run(...fields, id);
       else {
         this.db.prepare('INSERT INTO plans (id, pair_id, created_by, title, note, place, time, done, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, l.pair_id, userId, ...fields);
-        void this.ping(l.partner_id, `🗓 ${this.nameOf(userId)} ngajak: ${title}${time ? '\n' + time.replace('T', ' ') : ''}\n\nLihat di Ruang Iqlima > Agenda > Rencana berdua ♡`, now);
+        void this.ping(l.partner_id, `${this.nameOf(userId)} ngajak: ${title}${time ? '\n' + time.replace('T', ' ') : ''}\n\nLihat di Ruang Iqlima > Agenda > Rencana berdua ♡`, now);
       }
       return { plan: this.wire(this.db.prepare('SELECT * FROM plans WHERE id = ?').get(id) as PlanRow, userId), status: 'saved' as const };
     })();

@@ -242,7 +242,7 @@ test('pengingat dikirim tepat sekali, membawa foto, dan bisa ditandai selesai da
   assert.equal(first.sent, 1);
   const sent = ctx.tg.last('sendPhoto');
   assert.equal(sent.photo, 'big-9');
-  assert.match(sent.caption, /Mimi mau ingetin ♡\nAmbil jahitan\n🗓 Sabtu, 28 Nov, 10\.00/);
+  assert.match(sent.caption, /Mimi mau ingetin ♡\nAmbil jahitan\nSabtu, 28 Nov, 10\.00/);
   assert.equal((await ctx.reminders.tick(due + 60000)).sent, 0, 'tidak dikirim dua kali');
   const done = buttons(sent).find(b => b.text.includes('selesai'))!;
   await ctx.bot.handle(press(TG_A, done.callback_data), due + 2 * MIN);
@@ -377,7 +377,7 @@ test('/cari hanya mencari titipan sendiri dan bisa mengirim ulang lampiran', asy
   ctx.items.put(ctx.ownerB, { clientId: 'milik-b-0001', kind: 'note', title: 'Nota rahasia B', note: '', time: '', done: false }, NOW);
   await ctx.bot.handle(text(TG_A, '/cari nota'), NOW);
   const found = ctx.tg.last();
-  assert.match(found.text, /Nota jahit 📎/);
+  assert.match(found.text, /Nota jahit \(ada lampiran\)/);
   assert.doesNotMatch(found.text, /rahasia/);
   await ctx.bot.handle(press(TG_A, buttons(found)[0].callback_data), NOW);
   assert.equal(ctx.tg.last('sendPhoto').photo, 'big-n');
@@ -426,7 +426,7 @@ test('/hariini dan /besok merangkum agenda pemilik saja', async () => {
   await ctx.bot.handle(text(TG_A, '/hariini'), NOW);
   const t = ctx.tg.last().text;
   assert.match(t, /^Agenda hari ini, Sabtu, 28 Nov:/);
-  assert.match(t, /✓ 09\.00  Telepon ibu\n• 16\.00  Ambil jahitan/);
+  assert.match(t, /\[selesai\] 09\.00  Telepon ibu\n• 16\.00  Ambil jahitan/);
   assert.match(t, /1 dari 2 selesai/);
   assert.doesNotMatch(t, /Rahasia/);
   await ctx.bot.handle(text(TG_A, '/besok'), NOW);
@@ -561,7 +561,7 @@ test('unggah dari web atau HP: file diteruskan ke Telegram pemilik, server hanya
   const sentPhoto = ctx.tg.last('sendPhoto');
   assert.equal(sentPhoto.chat_id, TG_A, 'ke obrolan pemilik sendiri');
   assert.equal(sentPhoto.disable_notification, true);
-  assert.equal(sentPhoto.caption, '📎 Dari Ruang Iqlima: Ambil jahitan');
+  assert.equal(sentPhoto.caption, 'Dari Ruang Iqlima: Ambil jahitan');
   assert.equal(sentPhoto.photo.size, 7);
 
   const pdf = await up(ctx.a, Buffer.from('%PDF-1.4'), 'application/pdf', '../../undangan"\n.pdf');
@@ -672,7 +672,7 @@ test('tagihan langganan lewat Telegram: sekali, menghormati jam tenang, hanya ke
   assert.equal((await ctx.reminders.tick(at('2026-12-01', '09:02'))).sent, 1);
   const m = ctx.tg.last();
   assert.equal(m.chat_id, TG_A);
-  assert.equal(m.text, '💳 Tagihan langganan\niCloud ditagih 3 hari lagi (Rp 120.000). Cek saldo atau berhenti langganan kalau sudah tidak dipakai.');
+  assert.equal(m.text, 'Tagihan langganan\niCloud ditagih 3 hari lagi (Rp 120.000). Cek saldo atau berhenti langganan kalau sudah tidak dipakai.');
   assert.equal((await ctx.reminders.tick(at('2026-12-01', '09:20'))).sent, 0, 'tidak dobel');
   // Jam tenang 08.00-10.00: ditahan sampai 10.00.
   await ctx.http.post('/v1/telegram/settings').set(auth(ctx.a)).send({ quietStart: 480, quietEnd: 600 });

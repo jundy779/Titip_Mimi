@@ -118,7 +118,7 @@ export class Devices {
       if (sessionId) this.db.prepare('DELETE FROM sessions WHERE id = ? AND user_id = ?').run(sessionId, userId);
     })();
     const what = row ? `${methodName[row.method] ?? row.method}${row.agent ? ' · ' + row.agent : ''}${row.ip ? ' · IP ' + row.ip : ''}` : 'perangkat lama';
-    await this.tell(userId, `🚩 Laporan diterima. Perangkat (${what}) sudah dikeluarkan dari Ruang Iqlima.\n\nKalau kamu tidak pernah masuk dari sana, amankan juga akun Google atau Telegram-mu, lalu cek Profil > Perangkat & riwayat masuk.`, now, true);
+    await this.tell(userId, `Laporan diterima. Perangkat (${what}) sudah dikeluarkan dari Ruang Iqlima.\n\nKalau kamu tidak pernah masuk dari sana, amankan juga akun Google atau Telegram-mu, lalu cek Profil > Perangkat & riwayat masuk.`, now, true);
     return { signedOut: !!sessionId, signedOutHere: sessionId === currentSession };
   }
 
@@ -137,7 +137,7 @@ export class Devices {
     if (!row) return;
     const tz = (this.db.prepare('SELECT timezone FROM users WHERE id = ?').get(userId) as { timezone: string } | undefined)?.timezone ?? 'Asia/Jakarta';
     const parts = [`Lewat ${methodName[row.method] ?? row.method}`, row.agent, row.ip ? 'IP ' + row.ip : ''].filter(Boolean).join(' · ');
-    await this.tell(userId, `🔐 Ada yang baru masuk ke Ruang Iqlima\n${parts}\n${when(row.at, tz)}\n\nKalau itu bukan kamu, buka Profil > Perangkat & riwayat masuk lalu tekan Laporkan.`, now, false);
+    await this.tell(userId, `Ada yang baru masuk ke Ruang Iqlima\n${parts}\n${when(row.at, tz)}\n\nKalau itu bukan kamu, buka Profil > Perangkat & riwayat masuk lalu tekan Laporkan.`, now, false);
   }
 
   private async tell(userId: string, text: string, now: number, always: boolean) {

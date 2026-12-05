@@ -29,9 +29,9 @@ export const LINK_HELP = [
 const HELP = [
   'Hai, ini Mimi ♡ Begini cara titip ke aku:',
   '',
-  '📝 Tulis aja, misalnya "ambil jahitan jumat jam 4 sore"',
-  '📸 Kirim foto nota, video, atau dokumen. Tulis waktunya di keterangan foto kalau mau diingetin',
-  '⏰ Pilih kapan diingetin lewat tombol, atau balas pesan Mimi dengan waktunya',
+  '• Tulis aja, misalnya "ambil jahitan jumat jam 4 sore"',
+  '• Kirim foto nota, video, atau dokumen. Tulis waktunya di keterangan foto kalau mau diingetin',
+  '• Pilih kapan diingetin lewat tombol, atau balas pesan Mimi dengan waktunya',
   '',
   '/hariini  agenda hari ini',
   '/besok  agenda besok',
@@ -266,8 +266,8 @@ export class TelegramBot {
     if (!q) return this.say(chat, 'Mau cari apa? Contoh: /cari nota jahit', {}, owner);
     const found = this.items.search(owner, q.slice(0, 100)).filter((i: ItemData) => !i.done).slice(0, 5) as ItemData[];
     if (!found.length) return this.say(chat, `Mimi belum nemu titipan soal "${q.slice(0, 60)}". Coba kata lain, ya.`, {}, owner);
-    const lines = found.map(i => '• ' + i.title + (i.time ? ` (${humanTime(i.time)})` : '') + (i.attachments?.length ? ' 📎' : ''));
-    const buttons = found.filter(i => i.attachments?.length).map(i => [{ text: '📎 ' + i.title.slice(0, 40), callback_data: 'f:' + i.clientId }]);
+    const lines = found.map(i => '• ' + i.title + (i.time ? ` (${humanTime(i.time)})` : '') + (i.attachments?.length ? ' (ada lampiran)' : ''));
+    const buttons = found.filter(i => i.attachments?.length).map(i => [{ text: 'Lampiran: ' + i.title.slice(0, 40), callback_data: 'f:' + i.clientId }]);
     return this.say(chat, 'Ini yang Mimi temukan:\n' + lines.join('\n'), buttons.length ? this.keyboard(buttons) : {}, owner);
   }
 
@@ -280,7 +280,7 @@ export class TelegramBot {
       .map(r => JSON.parse(r.data) as ItemData).filter(i => i.time?.startsWith(key)).sort((a, b) => a.time.localeCompare(b.time));
     if (!rows.length) return this.say(chat, offset ? `Besok belum ada agenda. Mau titip sesuatu buat besok? ♡` : `Hari ini belum ada agenda. Santai dulu, atau titip sesuatu ke Mimi ♡`, {}, owner);
     const done = rows.filter(i => i.done).length;
-    const lines = rows.map(i => `${i.done ? '✓' : '•'} ${i.time.slice(11).replace(':', '.')}  ${i.title}${i.attachments?.length ? ' 📎' : ''}`);
+    const lines = rows.map(i => `${i.done ? '[selesai]' : '•'} ${i.time.slice(11).replace(':', '.')}  ${i.title}${i.attachments?.length ? ' (ada lampiran)' : ''}`);
     const footer = offset ? '' : done === rows.length ? '\n\nSemua sudah selesai. Mimi bangga banget ♡' : `\n\n${done} dari ${rows.length} selesai. Pelan-pelan aja ♡`;
     return this.say(chat, `Agenda ${label}:\n\n${lines.join('\n')}${footer}`, {}, owner);
   }
