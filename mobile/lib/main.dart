@@ -949,7 +949,7 @@ class _RoomState extends ConsumerState<Room> {
               card: false,
               (r) => DevicesPage(sync: r.read(syncProvider)),
             )),
-        (Icons.event_available_outlined, 'Acara Luma', 'Acara yang kamu daftar otomatis masuk Agenda', () => openSetting('Acara Luma', (r) => LumaSettings(sync: r.read(syncProvider)))),
+        (Icons.event_available_outlined, 'Kalender tersambung', 'Luma, Google, Outlook, Apple masuk Agenda otomatis', () => openSetting('Kalender tersambung', (r) => CalendarSettings(sync: r.read(syncProvider)))),
         (Icons.contact_phone_outlined, 'Kontak dan ulang tahun', 'WhatsApp Jundy, ulang tahunmu', () => openSetting('Kontak dan ulang tahun', (r) => PersonalSettings(prefs: r.read(prefsProvider)))),
         (Icons.send_outlined, 'Telegram dan kalender', 'Yang diatur dari web', () => openSetting(
               'Telegram dan kalender',
@@ -959,8 +959,8 @@ class _RoomState extends ConsumerState<Room> {
                   subtitle: Text('Hubungkan dari Profil di web. Setelah akun tersambung di sini, foto nota dan pesan yang kamu kirim ke Mimi di Telegram ikut muncul di Koleksi.'),
                 ),
                 ListTile(
-                  title: Text('Google Kalender'),
-                  subtitle: Text('Belum terhubung. Impor dan kirim manual tersedia di web.'),
+                  title: Text('Google Kalender, Outlook, Apple, Luma'),
+                  subtitle: Text('Sambungkan dari Profil > Kalender tersambung. Acaranya masuk Agenda sendiri dan terbarui tiap 30 menit.'),
                 ),
               ]),
             )),

@@ -9,7 +9,7 @@ import LineIcon from './LineIcon.astro';
     <div class="planner-columns">
       <div class="sheet timeline">
         <div data-schedule></div>
-        <div class="agenda-links"><button type="button" class="reminder-link" data-reminder-settings><LineIcon name="bell" size={18} /> Atur pengingat</button><button type="button" class="reminder-link" data-open-sheet="import"><LineIcon name="calendar" size={18} /> Impor kalender</button></div>
+        <div class="agenda-links"><button type="button" class="reminder-link" data-reminder-settings><LineIcon name="bell" size={18} /> Atur pengingat</button><button type="button" class="reminder-link" data-open-sheet="import"><LineIcon name="calendar" size={18} /> Sambungkan kalender</button></div>
       </div>
       <div class="side-stack">
         <section class="sheet together" data-together>
@@ -22,8 +22,9 @@ import LineIcon from './LineIcon.astro';
     </div>
     <dialog class="day-sheet profile-sheet" data-sheet="import" aria-labelledby="sheet-import">
       <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup">×</button>
-      <h2 id="sheet-import">Impor kalender</h2>
-      <div data-calendar-import></div>
+      <h2 id="sheet-import">Kalender tersambung</h2>
+      <div class="devices luma" data-calendars></div>
+      <details class="calendar-file" data-calendar-file><summary>Punya file .ics? Ambil sekali saja</summary><div data-calendar-import></div></details>
     </dialog>
   </section>
 </template>
@@ -35,7 +36,7 @@ import LineIcon from './LineIcon.astro';
         <li><button type="button" class="menu-row" data-open-sheet="account"><span class="menu-icon" aria-hidden="true"><LineIcon name="user" /></span><span class="menu-text"><strong>Akun dan sinkron</strong><small>Masuk Google, aplikasi HP, kalender</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-open-sheet="remind"><span class="menu-icon" aria-hidden="true"><LineIcon name="bell" /></span><span class="menu-text"><strong>Pengingat dan jam tenang</strong><small>Notifikasi, push, pengingat jaga diri</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-open-sheet="telegram"><span class="menu-icon" aria-hidden="true"><LineIcon name="send" /></span><span class="menu-text"><strong>Telegram</strong><small>Bot, simpan file, jam tenang</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
-        <li><button type="button" class="menu-row" data-open-sheet="luma"><span class="menu-icon" aria-hidden="true"><LineIcon name="calendar" /></span><span class="menu-text"><strong>Acara Luma</strong><small>Acara yang kamu daftar otomatis masuk Agenda</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
+        <li><button type="button" class="menu-row" data-open-sheet="luma"><span class="menu-icon" aria-hidden="true"><LineIcon name="calendar" /></span><span class="menu-text"><strong>Kalender tersambung</strong><small>Luma, Google, Outlook, Apple masuk Agenda otomatis</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-open-sheet="partner"><span class="menu-icon" aria-hidden="true"><LineIcon name="heart" /></span><span class="menu-text"><strong>Pasangan</strong><small>Surat dan rencana berdua</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-open-sheet="devices"><span class="menu-icon" aria-hidden="true"><LineIcon name="shield" /></span><span class="menu-text"><strong>Perangkat dan riwayat masuk</strong><small>HP dan browser yang masuk, lokasi saat masuk</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-rapor-open><span class="menu-icon" aria-hidden="true"><LineIcon name="chart" /></span><span class="menu-text"><strong>Rapor mingguan</strong><small>Ringkasan minggu ini, bisa dibagikan</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
@@ -141,7 +142,7 @@ import LineIcon from './LineIcon.astro';
     </dialog>
     <dialog class="day-sheet profile-sheet" data-sheet="luma" aria-labelledby="sheet-luma">
       <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup">×</button>
-      <h2 id="sheet-luma">Acara Luma</h2>
+      <h2 id="sheet-luma">Kalender tersambung</h2>
       <div class="devices luma" data-luma aria-live="polite"></div>
     </dialog>
     <dialog class="day-sheet profile-sheet" data-sheet="look" aria-labelledby="sheet-look">

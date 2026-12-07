@@ -74,8 +74,8 @@ import UserNotifications
       content.title = care.0
       content.body = care.1
     } else if id.hasPrefix("luma:") {
-      // Acara Luma: malam sebelumnya dan 2 jam sebelum mulai.
-      content.title = id.hasSuffix(":eve") ? "Besok ada acara, jangan lupa ya ♡" : "Dua jam lagi acaranya mulai ♡"
+      // Acara Luma: diingatkan mulai 28 jam sebelumnya.
+      content.title = id.hasSuffix(":h2") ? "Dua jam lagi acaranya mulai ♡" : id.hasSuffix(":m30") ? "30 menit lagi acaranya mulai ♡" : "Jangan lupa acaramu ya ♡"
       content.body = "Ketuk untuk melihat acaranya di Agenda."
     } else {
       content.title = id == testID ? "Tes pengingat Mimi" : "Mimi mau ingetin ♡"

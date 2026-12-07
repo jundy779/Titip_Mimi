@@ -12,13 +12,15 @@ import { DB, Db } from './db';
 import { ItemData, Items } from './items';
 import { TelegramBot } from './telegram/bot';
 import { humanTime, inQuiet, quietEnds, wallNow } from './telegram/time';
-import { leadText, occurrencesOf } from './telegram/reminders';
+import { leadText, occurrencesOf, seriesLead } from './telegram/reminders';
 import { ReminderVia, reminderVia, VIAS } from './reminder-via';
 import { billsDue, billStillDue, billText } from './bills';
 
 export interface PushSubscriptionData { endpoint: string; keys: { p256dh: string; auth: string } }
 export interface PushMessage {
   type: 'agenda' | 'care' | 'bill' | 'test'; title: string; body: string; tag: string;
+  // Pengingat berseri (acara Luma): yang jatuh di jam tenang dilewati, tidak ditunda.
+  series?: boolean;
   id?: string; kind?: string; actions?: { action: string; title: string }[]; t?: string;
 }
 // Hasil satu kiriman: status HTTP dari layanan push (201 = diterima). 0 = jaringan gagal.
@@ -280,7 +282,7 @@ export class Push implements OnModuleDestroy {
       }
       if (inQuiet(now, user.timezone, user.quiet_start, user.quiet_end)) {
         // Agenda menunggu jam tenang selesai. Jaga diri yang lewat waktunya tidak ada gunanya dikirim belakangan.
-        if (msg.type === 'care') { set(c, "status = 'skipped', error = 'quiet'"); tally.skipped++; }
+        if (msg.type === 'care' || msg.series) { set(c, "status = 'skipped', error = 'quiet'"); tally.skipped++; }
         else { set(c, "status = 'pending', next_try = ?, attempts = attempts - 1", quietEnds(now, user.timezone, user.quiet_end!)); tally.deferred++; }
         continue;
       }
@@ -314,7 +316,7 @@ export class Push implements OnModuleDestroy {
     const occ = item && !item.done && item.kind === 'agenda' ? occurrencesOf(item, tz).find(o => o.key === occurrence) : undefined;
     if (!item || !occ) return null;
     return {
-      type: 'agenda', title: leadText(occ.lead), body: [item.title, humanTime(item.time), item.place ? 'Tempat: ' + item.place : '', item.note ? item.note.slice(0, 200) : ''].filter(Boolean).join('\n'),
+      type: 'agenda', title: leadText(occ.lead, item, occ.dueAt, tz), ...(seriesLead(occ.lead) ? { series: true } : {}), body: [item.title, humanTime(item.time), item.place ? 'Tempat: ' + item.place : '', item.note ? item.note.slice(0, 200) : ''].filter(Boolean).join('\n'),
       tag: 'mimi-' + (item.reminderId || item.clientId), id: item.reminderId || item.clientId,
       actions: [{ action: 'done', title: item.source === 'luma' ? 'Tidak usah ingetin lagi' : 'Sudah selesai' }, { action: 'snooze', title: 'Tunda 10 menit' }],
       t: this.actionToken(c.owner_id, item.clientId, occurrence, now),

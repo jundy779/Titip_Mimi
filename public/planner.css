@@ -982,6 +982,14 @@ button.danger { background:var(--mimi-error); color:var(--mimi-surface); }
 .luma-events { list-style:none; margin:.25rem 0 .5rem; padding:0; display:grid; gap:.5rem; }
 .luma-events li { padding:.6rem .8rem; border-radius:var(--mimi-radius-field); border:1px solid var(--mimi-outline-variant); background:var(--mimi-surface); }
 .luma-events li.past { opacity:.75; }
+.calendar-events { margin:.35rem 0 .1rem; }
+.calendar-events summary { cursor:pointer; font-weight:600; color:var(--mimi-primary); min-height:44px; display:flex; align-items:center; }
+.calendar-connect h3 { margin:1rem 0 .4rem; }
+.calendar-tabs { display:flex; flex-wrap:wrap; gap:.4rem; margin:.25rem 0 .5rem; }
+.calendar-tabs .calendar-tab { min-height:40px; padding:.35rem .9rem; border-radius:999px; border:1px solid var(--mimi-outline-variant); background:var(--mimi-surface); color:var(--mimi-on-surface); font-weight:600; }
+.calendar-tabs .calendar-tab[aria-selected="true"] { background:var(--mimi-primary-container); color:var(--mimi-on-primary-container); border-color:var(--mimi-primary); }
+.calendar-file { margin-top:1rem; }
+.calendar-file summary { cursor:pointer; min-height:44px; display:flex; align-items:center; color:var(--mimi-on-surface-variant); }
 .luma-event-head { display:flex; align-items:flex-start; gap:.5rem; margin:0 0 .15rem; }
 .luma .luma-event-head strong { flex:1; display:block; padding:0; border:0; white-space:normal; font:600 1rem/1.35 system-ui,sans-serif; color:var(--mimi-on-surface); }
 /* Ketik ala ngobrol di form titip */

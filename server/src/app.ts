@@ -18,7 +18,7 @@ import { Partner, PartnerController } from './partner';
 import { Devices } from './devices';
 import { DevicesController } from './devices.controller';
 import { Journal, JournalController } from './journal';
-import { Luma, LumaController } from './luma';
+import { Calendars, CalendarsController, LumaController } from './calendars';
 import { Push, PushController, PushSender, PUSH_SENDER, webPushSender } from './push';
 import { TELEGRAM_API, TelegramApi } from './telegram/api';
 import { ApiFactory, TELEGRAM_FACTORY, TelegramRuntime } from './telegram/runtime';
@@ -48,7 +48,7 @@ export function appModule(config: Config, db: Db, google: GoogleVerifier, telegr
   }
   return {
     module: Root,
-    controllers: [AuthController, AppLoginController, ItemsController, TelegramController, MediaController, PartnerController, PushController, DevicesController, JournalController, LumaController],
+    controllers: [AuthController, AppLoginController, ItemsController, TelegramController, MediaController, PartnerController, PushController, DevicesController, JournalController, CalendarsController, LumaController],
     providers: [
       { provide: CONFIG, useValue: config },
       { provide: DB, useValue: db },
@@ -56,7 +56,7 @@ export function appModule(config: Config, db: Db, google: GoogleVerifier, telegr
       { provide: TELEGRAM_API, useValue: telegram },
       { provide: TELEGRAM_FACTORY, useValue: factory },
       { provide: PUSH_SENDER, useValue: push },
-      Sessions, AppLogins, Items, AuthGuard, TelegramRuntime, TelegramBot, Reminders, TelegramService, Partner, Push, Devices, Journal, Luma,
+      Sessions, AppLogins, Items, AuthGuard, TelegramRuntime, TelegramBot, Reminders, TelegramService, Partner, Push, Devices, Journal, Calendars,
     ],
   };
 }

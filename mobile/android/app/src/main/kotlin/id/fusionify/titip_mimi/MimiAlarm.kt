@@ -194,10 +194,11 @@ class MimiAlarm : BroadcastReceiver() {
         // Tagihan langganan ("bill:<id>:3"): kalimatnya dari aplikasi, tanpa tombol Selesai/Tunda.
         val bill = if (id.startsWith("bill:")) context.getSharedPreferences("mimi_labels", Context.MODE_PRIVATE).getString(id, null)
             ?: "Ada tagihan langganan sebentar lagi. Cek kartu akunmu, ya." else null
-        // Acara Luma ("luma:<id>:eve" / "luma:<id>:2h"): kalimat dari aplikasi, judul menurut jarak waktunya.
-        val luma = if (id.startsWith("luma:")) context.getSharedPreferences("mimi_labels", Context.MODE_PRIVATE).getString(id, null)
-            ?: "Ketuk untuk melihat acaranya." else null
-        val lumaTitle = if (id.endsWith(":eve")) "Besok ada acara, jangan lupa ya ♡" else "Dua jam lagi acaranya mulai ♡"
+        // Acara Luma ("luma:<id>:h28" dan seterusnya): kalimat dari aplikasi, baris pertama jadi judul.
+        val lumaLabel = if (id.startsWith("luma:")) context.getSharedPreferences("mimi_labels", Context.MODE_PRIVATE).getString(id, null)
+            ?: "Pengingat acara ♡\nKetuk untuk melihat acaranya." else null
+        val lumaTitle = lumaLabel?.substringBefore('\n')
+        val luma = lumaLabel?.substringAfter('\n', "Ketuk untuk melihat acaranya.")
         // Agenda (bukan jaga diri, bukan tagihan, bukan Luma, bukan tes) dapat tombol Selesai dan Tunda 10 menit.
         if (care == null && bill == null && luma == null && id != testId) {
             fun button(action: String) = PendingIntent.getBroadcast(context, if (action == actionDone) 1 else 2,

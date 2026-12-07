@@ -10,7 +10,7 @@ export interface ItemData {
   icsId?: string; allDay?: boolean; endDay?: string; startUTC?: string; endUTC?: string;
   reminderId?: string; snoozeUntil?: number; extensionId?: string;
   repeat?: 'daily' | 'weekly' | 'monthly'; repeatDay?: number; repeated?: string; helpAskedAt?: string;
-  attachments?: Attachment[]; source?: 'telegram' | 'luma'; vault?: string; place?: string;
+  attachments?: Attachment[]; source?: 'telegram' | 'luma' | 'calendar'; vault?: string; place?: string;
   // Langganan berbayar di kartu akun: tagih tiap bulan (tanggal) atau tiap tahun (tanggal + bulan), harga dalam rupiah.
   billEvery?: 'monthly' | 'yearly'; billDay?: number; billMonth?: number; billPrice?: number;
 }
@@ -77,8 +77,8 @@ export function clean(raw: Record<string, unknown>): ItemData | string {
     });
     if (list.length) item.attachments = list;
   }
-  // luma: acara dari feed iCal pribadi Luma (diisi server, lihat luma.ts).
-  if (raw.source === 'telegram' || raw.source === 'luma') item.source = raw.source;
+  // luma dan calendar: acara dari kalender tersambung (diisi server, lihat calendars.ts).
+  if (raw.source === 'telegram' || raw.source === 'luma' || raw.source === 'calendar') item.source = raw.source;
   // Di mana kata sandinya disimpan (bukan kata sandinya), dan tempat acara dari undangan.
   if (item.kind === 'account' && ['google', 'apple', 'bitwarden', 'onepassword', 'samsung', 'browser', 'other'].includes(raw.vault as string)) item.vault = raw.vault as string;
   const place = str(raw.place, 160)?.trim(); if (place) item.place = place;

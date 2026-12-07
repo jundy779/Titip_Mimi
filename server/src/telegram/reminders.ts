@@ -24,11 +24,15 @@ export function occurrenceOf(item: Pick<ItemData, 'time' | 'snoozeUntil'>, tz: s
   return { key: `${item.time}|${snooze}`, dueAt: snooze || at };
 }
 
-// Acara Luma tidak diingatkan pas mulai, tapi malam sebelumnya jam 19.00 dan 2 jam sebelum mulai
-// (persiapan dan perjalanan). Acara seharian hanya malam sebelumnya. Tunda tetap jadi kejadian sendiri.
-export const LUMA_EVE_MINUTE = 19 * 60;
-export const LUMA_BEFORE_MS = 2 * 3600000;
-export type Lead = 'eve' | '2h' | 'snooze' | 'due';
+// Acara yang didaftar di Luma diingatkan berkali-kali mulai 28 jam sebelumnya supaya tidak lupa:
+// 28 jam, 24 jam, 6 jam, 2 jam, dan 30 menit sebelum mulai. Yang jatuh di jam tenang dilewati (bukan ditunda),
+// jadi dalam praktiknya 3 sampai 5 kali. Acara seharian: malam sebelumnya 19.00 dan pagi harinya 07.00.
+export const LUMA_SERIES: { lead: Lead; before: number }[] = [
+  { lead: 'h28', before: 28 * 3600000 }, { lead: 'h24', before: 24 * 3600000 }, { lead: 'h6', before: 6 * 3600000 },
+  { lead: 'h2', before: 2 * 3600000 }, { lead: 'm30', before: 30 * 60000 },
+];
+export type Lead = 'h28' | 'h24' | 'h6' | 'h2' | 'm30' | 'eve' | 'morning' | 'snooze' | 'due';
+export const seriesLead = (lead: Lead | undefined) => !!lead && lead !== 'snooze' && lead !== 'due';
 export function occurrencesOf(item: Pick<ItemData, 'time' | 'snoozeUntil' | 'source' | 'allDay'>, tz: string): { key: string; dueAt: number; lead: Lead }[] {
   if (item.source !== 'luma') {
     const occ = occurrenceOf(item, tz);
@@ -36,16 +40,25 @@ export function occurrencesOf(item: Pick<ItemData, 'time' | 'snoozeUntil' | 'sou
   }
   const start = toEpoch(item.time, tz), wall = parseLocal(item.time);
   if (start == null || !wall) return [];
-  const out: { key: string; dueAt: number; lead: Lead }[] = [];
-  const before = item.allDay ? null : start - LUMA_BEFORE_MS;
-  const eve = toEpoch(stamp(new Date(wall.getFullYear(), wall.getMonth(), wall.getDate() - 1, LUMA_EVE_MINUTE / 60, 0)), tz);
-  if (eve != null && (before == null || eve < before)) out.push({ key: `${item.time}|eve`, dueAt: eve, lead: 'eve' });
-  if (before != null) out.push({ key: `${item.time}|2h`, dueAt: before, lead: '2h' });
+  const at = (days: number, hour: number) => toEpoch(stamp(new Date(wall.getFullYear(), wall.getMonth(), wall.getDate() + days, hour, 0)), tz);
+  const out: { key: string; dueAt: number; lead: Lead }[] = item.allDay
+    ? ([['eve', at(-1, 19)], ['morning', at(0, 7)]] as [Lead, number | null][]).flatMap(([lead, dueAt]) => dueAt == null ? [] : [{ key: `${item.time}|${lead}`, dueAt, lead }])
+    : LUMA_SERIES.map(s => ({ key: `${item.time}|${s.lead}`, dueAt: start - s.before, lead: s.lead }));
   if (item.snoozeUntil && item.snoozeUntil < start + 3600000) out.push({ key: `${item.time}|s${item.snoozeUntil}`, dueAt: item.snoozeUntil, lead: 'snooze' });
   return out;
 }
-export const leadText = (lead: Lead | undefined) =>
-  lead === 'eve' ? 'Besok ada acara, jangan lupa ya ♡' : lead === '2h' ? 'Dua jam lagi acaranya mulai, siap-siap ya ♡' : 'Mimi mau ingetin ♡';
+const two = (n: number) => String(n).padStart(2, '0');
+// Kalimat pembuka sesuai jarak ke acara, dihitung di zona pemilik ("Besok jam 19.00 ada acara").
+export function leadText(lead: Lead | undefined, item?: Pick<ItemData, 'time' | 'allDay'>, dueAt?: number, tz?: string) {
+  if (!seriesLead(lead) || !item || dueAt == null || !tz) return 'Mimi mau ingetin ♡';
+  if (lead === 'h2') return 'Dua jam lagi acaranya mulai, siap-siap ya ♡';
+  if (lead === 'm30') return '30 menit lagi acaranya mulai, yuk berangkat ♡';
+  const ev = parseLocal(item.time), now = wallNow(dueAt, tz);
+  if (!ev) return 'Mimi mau ingetin ♡';
+  const days = Math.round((new Date(ev.getFullYear(), ev.getMonth(), ev.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
+  const when = days <= 0 ? 'Nanti' : days === 1 ? 'Besok' : days === 2 ? 'Lusa' : `${days} hari lagi`;
+  return item.allDay ? `${when} ada acara seharian, jangan lupa ya ♡` : `${when} jam ${two(ev.getHours())}.${two(ev.getMinutes())} ada acara, jangan lupa ya ♡`;
+}
 
 interface Claimed { owner_id: string; client_id: string; occurrence: string; attempts: number }
 
@@ -127,12 +140,14 @@ export class Reminders implements OnModuleDestroy {
         set(c, "status = 'skipped'"); tally.skipped++; continue;
       }
       if (inQuiet(now, user.timezone, user.quiet_start, user.quiet_end)) {
+        // Pengingat berseri (acara Luma) masih punya pengingat lain, jadi yang jatuh di jam tenang dilewati.
+        if (seriesLead(occ?.lead)) { set(c, "status = 'skipped', error = 'quiet'"); tally.skipped++; continue; }
         set(c, "status = 'pending', next_try = ?, attempts = attempts - 1", quietEnds(now, user.timezone, user.quiet_end!)); tally.deferred++; continue;
       }
       try {
         const messageId = bill
           ? (await this.api!.call<{ message_id?: number }>('sendMessage', { chat_id: link.chat_id, text: 'Tagihan langganan\n' + billText(item, Number(c.occurrence.split('|')[2])) }))?.message_id ?? null
-          : await this.send(c.owner_id, link.chat_id, item, occ?.lead);
+          : await this.send(c.owner_id, link.chat_id, item, leadText(occ?.lead, item, occ?.dueAt, user.timezone));
         set(c, "status = 'sent', sent_at = ?, message_id = ?, error = ''", now, messageId); tally.sent++;
       } catch (error) {
         const e = error instanceof TelegramError ? error : new TelegramError(0, 'unknown');
@@ -149,9 +164,9 @@ export class Reminders implements OnModuleDestroy {
   }
 
   // Satu panggilan API per pengingat (atomik): lampiran pertama ikut sebagai foto/video/dokumen.
-  private async send(owner: string, chat: number, item: ItemData, lead?: Lead): Promise<number | null> {
+  private async send(owner: string, chat: number, item: ItemData, lead = 'Mimi mau ingetin ♡'): Promise<number | null> {
     const where = item.place ? 'Tempat: ' + item.place : '';
-    const text = [leadText(lead), item.title, humanTime(item.time), where, item.note ? '\n' + item.note.slice(0, 500) : ''].filter(Boolean).join('\n');
+    const text = [lead, item.title, humanTime(item.time), where, item.note ? '\n' + item.note.slice(0, 500) : ''].filter(Boolean).join('\n');
     const rows = [
       [{ text: item.source === 'luma' ? 'Tidak usah ingetin lagi' : 'Sudah selesai', callback_data: 'd:' + item.clientId }],
       [{ text: 'Tunda 10 menit', callback_data: `s:${item.clientId}:10` }, { text: 'Tunda 1 jam', callback_data: `s:${item.clientId}:60` }],

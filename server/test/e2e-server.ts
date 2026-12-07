@@ -9,7 +9,7 @@ import { openDatabase } from '../src/db';
 import { TelegramApi, TelegramError } from '../src/telegram/api';
 import { Reminders } from '../src/telegram/reminders';
 import { Push, PushSender } from '../src/push';
-import { Luma } from '../src/luma';
+import { Calendars } from '../src/calendars';
 
 const people: Record<string, { sub: string; email: string; emailVerified: boolean; name: string }> = {
   'cred-a': { sub: 'g-111', email: 'iqlima.uji@contoh.id', emailVerified: true, name: 'Uji A' },
@@ -66,8 +66,15 @@ const pushSender: PushSender = { async send(sub, payload) { pushes.push({ endpoi
   }
   // Luma tiruan berformat feed pribadi Luma asli (jam UTC, baris terlipat, link di deskripsi, STATUS:TENTATIVE, tanpa URL).
   // Link yang mengandung "uji" membalas satu acara yang baru lewat dan dua yang akan datang; selain itu halaman biasa.
-  app.get(Luma).fetcher = async url => {
+  app.get(Calendars).fetcher = async url => {
     if (!url.includes('uji')) return { status: 200, text: '<!doctype html><title>Acara</title>' };
+    if (url.startsWith('https://calendar.google.com/')) {
+      // Google tiruan: kuliah tiap Senin 08.00 WIB dengan VTIMEZONE.
+      return { status: 200, text: ['BEGIN:VCALENDAR', 'VERSION:2.0', 'X-WR-CALNAME:Kuliah Iqlima', 'BEGIN:VTIMEZONE', 'TZID:Asia/Jakarta', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
+        'TZOFFSETFROM:+0700', 'TZOFFSETTO:+0700', 'END:STANDARD', 'END:VTIMEZONE', 'BEGIN:VEVENT', 'UID:kuliah-uji@google.com',
+        'DTSTART;TZID=Asia/Jakarta:20261207T080000', 'DTEND;TZID=Asia/Jakarta:20261207T100000', 'RRULE:FREQ=WEEKLY;BYDAY=MO', 'SUMMARY:Kuliah Statistika',
+        'LOCATION:Gedung C\\, Kampus Uji', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') };
+    }
     const z = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     const day = 86400000, at = Date.now();
     const ev = (uid: string, title: string, start: number, place: string) => ['BEGIN:VEVENT', 'DTSTART:' + z(start), 'DTEND:' + z(start + 2 * 3600000), 'DTSTAMP:' + z(at),

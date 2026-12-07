@@ -532,3 +532,11 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Link pribadi Iqlima dibaca lewat alat baca web (server uji tidak bisa menjangkau Luma). Formatnya: jam UTC berakhiran Z, baris terlipat, UID `evt-…@events.lu.ma`, tanpa properti URL (link Luma ada di deskripsi), tanpa VTIMEZONE, dan semua acara `STATUS:TENTATIVE`. Isinya tiga acara, semuanya sudah lewat (11 Nov, 27 Nov, 2 Des 2026).
 - Akibatnya: label "belum pasti" dihapus (semua acara Luma bertanda TENTATIVE), dan Profil > Acara Luma kini menampilkan acara yang terbaca, termasuk yang lewat dalam 30 hari terakhir (bertanda "sudah lewat", tidak masuk Agenda). Dengan feed Iqlima sekarang, Agenda kosong dan daftar menampilkan tiga acara lewat.
 - Tes server baru dengan feed berformat sama (isi fiktif). Server 106 tes, web 56 tes. Dicek di Chrome (1400 px dan 400 px) dengan feed tiruan berformat Luma asli: dua acara mendatang masuk Agenda, satu acara lewat hanya di daftar. Tidak ada error JavaScript.
+
+## 7 Desember 2026: kalender tersambung dan pengingat Luma 28 jam
+
+- Tombol "Impor kalender" di Agenda web diganti "Sambungkan kalender": Luma, Google Kalender, Outlook, Kalender Apple lewat link iCal, dengan panduan tiga langkah per penyedia. Penyedia dikenali sendiri dari link-nya. Impor file .ics sekali tetap ada di bawah. Profil web dan HP: menu "Kalender tersambung".
+- Pengingat acara Luma: 28 jam, 24 jam, 6 jam, 2 jam, 30 menit sebelum mulai. Yang jatuh di jam tenang dilewati, jadi 3 sampai 5 kali. Acara kalender lain tetap sekali pas jamnya.
+- Hasil: server 108 tes (acara berulang Google dengan pengecualian dan zona Windows, dua penyedia dengan acara sama, batas 5 kalender, migrasi 12 dari data Luma lama, jam pengingat dan kalimatnya, push melewati jam tenang), web 57 tes, Flutter `luma_test.dart` di CI.
+- Dicek di Chrome (1400 px dan 400 px) terhadap server uji dengan Luma dan Google tiruan: dua kalender tersambung, panduan Google tampil, daftar tidak memuat link, acara Luma dan kuliah mingguan muncul di Agenda. Tidak ada error JavaScript.
+- Belum dicek dengan link Google, Outlook, dan Apple yang asli, dan notifikasi berseri di HP sungguhan.

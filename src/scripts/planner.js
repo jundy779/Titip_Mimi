@@ -12,7 +12,7 @@ import { mergeInbox, inboxMessage } from './extension-inbox.mjs';
 import { createSync } from './mimi-sync.js';
 import { createPartner } from './mimi-partner.js';
 import { createDevices } from './mimi-devices.js';
-import { createLuma } from './mimi-luma.js';
+import { mountCalendars } from './mimi-calendars.js';
 import { openRapor, mountRaporBanner } from './mimi-rapor.js';
 import { icon } from './line-icons.mjs';
 import { mountToday, mountProfile as mountCare, openHelp, careTick, logWin, unlogWin, applySetupLink } from './iqlima-ui.js';
@@ -21,8 +21,8 @@ import { readImageText, mountMic, isOff } from './capture-extras.js';
 function addImport(card){
   const input=document.createElement('input');
   input.type='file';input.accept='.ics,text/calendar';input.hidden=true;
-  const button=make('button','Ambil dari Google Kalender');
-  const hint=make('p','Pilih file .ics hasil ekspor Google Kalender. Mimi bisa mengambil acara satu kali dan acara seharian.');
+  const button=make('button','Pilih file .ics');
+  const hint=make('p','Untuk file .ics yang dikirim teman atau hasil ekspor. Acaranya diambil sekali, tidak ikut berubah kalau kalendernya berubah.');
   card.append(hint,button,input);
   button.onclick=()=>input.click();
   input.onchange=async()=>{
@@ -262,7 +262,7 @@ const p=el('page');p.replaceChildren();if(tab==='Profil'){
   partner.mountProfile(p.querySelector('[data-partner]'));
   p.querySelector('[data-rapor-open]').onclick=()=>openRapor(items,text=>{el('notice').textContent=text});
   devices.mountProfile(p.querySelector('[data-devices]'),p.querySelector('[data-open-sheet="devices"]'));
-  luma.mountProfile(p.querySelector('[data-luma]'),p.querySelector('[data-open-sheet="luma"]'));
+  mountCalendars(p.querySelector('[data-luma]'),p.querySelector('[data-open-sheet="luma"]'),{sync,notify:text=>{el('notice').textContent=text}});
   push.mount(p.querySelector('[data-push]'));
   mountCare(p,iqlimaApi);
   const manja=p.querySelector('[data-manja-switch]');
@@ -280,6 +280,7 @@ p.append(el('agenda-template').content.cloneNode(true));
 mountSheets(p);
 p.querySelector('[data-reminder-settings]').onclick=()=>openProfileSheet('remind');
 addImport(p.querySelector('[data-calendar-import]'));
+mountCalendars(p.querySelector('[data-calendars]'),p.querySelector('[data-open-sheet="import"]'),{sync,notify:text=>{el('notice').textContent=text}});
 partner.mountAgenda(p.querySelector('[data-together]'));
 p.querySelector('[data-add]').onclick=()=>capture('agenda');
 agendaList(p.querySelector('[data-schedule]'),items.filter(item=>item.time).sort((a,b)=>a.time.localeCompare(b.time)));
@@ -530,7 +531,6 @@ const partner=createPartner({sync,notify:text=>{el('notice').textContent=text},a
 // Catatan harian dari perangkat lain: gambar ulang halaman supaya dinding bangga dan rapor ikut terbaru.
 document.addEventListener('mimi-journal',()=>{if(!document.querySelector('dialog[open]'))render()});
 const devices=createDevices({sync,notify:text=>{el('notice').textContent=text}});
-const luma=createLuma({sync,notify:text=>{el('notice').textContent=text}});
 function mountGreeting(p){
   const title=p.querySelector('.greeting h1'), line=p.querySelector('.mimi-line');
   const pet=p.querySelector('.welcome-pet'), status=p.querySelector('#pet-status');

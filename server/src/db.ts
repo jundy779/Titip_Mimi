@@ -234,6 +234,38 @@ const migrations: string[] = [
   // Ringkasan acara yang terbaca dari feed Luma (judul, jam, tempat), termasuk yang baru lewat,
   // supaya Iqlima bisa melihat link-nya bekerja walau belum ada acara mendatang.
   `ALTER TABLE luma_feeds ADD COLUMN summary TEXT NOT NULL DEFAULT '[]';`,
+  // Kalender tersambung (Luma, Google, Outlook, Apple), beberapa per pemilik. Link Luma lama dipindah ke sini
+  // dengan id "luma-<pemilik>" dan acaranya tetap memakai client_id lama, jadi agenda tidak dobel.
+  `CREATE TABLE calendar_feeds (
+     id TEXT PRIMARY KEY,
+     owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     kind TEXT NOT NULL,
+     url TEXT NOT NULL,
+     name TEXT NOT NULL DEFAULT '',
+     last_ok_at INTEGER,
+     last_try_at INTEGER,
+     last_error TEXT,
+     created_at INTEGER NOT NULL,
+     summary TEXT NOT NULL DEFAULT '[]'
+   );
+   CREATE UNIQUE INDEX calendar_feeds_url ON calendar_feeds(owner_id, url);
+   CREATE TABLE calendar_events (
+     feed_id TEXT NOT NULL REFERENCES calendar_feeds(id) ON DELETE CASCADE,
+     owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     uid TEXT NOT NULL,
+     client_id TEXT NOT NULL,
+     hash TEXT NOT NULL,
+     dismissed INTEGER NOT NULL DEFAULT 0,
+     start_at INTEGER NOT NULL,
+     PRIMARY KEY (feed_id, uid)
+   );
+   CREATE INDEX calendar_events_owner ON calendar_events(owner_id, uid);
+   INSERT INTO calendar_feeds (id, owner_id, kind, url, name, last_ok_at, last_try_at, last_error, created_at, summary)
+     SELECT 'luma-' || owner_id, owner_id, 'luma', url, '', last_ok_at, last_try_at, last_error, created_at, summary FROM luma_feeds;
+   INSERT INTO calendar_events (feed_id, owner_id, uid, client_id, hash, dismissed, start_at)
+     SELECT 'luma-' || owner_id, owner_id, uid, client_id, hash, dismissed, start_at FROM luma_events;
+   DROP TABLE luma_events;
+   DROP TABLE luma_feeds;`,
 ];
 
 export type Db = Database.Database;

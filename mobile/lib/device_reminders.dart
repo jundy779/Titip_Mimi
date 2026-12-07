@@ -83,9 +83,9 @@ Map<String, DateTime> reminderTimes(List<Entry> entries, Map<String, bool> care,
     if (!telegramOnly)
       for (final e in entries)
         if (!e.done && !isLuma(e) && e.due?.isAfter(now) == true) e.id: shift(e.due!),
-    // Acara Luma: malam sebelumnya 19.00 dan 2 jam sebelum mulai, sama dengan server.
+    // Acara Luma: 28 jam, 24 jam, 6 jam, 2 jam, 30 menit sebelum mulai; yang di jam tenang dilewati. Sama dengan server.
     if (!telegramOnly)
-      for (final l in lumaReminders(entries, now).entries) l.key: shift(l.value),
+      for (final l in lumaReminders(entries, now, quiet).entries) l.key: l.value,
     for (final c in careSchedule(care, now).entries)
       if (!inQuiet(c.value, quiet.start, quiet.end)) c.key: c.value,
     // Tagihan langganan: 09.00 tiga hari sebelumnya dan pada harinya, digeser bila jam tenang.
