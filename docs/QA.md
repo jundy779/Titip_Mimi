@@ -561,3 +561,11 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Dipasang dua kali: di `MainActivity.onCreate` dari prefs (sebelum layar pertama) dan dari Flutter saat `LockGate` mulai serta saat sakelar diubah.
 - Hasil: Flutter `hp_test.dart` (layar aman ikut kunci saat dibuka, menyala dan mati bersama sakelar) di CI.
 - Belum dicek di HP sungguhan: screenshot ditolak dan cuplikan daftar aplikasi kosong. iOS tidak terdampak (Kunci aplikasi hanya Android).
+
+## 7 Desember 2026: Kunci web
+
+- Profil > Kunci web: menyalakan meminta sidik jari, wajah, Windows Hello, atau PIN perangkat (WebAuthn, autentikator bawaan, verifikasi pengguna wajib). Setelah itu web menampilkan layar "Ruang Iqlima terkunci" setiap dibuka dan setelah tab ditinggal 5 menit. Isi halaman disembunyikan sejak sebelum tergambar (skrip kecil di head).
+- Mematikan juga butuh verifikasi. Jalan keluar bila tidak bisa membuka: "Keluar dari akun di browser ini" (sesi diakhiri, data web di browser itu dihapus kecuali tema, lalu masuk lagi dengan Google).
+- Kunci hanya di browser itu dan tidak memakai server: ini kunci pintu untuk orang yang meminjam perangkat, sama seperti Kunci aplikasi di HP, bukan enkripsi.
+- Hasil: web 61 tes (bendera verifikasi pengguna, base64url, kunci ulang 5 menit, data kunci rusak, hapus data). Dicek di Chrome dengan autentikator virtual (1400 px dan 400 px): nyalakan, buka ulang gagal verifikasi tetap terkunci dan isi tersembunyi, berhasil membuka, mematikan tanpa verifikasi ditolak, keluar dari layar kunci mengakhiri sesi (401) dan menghapus kunci. Tidak ada error JavaScript.
+- Belum dicek dengan Windows Hello atau sidik jari HP sungguhan, dan di Safari.

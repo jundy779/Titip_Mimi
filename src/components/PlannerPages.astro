@@ -39,6 +39,7 @@ import LineIcon from './LineIcon.astro';
         <li><button type="button" class="menu-row" data-open-sheet="luma"><span class="menu-icon" aria-hidden="true"><LineIcon name="calendar" /></span><span class="menu-text"><strong>Kalender tersambung</strong><small>Luma, Google, Outlook, Apple masuk Agenda otomatis</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-open-sheet="partner"><span class="menu-icon" aria-hidden="true"><LineIcon name="heart" /></span><span class="menu-text"><strong>Pasangan</strong><small>Surat dan rencana berdua</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-open-sheet="devices"><span class="menu-icon" aria-hidden="true"><LineIcon name="shield" /></span><span class="menu-text"><strong>Perangkat dan riwayat masuk</strong><small>HP dan browser yang masuk, lokasi saat masuk</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
+        <li><button type="button" class="menu-row" data-open-sheet="weblock"><span class="menu-icon" aria-hidden="true"><LineIcon name="lock" /></span><span class="menu-text"><strong>Kunci web</strong><small>Sidik jari atau Windows Hello di browser ini</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-rapor-open><span class="menu-icon" aria-hidden="true"><LineIcon name="chart" /></span><span class="menu-text"><strong>Rapor mingguan</strong><small>Ringkasan minggu ini, bisa dibagikan</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-open-sheet="look"><span class="menu-icon" aria-hidden="true"><LineIcon name="palette" /></span><span class="menu-text"><strong>Tampilan dan Mimi manja</strong><small>Mode gelap, sapaan Mimi</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-open-sheet="contact"><span class="menu-icon" aria-hidden="true"><LineIcon name="phone" /></span><span class="menu-text"><strong>Kontak Jundy</strong><small>WhatsApp, Instagram, ulang tahun</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
@@ -139,6 +140,11 @@ import LineIcon from './LineIcon.astro';
       <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup">×</button>
       <h2 id="sheet-devices">Perangkat dan riwayat masuk</h2>
       <div class="devices" data-devices aria-live="polite"></div>
+    </dialog>
+    <dialog class="day-sheet profile-sheet" data-sheet="weblock" aria-labelledby="sheet-weblock">
+      <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup">×</button>
+      <h2 id="sheet-weblock">Kunci web</h2>
+      <div class="devices" data-weblock aria-live="polite"></div>
     </dialog>
     <dialog class="day-sheet profile-sheet" data-sheet="luma" aria-labelledby="sheet-luma">
       <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup">×</button>

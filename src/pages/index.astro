@@ -22,8 +22,19 @@ const sections = [
     <link rel="stylesheet" href={"./base.css" + v("base.css")} />
     <link rel="stylesheet" href={"./planner.css" + v("planner.css")} />
     <MimiTheme />
+    <script is:inline src="/mimi-lock-early.js"></script>
   </head>
   <body>
+    <div class="web-lock" data-web-lock hidden role="dialog" aria-modal="true" aria-labelledby="web-lock-title">
+      <div class="web-lock-card">
+        <img src="/mimi/privacy.webp" width="120" height="120" alt="" />
+        <h1 id="web-lock-title">Ruang Iqlima terkunci</h1>
+        <p>Buka dengan sidik jari, wajah, Windows Hello, atau PIN perangkat.</p>
+        <button type="button" class="primary" data-web-lock-open>Buka</button>
+        <p class="web-lock-note" data-web-lock-note role="status"></p>
+        <button type="button" class="quiet web-lock-out" data-web-lock-out>Tidak bisa membuka? Keluar dari akun di browser ini</button>
+      </div>
+    </div>
     <header class="room-menu">
       <strong><img src="bow.webp" alt="" />Ruang Iqlima</strong>
       <nav aria-label="Menu utama">

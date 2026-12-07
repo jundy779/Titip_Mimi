@@ -1069,3 +1069,15 @@ button.danger { background:var(--mimi-error); color:var(--mimi-surface); }
 .day-sheet:modal { position:fixed; }
 /* Selama lembar terbuka, halaman di belakangnya tidak ikut digulir. */
 html:has(dialog:modal) { overflow:hidden; }
+
+/* Kunci web: menutup seluruh halaman sampai pemilik membuka dengan sidik jari, wajah, atau PIN perangkat. */
+html[data-locked] body > :not(.web-lock) { visibility: hidden; }
+.web-lock { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 1.5rem; background: var(--mimi-surface); }
+.web-lock[hidden] { display: none; }
+html[data-locked] .web-lock[hidden] { display: grid; }
+.web-lock-card { max-width: 26rem; text-align: center; display: grid; gap: .75rem; justify-items: center; }
+.web-lock-card h1 { margin: .25rem 0 0; font-size: 1.6rem; }
+.web-lock-card p { margin: 0; color: var(--mimi-on-surface-variant); }
+.web-lock-card .primary { min-width: 10rem; min-height: 48px; }
+.web-lock-note:empty { display: none; }
+.web-lock-out { margin-top: 1rem; font-size: .9rem; }

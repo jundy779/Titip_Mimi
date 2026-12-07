@@ -13,6 +13,7 @@ import { createSync } from './mimi-sync.js';
 import { createPartner } from './mimi-partner.js';
 import { createDevices } from './mimi-devices.js';
 import { mountCalendars } from './mimi-calendars.js';
+import { mountLockSettings, startLockGate } from './mimi-weblock.js';
 import { openRapor, mountRaporBanner } from './mimi-rapor.js';
 import { icon } from './line-icons.mjs';
 import { mountToday, mountProfile as mountCare, openHelp, careTick, logWin, unlogWin, applySetupLink } from './iqlima-ui.js';
@@ -67,6 +68,8 @@ sync=createSync({
   notify:text=>{el('notice').textContent=text},
 });
 setWorkerApi(sync.apiBase);
+// Kunci web: layar kunci sebelum apa pun dipakai, bila menyala di browser ini.
+startLockGate({logout:()=>sync.logout()});
 // Notifikasi walau web ditutup (Web Push lewat server).
 const push=createPush({sync,notify:text=>{el('notice').textContent=text}});
 const kinds = {note:'Catatan',account:'Akun',agenda:'Agenda'};
@@ -272,6 +275,7 @@ const p=el('page');p.replaceChildren();if(tab==='Profil'){
   partner.mountProfile(p.querySelector('[data-partner]'));
   p.querySelector('[data-rapor-open]').onclick=()=>openRapor(items,text=>{el('notice').textContent=text});
   devices.mountProfile(p.querySelector('[data-devices]'),p.querySelector('[data-open-sheet="devices"]'));
+  mountLockSettings(p.querySelector('[data-weblock]'),p.querySelector('[data-open-sheet="weblock"]'),{notify:text=>{el('notice').textContent=text}});
   mountCalendars(p.querySelector('[data-luma]'),p.querySelector('[data-open-sheet="luma"]'),{sync,notify:text=>{el('notice').textContent=text}});
   push.mount(p.querySelector('[data-push]'));
   mountCare(p,iqlimaApi);
