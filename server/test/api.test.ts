@@ -194,7 +194,7 @@ test('pencarian aman dari karakter khusus LIKE', async () => {
 test('migrasi database tercatat dan bisa dibuka ulang', () => {
   const v = ctx.db.prepare('SELECT version FROM schema_version').get() as { version: number };
   assert.equal(v.version, SCHEMA_VERSION);
-  assert.equal(SCHEMA_VERSION, 10);
+  assert.equal(SCHEMA_VERSION, 11);
 });
 
 test('database versi 1 berisi data naik ke versi terbaru tanpa kehilangan apa pun', () => {

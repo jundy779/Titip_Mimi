@@ -35,6 +35,12 @@ void main() {
     expect(reminderTimes([kelas], defaultCare, noQuiet, now, telegramOnly: true).keys.where((k) => k.startsWith('luma:')), isEmpty);
   });
 
+  test('jam acara ditulis sama dengan web', () {
+    expect(eventWhen('2026-12-05T19:00'), 'Sabtu, 5 Des, 19.00');
+    expect(eventWhen('2026-12-06T00:00', allDay: true), 'Minggu, 6 Des (seharian)');
+    expect(eventWhen(''), '');
+  });
+
   test('kalimat notifikasi berisi nama acara, jam, dan tempat', () {
     expect(lumaLabels([kelas])['luma:luma-abc123def456:eve'], 'Kelas Desain UI\nSabtu, 5 Des, 19.00\nTempat: Kopi Senja, Depok');
     expect(lumaLabels([biasa]), isEmpty);
@@ -71,7 +77,11 @@ void main() {
       if (path == '/v1/sync') return {'results': [], 'items': [], 'cursor': 0, 'more': false};
       if (path == '/v1/journal') return {'docs': [], 'cursor': 0, 'more': false};
       if (path == '/v1/push') return {'via': 'semua', 'telegram': false};
-      return connected ? {'connected': true, 'host': 'api.lu.ma', 'upcoming': 2, 'lastOkAt': now.millisecondsSinceEpoch, 'error': null, 'message': ''} : {'connected': false};
+      return connected ? {'connected': true, 'host': 'api.lu.ma', 'upcoming': 2, 'lastOkAt': now.millisecondsSinceEpoch, 'error': null, 'message': '',
+        'events': [
+          {'title': 'Kelas Desain UI', 'time': '2026-12-05T19:00', 'place': 'Kopi Senja, Depok', 'past': false},
+          {'title': 'Talk Karier Data', 'time': '2026-12-02T18:45', 'past': true},
+        ]} : {'connected': false};
     });
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: LumaSettings(sync: sync, clock: () => now)))));
     await tester.pumpAndSettle();
@@ -85,6 +95,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls.where((c) => c.$1 == '/v1/luma/connect').last.$2, {'url': 'webcal://api.lu.ma/ics/get?token=rahasia-uji'});
     expect(find.textContaining('2 acara mendatang · dicek barusan'), findsOneWidget);
+    expect(find.text('Kelas Desain UI'), findsOneWidget);
+    expect(find.text('Sabtu, 5 Des, 19.00\nKopi Senja, Depok'), findsOneWidget);
+    expect(find.text('sudah lewat'), findsOneWidget);
     expect(find.textContaining('rahasia-uji'), findsNothing, reason: 'kolom link dikosongkan setelah tersambung');
     expect(calls.any((c) => c.$1 == '/v1/sync'), isTrue, reason: 'agenda baru langsung ditarik');
   });

@@ -87,7 +87,13 @@ test('sambungkan: acara jadi agenda milik Iqlima saja, link tidak pernah dikirim
   assert.equal(k.kind, 'agenda'); assert.equal(k.time, '2026-12-05T19:00', 'jam UTC diubah ke WIB');
   assert.equal(k.place, 'Kopi Senja, Depok');
   assert.match(k.note, /Link Luma: https:\/\/lu\.ma\/ujiacara/);
-  assert.match(mine.find(i => i.title.startsWith('Meetup')).note, /belum pasti/);
+  // Feed asli Luma menandai semua acara TENTATIVE, jadi tidak ditulis "belum pasti".
+  assert.doesNotMatch(mine.find(i => i.title.startsWith('Meetup')).note, /belum pasti/);
+  // Ringkasan di Profil: dua mendatang, satu yang baru lewat (20 Nov), tanpa catatan atau link.
+  const seen = (await ctx.luma.status(ctx.ids['cred-a'], NOW) as any).events;
+  assert.deepEqual(seen.map((e: any) => [e.title, e.time, e.past]), [
+    ['Kelas Desain UI', '2026-12-05T19:00', false], ['Meetup Flutter Jakarta', '2026-12-10T13:00', false], ['Acara lama', '2026-11-20T08:00', true]]);
+  assert.equal(JSON.stringify(seen).includes('lu.ma'), false);
   assert.deepEqual(await lumaItems(ctx.b), [], 'Jundy tidak ikut menerima');
   assert.equal((await ctx.http.get('/v1/luma').set(as(ctx.b))).body.connected, false);
 });
@@ -215,4 +221,20 @@ test('pembaca iCal: TZID, baris terlipat, dan acara berulang dilewati', () => {
   assert.equal(r.events[0].title, 'Acara di Makassar');
   assert.equal(r.events[0].startAt, Date.parse('2026-12-05T19:00:00+08:00'));
   assert.equal(readFeed('<html></html>', 'Asia/Jakarta'), null);
+});
+
+test('feed berformat Luma asli: jam UTC, baris terlipat, link di deskripsi, semua TENTATIVE', () => {
+  // Bentuk mengikuti feed pribadi Luma (UID evt-…@events.lu.ma, ORGANIZER;CN, GEO, SEQUENCE, tanpa URL dan VTIMEZONE). Isinya fiktif.
+  const text = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Luma//Luma//EN', 'X-WR-CALNAME:Luma', 'BEGIN:VEVENT',
+    'DTSTART:20261111T050000Z', 'DTEND:20261111T090000Z', 'DTSTAMP:20261201T000000Z', 'ORGANIZER;CN="Komunitas Uji":MAILTO:calendar-invite@lu.ma',
+    'UID:evt-UjiAbc123@events.lu.ma', 'SUMMARY:Zero to Hero: Belajar Seharian di Kantor Uji Kebayoran Baru Jakarta Sel', ' atan',
+    'DESCRIPTION:Dapatkan info terbaru dan kelola pendaftaran di https://luma.com/', ' ujiacara1\n\nHadir bersama Komunitas Uji.',
+    'LOCATION:Gedung Uji\, Kebayoran Baru\, Jakarta Selatan', 'GEO:-6.2;106.8', 'SEQUENCE:0', 'STATUS:TENTATIVE', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const r = readFeed(text, 'Asia/Jakarta')!;
+  assert.equal(r.events.length, 1);
+  const ev = r.events[0];
+  assert.equal(ev.title, 'Zero to Hero: Belajar Seharian di Kantor Uji Kebayoran Baru Jakarta Selatan');
+  assert.equal(ev.startAt, Date.parse('2026-11-11T12:00:00+07:00'));
+  assert.equal(ev.place, 'Gedung Uji, Kebayoran Baru, Jakarta Selatan');
+  assert.equal(ev.url, 'https://luma.com/ujiacara1');
 });

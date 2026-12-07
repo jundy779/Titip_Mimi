@@ -979,6 +979,11 @@ button.danger { background:var(--mimi-error); color:var(--mimi-surface); }
 .luma-form label { margin:0; display:grid; gap:.3rem; font-weight:600; }
 .luma-form input { font-weight:400; }
 .luma-form button { justify-self:start; }
+.luma-events { list-style:none; margin:.25rem 0 .5rem; padding:0; display:grid; gap:.5rem; }
+.luma-events li { padding:.6rem .8rem; border-radius:var(--mimi-radius-field); border:1px solid var(--mimi-outline-variant); background:var(--mimi-surface); }
+.luma-events li.past { opacity:.75; }
+.luma-event-head { display:flex; align-items:flex-start; gap:.5rem; margin:0 0 .15rem; }
+.luma .luma-event-head strong { flex:1; display:block; padding:0; border:0; white-space:normal; font:600 1rem/1.35 system-ui,sans-serif; color:var(--mimi-on-surface); }
 /* Ketik ala ngobrol di form titip */
 .quick-hint { display:flex; align-items:center; gap:.65rem; margin:.4rem 0 .2rem; padding:.55rem .6rem .55rem .7rem; border-radius:var(--mimi-radius-field); background:var(--mimi-primary-container); color:var(--mimi-on-primary-container); }
 .quick-hint[hidden] { display:none; }

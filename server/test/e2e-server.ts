@@ -64,13 +64,20 @@ const pushSender: PushSender = { async send(sub, payload) { pushes.push({ endpoi
     server.get('/__uji/push', (_req, res) => { res.json(pushes); });
     server.post('/__uji/push-tick', async (req, res) => { res.json(await app.get(Push).tick(Number(req.query.now) || Date.now())); });
   }
-  // Luma tiruan: link yang mengandung "uji" membalas dua acara beberapa hari lagi; selain itu halaman biasa.
+  // Luma tiruan berformat feed pribadi Luma asli (jam UTC, baris terlipat, link di deskripsi, STATUS:TENTATIVE, tanpa URL).
+  // Link yang mengandung "uji" membalas satu acara yang baru lewat dan dua yang akan datang; selain itu halaman biasa.
   app.get(Luma).fetcher = async url => {
     if (!url.includes('uji')) return { status: 200, text: '<!doctype html><title>Acara</title>' };
     const z = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     const day = 86400000, at = Date.now();
-    const ev = (uid: string, title: string, start: number, place: string) => ['BEGIN:VEVENT', 'UID:' + uid, 'DTSTART:' + z(start), 'DTEND:' + z(start + 2 * 3600000), 'SUMMARY:' + title, 'LOCATION:' + place, 'DESCRIPTION:Info di https://lu.ma/ujiacara', 'END:VEVENT'];
-    return { status: 200, text: ['BEGIN:VCALENDAR', ...ev('evt-uji-1', 'Kelas Desain UI', at + 2 * day, 'Kopi Senja, Depok'), ...ev('evt-uji-2', 'Meetup Flutter Jakarta', at + 5 * day, 'GoWork Senayan'), 'END:VCALENDAR'].join('\r\n') };
+    const ev = (uid: string, title: string, start: number, place: string) => ['BEGIN:VEVENT', 'DTSTART:' + z(start), 'DTEND:' + z(start + 2 * 3600000), 'DTSTAMP:' + z(at),
+      'ORGANIZER;CN="Komunitas Uji":MAILTO:calendar-invite@lu.ma', `UID:${uid}@events.lu.ma`, 'SUMMARY:' + title,
+      'DESCRIPTION:Dapatkan info terbaru dan kelola pendaftaran di https://luma.com/', ' ' + uid.toLowerCase() + '\\n\\nSampai jumpa.',
+      'LOCATION:' + place.replace(/,/g, '\\,'), 'GEO:-6.2;106.8', 'SEQUENCE:0', 'STATUS:TENTATIVE', 'END:VEVENT'];
+    return { status: 200, text: ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Luma//Luma//EN',
+      ...ev('evt-UjiLalu1', 'Talk Karier Data', at - 5 * day, 'Daring'),
+      ...ev('evt-UjiKelas2', 'Kelas Desain UI', at + 2 * day, 'Kopi Senja, Depok'),
+      ...ev('evt-UjiMeetup3', 'Meetup Flutter Jakarta', at + 5 * day, 'GoWork Senayan, Jakarta'), 'END:VCALENDAR'].join('\r\n') };
   };
   await app.listen(Number(process.env.PORT) || 4400, '127.0.0.1');
   console.log('e2e server siap');

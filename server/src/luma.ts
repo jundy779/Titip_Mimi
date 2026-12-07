@@ -18,6 +18,7 @@ const MAX_REDIRECTS = 3;
 const PAST_MS = 12 * 3600000;
 const AHEAD_MS = 400 * 86400000;
 const REFRESH_GAP_MS = 60000;
+const RECENT_MS = 30 * 86400000;
 
 export type LumaFetch = (url: string) => Promise<{ status: number; text: string; location?: string }>;
 
@@ -140,9 +141,9 @@ export function readFeed(source: string, tz: string): { events: FeedEvent[]; uid
 // Bentuk titipan agenda dari satu acara. Catatan memuat status (bila belum pasti), link Luma, dan sebagian deskripsi.
 export function agendaOf(ev: FeedEvent, tz: string): Omit<ItemData, 'clientId' | 'done'> | null {
   const kind = 'agenda' as const;
-  const pending = ev.status === 'TENTATIVE' ? 'Status: belum pasti (menunggu persetujuan atau masuk waiting list)' : '';
+  // Feed pribadi Luma menandai semua acara STATUS:TENTATIVE, termasuk yang sudah pasti, jadi status itu tidak ditampilkan.
   const rest = (ev.description || '').replace(ev.url || '\u0000', '').replace(/\n{3,}/g, '\n\n').trim();
-  const note = [pending, ev.url ? 'Link Luma: ' + ev.url : '', rest.slice(0, 1200)].filter(Boolean).join('\n\n').slice(0, 2000);
+  const note = [ev.url ? 'Link Luma: ' + ev.url : '', rest.slice(0, 1200)].filter(Boolean).join('\n\n').slice(0, 2000);
   const base = { kind, title: ev.title, note, source: 'luma' as const, icsId: ev.uid, ...(ev.place ? { place: ev.place } : {}) };
   if (ev.day) {
     const tomorrow = new Date(Date.parse(ev.day + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
@@ -153,10 +154,24 @@ export function agendaOf(ev: FeedEvent, tz: string): Omit<ItemData, 'clientId' |
   return { ...base, time: stamp(wallNow(ev.startAt, tz)), startUTC: new Date(ev.startAt).toISOString(), endUTC: new Date(end).toISOString() };
 }
 
+// Paling banyak 10 acara mendatang dan 5 acara 30 hari terakhir, tanpa catatan atau link.
+function summaryOf(events: FeedEvent[], tz: string, now: number): string {
+  const rows = events.filter(ev => ev.status !== 'CANCELLED').flatMap(ev => {
+    const item = agendaOf(ev, tz);
+    const at = item ? toEpoch(item.time, tz) : null;
+    return item && at != null && at >= now - RECENT_MS && at <= now + AHEAD_MS
+      ? [{ at, row: { title: item.title, time: item.time, ...(item.place ? { place: item.place } : {}), ...(item.allDay ? { allDay: true } : {}) } }] : [];
+  });
+  const ahead = rows.filter(r => r.at >= now).sort((a, b) => a.at - b.at).slice(0, 10);
+  const past = rows.filter(r => r.at < now).sort((a, b) => b.at - a.at).slice(0, 5);
+  return JSON.stringify([...ahead, ...past].map(r => r.row));
+}
+
 const clientIdOf = (uid: string) => 'luma-' + createHash('sha256').update(uid).digest('hex').slice(0, 24);
 const hashOf = (a: object) => createHash('sha256').update(JSON.stringify(a)).digest('hex').slice(0, 32);
 
-interface FeedRow { owner_id: string; url: string; last_ok_at: number | null; last_try_at: number | null; last_error: string | null; created_at: number }
+interface FeedRow { owner_id: string; url: string; last_ok_at: number | null; last_try_at: number | null; last_error: string | null; created_at: number; summary: string }
+interface Seen { title: string; time: string; place?: string; allDay?: boolean }
 interface EventRow { uid: string; client_id: string; hash: string; dismissed: number; start_at: number }
 
 @Injectable()
@@ -185,6 +200,8 @@ export class Luma implements OnModuleDestroy {
       lastOkAt: f.last_ok_at, lastTryAt: f.last_try_at,
       error: f.last_error, message: f.last_error ? feedMessages[f.last_error] || feedMessages.http : '',
       upcoming,
+      // Yang terbaca dari Luma: mendatang (masuk Agenda) dan 30 hari terakhir (hanya ditampilkan di sini).
+      events: (JSON.parse(f.summary || '[]') as Seen[]).map(e => ({ ...e, past: (toEpoch(e.time, this.zone(owner)) ?? 0) < now })),
     };
   }
 
@@ -221,7 +238,7 @@ export class Luma implements OnModuleDestroy {
       // Kalau link diganti atau diputus selagi menunggu Luma, hasil ini dibuang.
       if (this.feed(owner)?.url !== f.url) return this.status(owner, now);
       this.apply(owner, parsed.events, parsed.uids, tz, now);
-      this.db.prepare('UPDATE luma_feeds SET last_ok_at = ?, last_error = NULL WHERE owner_id = ?').run(now, owner);
+      this.db.prepare('UPDATE luma_feeds SET last_ok_at = ?, last_error = NULL, summary = ? WHERE owner_id = ?').run(now, summaryOf(parsed.events, tz, now), owner);
     } catch (e) {
       const code = e instanceof FeedError ? e.code : 'unreachable';
       console.warn(JSON.stringify({ luma: 'refresh', code }));
@@ -291,9 +308,9 @@ export class Luma implements OnModuleDestroy {
     const old = this.feed(owner);
     this.db.transaction(() => {
       // Ganti link: agenda dari link lama tetap dicocokkan lewat UID acara, jadi tidak dobel.
-      this.db.prepare(`INSERT INTO luma_feeds (owner_id, url, last_ok_at, last_try_at, last_error, created_at) VALUES (?, ?, ?, ?, NULL, ?)
-        ON CONFLICT(owner_id) DO UPDATE SET url = excluded.url, last_ok_at = excluded.last_ok_at, last_try_at = excluded.last_try_at, last_error = NULL`)
-        .run(owner, url, now, now, old?.created_at ?? now);
+      this.db.prepare(`INSERT INTO luma_feeds (owner_id, url, last_ok_at, last_try_at, last_error, created_at, summary) VALUES (?, ?, ?, ?, NULL, ?, ?)
+        ON CONFLICT(owner_id) DO UPDATE SET url = excluded.url, last_ok_at = excluded.last_ok_at, last_try_at = excluded.last_try_at, last_error = NULL, summary = excluded.summary`)
+        .run(owner, url, now, now, old?.created_at ?? now, summaryOf(parsed.events, tz, now));
       this.apply(owner, parsed.events, parsed.uids, tz, now);
     })();
     return this.status(owner, now);

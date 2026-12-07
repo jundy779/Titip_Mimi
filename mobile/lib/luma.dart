@@ -28,6 +28,14 @@ const _days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 String _two(int n) => n.toString().padLeft(2, '0');
 
+/// "Sabtu, 5 Des, 19.00" dari jam dinding "2026-12-05T19:00". Sama dengan web.
+String eventWhen(String time, {bool allDay = false}) {
+  final t = DateTime.tryParse(time);
+  if (t == null) return '';
+  final day = '${_days[t.weekday - 1]}, ${t.day} ${_months[t.month - 1]}';
+  return allDay ? '$day (seharian)' : '$day, ${_two(t.hour)}.${_two(t.minute)}';
+}
+
 /// Kalimat notifikasi Android: nama acara, jam, tempat.
 Map<String, String> lumaLabels(List<Entry> entries) {
   final out = <String, String>{};
@@ -149,6 +157,27 @@ class _LumaSettingsState extends State<LumaSettings> {
           FilledButton.tonal(onPressed: busy ? null : () => run(() => widget.sync.call('/v1/luma/refresh', {}), done: 'Sudah dicek ♡'), child: const Text('Cek sekarang')),
           TextButton(onPressed: busy ? null : disconnect, child: const Text('Putuskan')),
         ]),
+        const SizedBox(height: 8),
+        Text('Terbaca dari Luma', style: text.titleSmall),
+        if ((s['events'] as List? ?? const []).isEmpty)
+          const Text('Belum ada acara di link ini dalam 30 hari terakhir atau yang akan datang.')
+        else
+          for (final e in (s['events'] as List).whereType<Map>())
+            Opacity(
+              opacity: e['past'] == true ? .7 : 1,
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text('${e['title'] ?? ''}'),
+                subtitle: Text([
+                  eventWhen('${e['time'] ?? ''}', allDay: e['allDay'] == true),
+                  if (e['place'] is String) '${e['place']}',
+                ].join('\n')),
+                trailing: e['past'] == true ? const Chip(label: Text('sudah lewat'), visualDensity: VisualDensity.compact) : null,
+              ),
+            ),
+        if ((s['events'] as List? ?? const []).whereType<Map>().any((e) => e['past'] == true))
+          Text('Acara yang sudah lewat hanya ditampilkan di sini, tidak dimasukkan ke Agenda.', style: text.bodySmall),
         const SizedBox(height: 8),
         Text('Mau ganti link? Tempel link baru di bawah.', style: text.bodySmall),
       ] else if (s != null) ...[

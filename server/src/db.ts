@@ -231,6 +231,9 @@ const migrations: string[] = [
      start_at INTEGER NOT NULL,
      PRIMARY KEY (owner_id, uid)
    );`,
+  // Ringkasan acara yang terbaca dari feed Luma (judul, jam, tempat), termasuk yang baru lewat,
+  // supaya Iqlima bisa melihat link-nya bekerja walau belum ada acara mendatang.
+  `ALTER TABLE luma_feeds ADD COLUMN summary TEXT NOT NULL DEFAULT '[]';`,
 ];
 
 export type Db = Database.Database;

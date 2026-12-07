@@ -526,3 +526,9 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Hasil: server 105 tes (dua pemilik, link ditolak, pengalihan ke luar Luma, perubahan jam, acara hilang, agenda dihapus tidak muncul lagi, Luma error, jadwal 30 menit, putuskan, jam pengingat), web 55 tes, Flutter `luma_test.dart` di CI.
 - Dicek di Chrome terhadap server uji dengan Luma tiruan (1400 px dan 400 px): link halaman acara ditolak dengan pesan jelas, link kalender tersambung, kolom link dikosongkan, status tidak memuat link, dua acara muncul di Agenda. Tidak ada error JavaScript.
 - Belum dicek: link pribadi Luma yang asli (bentuk feed-nya belum pernah dilihat langsung), dan notifikasi Luma di HP sungguhan.
+
+## 7 Desember 2026: feed Luma asli dan daftar acara terbaca
+
+- Link pribadi Iqlima dibaca lewat alat baca web (server uji tidak bisa menjangkau Luma). Formatnya: jam UTC berakhiran Z, baris terlipat, UID `evt-…@events.lu.ma`, tanpa properti URL (link Luma ada di deskripsi), tanpa VTIMEZONE, dan semua acara `STATUS:TENTATIVE`. Isinya tiga acara, semuanya sudah lewat (11 Nov, 27 Nov, 2 Des 2026).
+- Akibatnya: label "belum pasti" dihapus (semua acara Luma bertanda TENTATIVE), dan Profil > Acara Luma kini menampilkan acara yang terbaca, termasuk yang lewat dalam 30 hari terakhir (bertanda "sudah lewat", tidak masuk Agenda). Dengan feed Iqlima sekarang, Agenda kosong dan daftar menampilkan tiga acara lewat.
+- Tes server baru dengan feed berformat sama (isi fiktif). Server 106 tes, web 56 tes. Dicek di Chrome (1400 px dan 400 px) dengan feed tiruan berformat Luma asli: dua acara mendatang masuk Agenda, satu acara lewat hanya di daftar. Tidak ada error JavaScript.
