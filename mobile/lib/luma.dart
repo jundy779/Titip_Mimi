@@ -10,6 +10,17 @@ import 'server.dart';
 
 bool isLuma(Entry e) => e.extra['source'] == 'luma';
 
+/// Sampul acara dari kalender tersambung (hanya CDN gambar Luma). Tidak ada atau gagal dimuat: tidak tampil.
+Widget? coverImage(Entry e, double size) {
+  final url = e.extra['image'];
+  if (url is! String || !url.startsWith('https://images.lumacdn.com/')) return null;
+  return ClipRRect(
+    borderRadius: BorderRadius.circular(size / 5),
+    child: Image.network(url, width: size, height: size, fit: BoxFit.cover,
+        semanticLabel: 'Sampul acara', errorBuilder: (_, _, _) => const SizedBox.shrink()),
+  );
+}
+
 /// 28 jam, 24 jam, 6 jam, 2 jam, 30 menit sebelum mulai. Acara seharian: malam sebelumnya 19.00 dan pagi 07.00.
 const lumaSeries = [('h28', Duration(hours: 28)), ('h24', Duration(hours: 24)), ('h6', Duration(hours: 6)), ('h2', Duration(hours: 2)), ('m30', Duration(minutes: 30))];
 

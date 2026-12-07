@@ -13,6 +13,8 @@ export interface ItemData {
   attachments?: Attachment[]; source?: 'telegram' | 'luma' | 'calendar'; vault?: string; place?: string;
   // Langganan berbayar di kartu akun: tagih tiap bulan (tanggal) atau tiap tahun (tanggal + bulan), harga dalam rupiah.
   billEvery?: 'monthly' | 'yearly'; billDay?: number; billMonth?: number; billPrice?: number;
+  // Gambar sampul acara dari kalender tersambung. Hanya dari CDN gambar Luma.
+  image?: string;
 }
 // Lampiran hanya menyimpan file_unique_id. file_id Telegram tetap di server (tabel telegram_files),
 // dan proksi media hanya melayani file yang tercatat milik pemilik yang sedang masuk.
@@ -82,6 +84,7 @@ export function clean(raw: Record<string, unknown>): ItemData | string {
   // Di mana kata sandinya disimpan (bukan kata sandinya), dan tempat acara dari undangan.
   if (item.kind === 'account' && ['google', 'apple', 'bitwarden', 'onepassword', 'samsung', 'browser', 'other'].includes(raw.vault as string)) item.vault = raw.vault as string;
   const place = str(raw.place, 160)?.trim(); if (place) item.place = place;
+  if (typeof raw.image === 'string' && raw.image.length <= 500 && /^https:\/\/images\.lumacdn\.com\/[\w\-./=,%]+$/.test(raw.image)) item.image = raw.image;
   if (typeof raw.snoozeUntil === 'number' && Number.isFinite(raw.snoozeUntil) && raw.snoozeUntil > 0) item.snoozeUntil = raw.snoozeUntil;
   return item;
 }

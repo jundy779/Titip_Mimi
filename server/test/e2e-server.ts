@@ -68,6 +68,10 @@ const pushSender: PushSender = { async send(sub, payload) { pushes.push({ endpoi
   // Link yang mengandung "uji" membalas satu acara yang baru lewat dan dua yang akan datang; selain itu halaman biasa.
   app.get(Calendars).fetcher = async url => {
     if (!url.includes('uji')) return { status: 200, text: '<!doctype html><title>Acara</title>' };
+    if (url.startsWith('https://luma.com/')) {
+      // Halaman acara tiruan dengan sampul di CDN gambar Luma (tes browser mencegatnya).
+      return { status: 200, text: `<html><head><meta property="og:image" content="https://images.lumacdn.com/event-social/uji/sosial.png"></head><body><script>{"cover_url":"https://images.lumacdn.com/event-covers/uji/${url.split('/').pop()}.png"}</script></body></html>` };
+    }
     if (url.startsWith('https://calendar.google.com/')) {
       // Google tiruan: kuliah tiap Senin 08.00 WIB dengan VTIMEZONE.
       return { status: 200, text: ['BEGIN:VCALENDAR', 'VERSION:2.0', 'X-WR-CALNAME:Kuliah Iqlima', 'BEGIN:VTIMEZONE', 'TZID:Asia/Jakarta', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',

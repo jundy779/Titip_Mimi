@@ -231,6 +231,14 @@ button.agenda-title {display:block;background:transparent;color:var(--mimi-on-su
 .planner-columns p { color: var(--mimi-on-surface-variant); max-width: 56ch; }
 .agenda-group h3 { color: var(--mimi-primary); margin: 0 0 1rem; font-size: 1rem; }
 .timeline .entry { margin-inline-start: .3rem; position: relative; border: 0; border-inline-start: 2px solid var(--line); padding: 0 0 1.25rem 1.2rem; }
+/* Sampul acara Luma di Agenda: kecil di kanan judul, lebih besar di detail. */
+.timeline .entry.has-cover { display:grid; grid-template-columns:minmax(0,1fr) 72px; column-gap:.9rem; align-items:start; }
+.timeline .entry.has-cover > * { grid-column:1; }
+.timeline .entry.has-cover > .entry-cover { grid-column:2; grid-row:1 / span 3; }
+.agenda-cover { display:block; object-fit:cover; border-radius:14px; background:var(--mimi-surface-container); }
+.entry-cover { width:72px; height:72px; margin-top:.2rem; }
+.detail-cover { width:160px; height:160px; margin:0 0 .75rem; }
+@media (max-width:600px) { .timeline .entry.has-cover { grid-template-columns:minmax(0,1fr) 56px; } .entry-cover { width:56px; height:56px; } }
 .timeline .entry:last-child { padding-bottom: .25rem; }
 .timeline .entry::before { content: ''; position: absolute; top: .38rem; left: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--mimi-primary); }
 .agenda-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }

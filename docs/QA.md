@@ -540,3 +540,10 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Hasil: server 108 tes (acara berulang Google dengan pengecualian dan zona Windows, dua penyedia dengan acara sama, batas 5 kalender, migrasi 12 dari data Luma lama, jam pengingat dan kalimatnya, push melewati jam tenang), web 57 tes, Flutter `luma_test.dart` di CI.
 - Dicek di Chrome (1400 px dan 400 px) terhadap server uji dengan Luma dan Google tiruan: dua kalender tersambung, panduan Google tampil, daftar tidak memuat link, acara Luma dan kuliah mingguan muncul di Agenda. Tidak ada error JavaScript.
 - Belum dicek dengan link Google, Outlook, dan Apple yang asli, dan notifikasi berseri di HP sungguhan.
+
+## 7 Desember 2026: sampul acara Luma
+
+- Dari web live (screenshot pengguna): acara Luma Iqlima sudah masuk Agenda dengan jam yang sama dengan luma.com, tapi tanpa gambar, dan judul panjang terpotong di tengah kata.
+- Sekarang: sampul acara diambil sekali dari halaman acaranya dan tampil kecil di kanan judul Agenda (web dan HP) serta lebih besar di detail. Judul panjang dipotong di batas kata dengan elipsis, judul lengkap ada di catatan. Acara dari Google, Outlook, dan Apple tidak lagi punya tombol "Kirim ke Google Kalender".
+- Hasil: server 110 tes (sampul diambil sekali, tidak menulis ulang agenda di putaran berikutnya, hanya CDN Luma, judul panjang), web 57 tes, Flutter `luma_test.dart` di CI. Dicek di Chrome (1400 px dan 400 px) dengan CDN Luma dicegat: dua sampul tampil di Agenda dan di detail, tidak ada error JavaScript.
+- Belum dicek dengan halaman acara Luma yang asli dari server live.

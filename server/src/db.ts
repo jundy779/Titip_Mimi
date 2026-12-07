@@ -266,6 +266,8 @@ const migrations: string[] = [
      SELECT 'luma-' || owner_id, owner_id, uid, client_id, hash, dismissed, start_at FROM luma_events;
    DROP TABLE luma_events;
    DROP TABLE luma_feeds;`,
+  // Gambar sampul acara Luma (dari halaman acaranya). NULL = belum dicari, '' = tidak ada.
+  `ALTER TABLE calendar_events ADD COLUMN image TEXT;`,
 ];
 
 export type Db = Database.Database;

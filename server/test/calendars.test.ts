@@ -9,7 +9,7 @@ import { createApp } from '../src/app';
 import { loadConfig } from '../src/config';
 import { openDatabase, Db } from '../src/db';
 import { GoogleVerifier } from '../src/google';
-import { Calendars, FeedFetch, normalizeFeedUrl, readFeed } from '../src/calendars';
+import { Calendars, coverOf, FeedFetch, normalizeFeedUrl, readFeed, shortTitle } from '../src/calendars';
 import { Push, PushSender } from '../src/push';
 import { leadText, occurrencesOf } from '../src/telegram/reminders';
 
@@ -98,6 +98,7 @@ test('sambungkan Luma: acara jadi agenda milik Iqlima saja, link tidak pernah di
   assert.equal(k.source, 'luma'); assert.equal(k.time, '2026-12-05T19:00', 'jam UTC diubah ke WIB');
   assert.equal(k.place, 'Kopi Senja, Depok');
   assert.match(k.note, /Link Luma: https:\/\/luma\.com\/ujiacara/);
+  assert.equal(k.note, 'Link Luma: https://luma.com/ujiacara\n\nSampai jumpa', 'baris berisi link dibuang utuh');
   assert.doesNotMatch(k.note, /belum pasti/, 'semua acara Luma bertanda TENTATIVE, jadi tidak ditulis belum pasti');
   assert.deepEqual(await fromCalendars(ctx.b), [], 'Jundy tidak ikut menerima');
   assert.deepEqual((await ctx.http.get('/v1/calendars').set(as(ctx.b))).body.feeds, []);
@@ -296,4 +297,34 @@ test('feed berformat Luma asli: jam UTC, baris terlipat, link di deskripsi, semu
   // TZID IANA tanpa VTIMEZONE memakai zona itu sendiri.
   const mks = readFeed(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:a', 'DTSTART;TZID=Asia/Makassar:20261205T190000', 'SUMMARY:Makassar', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'), 'Asia/Jakarta', NOW)!;
   assert.equal(mks.events[0].startAt, Date.parse('2026-12-05T19:00:00+08:00'));
+});
+
+test('sampul acara Luma diambil sekali dari halaman acaranya; judul panjang dipotong rapi', async () => {
+  const owner = ctx.ids['cred-a'];
+  const long = 'IDCloudHost National Youth Digitalk 2026 - Vibe Coding: Ketika Bahasa Manusia Menjadi Bahasa Pemrograman';
+  feeds[FEED_A] = { status: 200, text: ics([{ ...kelas, title: long }, { ...meetup, desc: 'Tanpa link' }]) };
+  feeds['https://luma.com/ujiacara'] = { status: 200, text: '<html><head><meta property="og:image" content="https://images.lumacdn.com/cdn-cgi/image/width=800/event-social/ab/sosial.png"></head><body><script>{"cover_url":"https://images.lumacdn.com/event-covers/ab/1234abcd-uji.png"}</script></body></html>' };
+  const { id } = await ctx.cal.connect(owner, FEED_A, NOW);
+  const mine = await fromCalendars(ctx.a);
+  const k = mine.find(i => i.title.startsWith('IDCloudHost'));
+  assert.equal(k.title, 'IDCloudHost National Youth Digitalk 2026 - Vibe Coding: Ketika Bahasa Manusia Menjadi Bahasa…');
+  assert.ok(k.note.startsWith(long), 'judul lengkap ada di catatan');
+  assert.equal(k.image, 'https://images.lumacdn.com/cdn-cgi/image/format=auto,fit=cover,dpr=2,quality=75,width=240,height=240/event-covers/ab/1234abcd-uji.png');
+  assert.equal(mine.find(i => i.title.startsWith('Meetup')).image, undefined, 'tanpa link acara, tanpa sampul');
+  // Putaran berikutnya tidak membuka halaman acara lagi dan tidak menulis ulang agenda.
+  fetched = [];
+  const seq = (ctx.db.prepare("SELECT value FROM counters WHERE name = 'seq'").get() as { value: number }).value;
+  await ctx.cal.refresh(owner, id, NOW + 31 * 60000);
+  assert.deepEqual(fetched, [FEED_A]);
+  assert.equal((ctx.db.prepare("SELECT value FROM counters WHERE name = 'seq'").get() as { value: number }).value, seq);
+  assert.equal((await fromCalendars(ctx.a)).find(i => i.clientId === k.clientId).image, k.image);
+});
+
+test('pembaca sampul: hanya CDN gambar Luma; judul pendek tidak diubah', () => {
+  assert.equal(coverOf('<meta property="og:image" content="https://images.lumacdn.com/cdn-cgi/image/width=800/event-social/x/y.png">'), 'https://images.lumacdn.com/cdn-cgi/image/width=800/event-social/x/y.png');
+  assert.equal(coverOf('<meta property="og:image" content="https://jahat.id/x.png">'), null);
+  assert.equal(coverOf('<meta property="og:image" content="https://images.lumacdn.com/x.png&quot; onerror=alert(1)">'), null);
+  assert.equal(coverOf('tidak ada gambar'), null);
+  assert.equal(shortTitle('Kelas Desain UI'), 'Kelas Desain UI');
+  assert.ok(shortTitle('a'.repeat(150)).length <= 100);
 });

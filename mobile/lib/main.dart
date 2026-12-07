@@ -664,6 +664,7 @@ class _RoomState extends ConsumerState<Room> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: spaced([
               JournalHeading(e.kind, JournalStyle.forKind(e.kind)),
+              if (coverImage(e, 160) case final cover?) Align(alignment: Alignment.centerLeft, child: cover),
               Text(e.title, style: text.headlineSmall),
               if (e.body.isNotEmpty && e.kind == 'Akun')
                 info(Icons.alternate_email, [SelectableText(e.body)])
@@ -780,6 +781,7 @@ class _RoomState extends ConsumerState<Room> {
               child: JournalStyle.forKind(e.kind).sticker(40),
             ),
       title: Text(e.title),
+      trailing: coverImage(e, 52),
       subtitle: Text(
         [
           e.kind,

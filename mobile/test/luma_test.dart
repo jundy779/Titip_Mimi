@@ -51,6 +51,12 @@ void main() {
     expect(lumaLabels([biasa]), isEmpty);
   });
 
+  test('sampul hanya dari CDN gambar Luma', () {
+    expect(coverImage(Entry(id: 'luma-sampul00001', kind: 'Agenda', title: 'A', extra: {'image': 'https://images.lumacdn.com/event-covers/ab/x.png'}), 52), isNotNull);
+    expect(coverImage(Entry(id: 'luma-sampul00002', kind: 'Agenda', title: 'A', extra: {'image': 'https://jahat.id/x.png'}), 52), isNull);
+    expect(coverImage(kelas, 52), isNull);
+  });
+
   test('jam acara ditulis sama dengan web', () {
     expect(eventWhen('2026-12-05T19:00'), 'Sabtu, 5 Des, 19.00');
     expect(eventWhen('2026-12-06T00:00', allDay: true), 'Minggu, 6 Des (seharian)');

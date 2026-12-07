@@ -129,7 +129,7 @@ export function readFeed(source: string, tz: string, now = Date.now(), repeatAhe
     const v = item.component;
     const ev: FeedEvent = {
       uid,
-      title: (text(v, 'summary') || 'Acara').replace(/\s+/g, ' ').slice(0, 100),
+      title: (text(v, 'summary') || 'Acara').replace(/\s+/g, ' ').slice(0, 300),
       startAt: null, endAt: null,
       status: text(v, 'status').toUpperCase() || undefined,
     };
@@ -188,11 +188,32 @@ export function readFeed(source: string, tz: string, now = Date.now(), repeatAhe
 }
 
 // Bentuk titipan agenda dari satu acara. Acara Luma memakai source "luma" (pengingat berseri mulai 28 jam sebelumnya).
+// Judul titipan paling panjang 100 karakter: dipotong di batas kata dengan elipsis; judul lengkap masuk catatan.
+export function shortTitle(title: string) {
+  if (title.length <= 100) return title;
+  const cut = title.slice(0, 99);
+  const space = cut.lastIndexOf(' ');
+  return (space > 60 ? cut.slice(0, space) : cut).replace(/[\s:,;.-]+$/, '') + '…';
+}
+
+// Sampul acara Luma dari halaman acaranya: gambar sampul asli (event-covers), atau gambar bagikan (og:image).
+// Dikecilkan lewat layanan gambar Luma supaya ringan di HP.
+export function coverOf(html: string): string | null {
+  const cover = /https:\/\/images\.lumacdn\.com\/(?:[\w-]+\/)*?(event-covers\/[\w-]+\/[\w-]+\.(?:png|jpe?g|webp|gif|avif))/i.exec(html);
+  if (cover) return 'https://images.lumacdn.com/cdn-cgi/image/format=auto,fit=cover,dpr=2,quality=75,width=240,height=240/' + cover[1];
+  const og = /<meta[^>]+property=["']og:image["'][^>]+content=["'](https:\/\/images\.lumacdn\.com\/[^"'<>\s]+)["']/i.exec(html)
+    || /<meta[^>]+content=["'](https:\/\/images\.lumacdn\.com\/[^"'<>\s]+)["'][^>]+property=["']og:image["']/i.exec(html);
+  const url = og?.[1].replace(/&amp;/g, '&');
+  return url && url.length <= 500 && /^https:\/\/images\.lumacdn\.com\/[\w\-./=,%]+$/.test(url) ? url : null;
+}
+
 export function agendaOf(ev: FeedEvent, kind: FeedKind, tz: string): Omit<ItemData, 'clientId' | 'done'> | null {
   // Feed pribadi Luma menandai semua acara STATUS:TENTATIVE, termasuk yang sudah pasti, jadi status itu tidak ditampilkan.
-  const rest = (ev.description || '').replace(ev.url || '\u0000', '').replace(/\n{3,}/g, '\n\n').trim();
-  const note = [ev.url && kind === 'luma' ? 'Link Luma: ' + ev.url : ev.url ? 'Link: ' + ev.url : '', rest.slice(0, 1200)].filter(Boolean).join('\n\n').slice(0, 2000);
-  const base = { kind: 'agenda' as const, title: ev.title, note, source: kind === 'luma' ? 'luma' as const : 'calendar' as const, icsId: ev.uid.slice(0, 300), ...(ev.place ? { place: ev.place } : {}) };
+  // Baris deskripsi yang memuat link acara dibuang utuh (link-nya sudah ditulis sendiri), supaya tidak tersisa kalimat menggantung.
+  const rest = (ev.description || '').split('\n').filter(line => !ev.url || !line.includes(ev.url)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const title = shortTitle(ev.title);
+  const note = [title !== ev.title ? ev.title : '', ev.url && kind === 'luma' ? 'Link Luma: ' + ev.url : ev.url ? 'Link: ' + ev.url : '', rest.slice(0, 1200)].filter(Boolean).join('\n\n').slice(0, 2000);
+  const base = { kind: 'agenda' as const, title, note, source: kind === 'luma' ? 'luma' as const : 'calendar' as const, icsId: ev.uid.slice(0, 300), ...(ev.place ? { place: ev.place } : {}) };
   if (ev.day) {
     const tomorrow = new Date(Date.parse(ev.day + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
     return { ...base, time: ev.day + 'T00:00', allDay: true, endDay: (ev.endDay || tomorrow).replaceAll('-', '') };
@@ -222,7 +243,7 @@ const clientIdOf = (feedId: string, kind: FeedKind, uid: string) => kind === 'lu
 const hashOf = (a: object) => createHash('sha256').update(JSON.stringify(a)).digest('hex').slice(0, 32);
 
 interface FeedRow { id: string; owner_id: string; kind: FeedKind; url: string; name: string; last_ok_at: number | null; last_try_at: number | null; last_error: string | null; created_at: number; summary: string }
-interface EventRow { uid: string; client_id: string; hash: string; dismissed: number; start_at: number }
+interface EventRow { uid: string; client_id: string; hash: string; dismissed: number; start_at: number; image: string | null }
 interface Seen { title: string; time: string; place?: string; allDay?: boolean }
 
 @Injectable()
@@ -294,6 +315,7 @@ export class Calendars implements OnModuleDestroy {
         this.db.prepare('UPDATE calendar_feeds SET last_ok_at = ?, last_error = NULL, summary = ?, name = ? WHERE id = ?')
           .run(now, summaryOf(parsed.events, f.kind, tz, now), parsed.name || f.name, f.id);
       })();
+      await this.covers(f, parsed.events, now);
     } catch (e) {
       const code = e instanceof FeedError ? e.code : 'unreachable';
       console.warn(JSON.stringify({ calendar: 'refresh', kind: f.kind, code }));
@@ -304,12 +326,16 @@ export class Calendars implements OnModuleDestroy {
 
   apply(f: FeedRow, events: FeedEvent[], uids: Set<string>, tz: string, now: number) {
     const owner = f.owner_id;
-    const known = new Map((this.db.prepare('SELECT uid, client_id, hash, dismissed, start_at FROM calendar_events WHERE feed_id = ?').all(f.id) as EventRow[]).map(r => [r.uid, r]));
+    const known = new Map((this.db.prepare('SELECT uid, client_id, hash, dismissed, start_at, image FROM calendar_events WHERE feed_id = ?').all(f.id) as EventRow[]).map(r => [r.uid, r]));
     // Acara yang sama di dua kalender tersambung (misalnya acara Luma juga ada di Google Kalender) hanya dibuat sekali.
     const elsewhere = this.db.prepare('SELECT 1 FROM calendar_events WHERE owner_id = ? AND uid = ? AND feed_id != ?');
     const wanted = events
       .filter(ev => ev.status !== 'CANCELLED')
-      .map(ev => ({ ev, item: agendaOf(ev, f.kind, tz) }))
+      .map(ev => {
+        const item = agendaOf(ev, f.kind, tz);
+        const image = known.get(ev.uid)?.image;
+        return { ev, item: item && image ? { ...item, image } : item };
+      })
       .filter((x): x is { ev: FeedEvent; item: NonNullable<ReturnType<typeof agendaOf>> } => !!x.item)
       .map(x => ({ ...x, startAt: toEpoch(x.item.time, tz) ?? 0 }))
       .filter(x => x.startAt >= now - PAST_MS && x.startAt <= now + AHEAD_MS)
@@ -351,6 +377,32 @@ export class Calendars implements OnModuleDestroy {
     })();
   }
 
+  // Sampul acara Luma: halaman acaranya dibuka sekali per acara (paling banyak 10 per putaran), hasilnya disimpan.
+  // Gagal atau tidak ada sampul tidak mengganggu agenda.
+  async covers(f: FeedRow, events: FeedEvent[], now: number) {
+    if (f.kind !== 'luma') return;
+    const pending = this.db.prepare('SELECT uid, client_id FROM calendar_events WHERE feed_id = ? AND image IS NULL AND dismissed = 0 AND start_at >= ? ORDER BY start_at LIMIT 10').all(f.id, now - PAST_MS) as { uid: string; client_id: string }[];
+    const byUid = new Map(events.map(ev => [ev.uid, ev]));
+    for (const row of pending) {
+      const page = byUid.get(row.uid)?.url;
+      let image = '';
+      if (page) {
+        try { image = coverOf(await this.download(page, 'luma')) || ''; } catch { image = ''; }
+      }
+      this.db.transaction(() => {
+        const still = this.db.prepare('UPDATE calendar_events SET image = ? WHERE feed_id = ? AND uid = ? AND image IS NULL').run(image, f.id, row.uid).changes;
+        const item = still && image ? this.items.get(f.owner_id, row.client_id) : undefined;
+        if (item) {
+          const { updatedAt, ...rest } = item;
+          this.items.put(f.owner_id, { ...rest, image }, now);
+          // Hash ikut diperbarui supaya putaran berikutnya tidak menulis ulang.
+          const fresh = agendaOf(byUid.get(row.uid)!, f.kind, this.zone(f.owner_id));
+          if (fresh) this.db.prepare('UPDATE calendar_events SET hash = ? WHERE feed_id = ? AND uid = ?').run(hashOf({ ...fresh, image }), f.id, row.uid);
+        }
+      })();
+    }
+  }
+
   async connect(owner: string, raw: unknown, now = Date.now()) {
     const recent = (this.attempts.get(owner) || []).filter(t => t > now - 60000);
     if (recent.length >= 5) throw tooMany();
@@ -375,6 +427,7 @@ export class Calendars implements OnModuleDestroy {
         .run(id, owner, target.kind, target.url, parsed.name, now, now, existing?.created_at ?? now, summaryOf(parsed.events, target.kind, tz, now));
       this.apply(this.feed(owner, id)!, parsed.events, parsed.uids, tz, now);
     })();
+    await this.covers(this.feed(owner, id)!, parsed.events, now);
     return this.describe(this.feed(owner, id)!, now);
   }
 

@@ -197,6 +197,13 @@ Array.from(el('quick-days').children).forEach((button,offset)=>{
     field.focus();
   };
 });
+// Sampul acara dari kalender tersambung (hanya CDN gambar Luma). Gagal dimuat: disembunyikan.
+function coverImage(item,size){
+  if(!/^https:\/\/images\.lumacdn\.com\//.test(item.image||''))return null;
+  const img=new Image(size,size);img.src=item.image;img.alt='';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';img.className='agenda-cover';
+  img.onerror=()=>img.remove();
+  return img;
+}
 function agendaList(target,rows){
   const now=new Date();
   const todayKey=localDay(now), tomorrowKey=localDay(dateOffset(1,now));
@@ -230,8 +237,11 @@ function agendaList(target,rows){
       const toggle=make('button',item.done?'Batalkan selesai':'Tandai selesai');
       toggle.onclick=()=>{if(setDone(item,!item.done))render()};
       const actions=make('div','');actions.className='agenda-actions';
-      actions.append(toggle,calendarButton(item));
-      article.append(make('small',time),open,actions);
+      // Acara dari Google, Outlook, atau Apple sudah ada di kalendernya, jadi tidak perlu dikirim ke Google lagi.
+      actions.append(toggle,...(item.source==='calendar'?[]:[calendarButton(item)]));
+      const cover=coverImage(item,72);
+      if(cover){article.classList.add('has-cover');cover.classList.add('entry-cover')}
+      article.append(make('small',time),open,actions,...(cover?[cover]:[]));
       section.append(article);
     }
     target.append(section);
@@ -462,6 +472,7 @@ function detail(x){
  const dlg=document.createElement('dialog');
  dlg.className='item-detail';dlg.dataset.kind=kindOf(x);
  const title=make('h2',x.title);
+ const cover=coverImage(x,160);if(cover){cover.classList.add('detail-cover');dlg.append(cover)}
  dlg.append(title);
  dlg.setAttribute('aria-label',x.title);
  if(kindOf(x)==='account'){dlg.append(make('p',x.identity),make('p','Cara masuk: '+x.method));if(x.vault&&vaults[x.vault])dlg.append(vaultLine(x.vault));const bill=billOf(x);if(bill)dlg.append(make('p','Langganan: '+billLine(bill)));accountActions(dlg,x)}
