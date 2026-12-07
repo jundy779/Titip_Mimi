@@ -193,11 +193,31 @@ void main() {
       expect(unlocks, 1);
     });
 
+    testWidgets('layar aman ikut Kunci aplikasi: menyala saat dibuka bila kunci aktif', (tester) async {
+      final sent = <Object?>[];
+      messenger.setMockMethodCallHandler(inboxChannel, (call) async {
+        if (call.method == 'secure') sent.add(call.arguments);
+        if (call.method == 'unlock') return true;
+        return null;
+      });
+      final prefs = await prefsWith(true);
+      await tester.pumpWidget(MaterialApp(home: LockGate(prefs: prefs, child: const Text('isi rahasia'))));
+      await tester.pumpAndSettle();
+      expect(sent, [true]);
+      sent.clear();
+      await prefs.setBool(lockKey, false);
+      await tester.pumpWidget(MaterialApp(home: LockGate(key: UniqueKey(), prefs: prefs, child: const Text('isi biasa'))));
+      await tester.pumpAndSettle();
+      expect(sent, [false], reason: 'tanpa kunci, screenshot tetap boleh');
+    });
+
     testWidgets('pengaturan: tanpa kunci layar HP ditolak; dengan kunci, harus berhasil buka dulu', (tester) async {
       var secure = false;
+      final screens = <Object?>[];
       messenger.setMockMethodCallHandler(inboxChannel, (call) async {
         if (call.method == 'lockAvailable') return secure;
         if (call.method == 'unlock') return true;
+        if (call.method == 'secure') screens.add(call.arguments);
         return null;
       });
       final prefs = await prefsWith(false);
@@ -211,6 +231,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(prefs.getBool(lockKey), isTrue);
       expect(find.textContaining('30 detik'), findsOneWidget);
+      expect(screens, [true], reason: 'layar aman menyala bersama kunci');
+      await tester.tap(find.text('Kunci aplikasi'));
+      await tester.pumpAndSettle();
+      expect(prefs.getBool(lockKey), isFalse);
+      expect(screens, [true, false], reason: 'mati bersama kunci');
     });
 
     testWidgets('di luar Android (kanal tidak ada) pemilik tidak terkurung', (tester) async {

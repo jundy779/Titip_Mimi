@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -159,10 +161,28 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     "lockAvailable" -> result.success((getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceSecure)
                     "unlock" -> unlock(result)
+                    // Kunci aplikasi menyala: layar tidak bisa di-screenshot atau direkam, dan isinya tidak
+                    // tampil di daftar aplikasi terbuka.
+                    "secure" -> {
+                        val on = call.arguments as? Boolean == true
+                        runOnUiThread { secure(on) }
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) { result.error("inbox", e.message, null) }
         }
+    }
+
+    private fun secure(on: Boolean) {
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    // Dipasang sebelum layar pertama, supaya cuplikan di daftar aplikasi terbuka sudah tertutup sejak awal.
+    // Aplikasi juga mengirim "secure" saat mulai, jadi ini hanya lapisan pertama.
+    override fun onCreate(savedInstanceState: Bundle?) {
+        secure(getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE).getBoolean("flutter.app_lock", false))
+        super.onCreate(savedInstanceState)
     }
 
     private fun unlock(result: MethodChannel.Result) {

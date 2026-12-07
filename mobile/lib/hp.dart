@@ -109,6 +109,18 @@ Future<({List<Map<String, dynamic>> added, String? problem})> uploadShared(MimiS
 
 /// Menutup aplikasi dengan sidik jari, wajah, atau kunci layar HP. Isi tetap terpasang di belakang,
 /// tapi tidak terlihat dan tidak bisa disentuh sampai dibuka.
+/// Layar aman: saat Kunci aplikasi menyala, Android menolak screenshot dan rekaman layar,
+/// dan cuplikan di daftar aplikasi terbuka jadi kosong. Di luar Android tidak melakukan apa-apa.
+Future<void> setSecureScreen(bool on, [MethodChannel channel = inboxChannel]) async {
+  try {
+    await channel.invokeMethod<bool>('secure', on);
+  } on PlatformException {
+    // HP menolak: kunci tetap jalan, hanya screenshot yang tidak dicegah.
+  } on MissingPluginException {
+    // Bukan Android.
+  }
+}
+
 class LockGate extends StatefulWidget {
   const LockGate({super.key, required this.prefs, required this.child, this.channel = inboxChannel, this.clock});
   final SharedPreferences prefs;
@@ -130,6 +142,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(setSecureScreen(widget.prefs.getBool(lockKey) == true, widget.channel));
     if (locked) WidgetsBinding.instance.addPostFrameCallback((_) => unlock());
   }
 
@@ -238,10 +251,11 @@ class _LockSettingsState extends State<LockSettings> {
         }
       }
       await widget.prefs.setBool(lockKey, enable);
+      await setSecureScreen(enable, widget.channel);
       setState(() {
         busy = false;
         on = enable;
-        note = enable ? 'Terkunci tiap aplikasi ditinggal lebih dari 30 detik ♡' : '';
+        note = enable ? 'Terkunci tiap aplikasi ditinggal lebih dari 30 detik, dan layarnya tidak bisa di-screenshot ♡' : '';
       });
     } on PlatformException {
       setState(() { busy = false; note = 'Kunci aplikasi belum bisa dipakai di HP ini.'; });
@@ -254,7 +268,7 @@ class _LockSettingsState extends State<LockSettings> {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SwitchListTile(
           title: const Text('Kunci aplikasi'),
-          subtitle: const Text('Minta sidik jari, wajah, atau kunci layar HP saat Titip Mimi dibuka. Kartu akun dan petunjuk sandimu jadi lebih aman.'),
+          subtitle: const Text('Minta sidik jari, wajah, atau kunci layar HP saat Titip Mimi dibuka. Selama menyala, layar tidak bisa di-screenshot atau direkam, dan isinya tersembunyi di daftar aplikasi terbuka.'),
           value: on,
           onChanged: busy ? null : change,
         ),

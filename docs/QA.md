@@ -554,3 +554,10 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Sekarang: Luma diambil di latar tiap 5 menit, kalender lain tiap 15 menit. Selama web atau aplikasi HP terbuka, sebelum tiap sinkron (tiap menit dan saat dibuka kembali) server diminta mengecek kalender yang terakhir dicek lebih dari 2 menit lalu, jadi acara baru masuk dalam 1 sampai 3 menit tanpa tombol.
 - Luma tidak punya pemberitahuan langsung untuk peserta, jadi "seketika" tidak mungkin; batasnya sekitar 2 menit saat dibuka dan 5 menit saat ditutup.
 - Hasil: server 111 tes (jadwal 5 dan 15 menit, refresh-stale untuk pemilik sendiri saja, batas 2 menit).
+
+## 7 Desember 2026: layar aman saat Kunci aplikasi menyala
+
+- Kunci aplikasi menyala (Profil > Kunci aplikasi): Android memasang FLAG_SECURE, jadi screenshot dan rekaman layar ditolak dan cuplikan di daftar aplikasi terbuka kosong. Kunci mati: screenshot boleh lagi.
+- Dipasang dua kali: di `MainActivity.onCreate` dari prefs (sebelum layar pertama) dan dari Flutter saat `LockGate` mulai serta saat sakelar diubah.
+- Hasil: Flutter `hp_test.dart` (layar aman ikut kunci saat dibuka, menyala dan mati bersama sakelar) di CI.
+- Belum dicek di HP sungguhan: screenshot ditolak dan cuplikan daftar aplikasi kosong. iOS tidak terdampak (Kunci aplikasi hanya Android).
