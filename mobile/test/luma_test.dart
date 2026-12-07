@@ -23,7 +23,7 @@ void main() {
     final times = reminderTimes([kelas, biasa], defaultCare, noQuiet, now);
     expect(times['luma:luma-abc123def456:eve'], DateTime(2026, 12, 4, 19));
     expect(times['luma:luma-abc123def456:2h'], DateTime(2026, 12, 5, 17));
-    expect(times.containsKey('luma-abc123def456'), isFalse, 'tidak pas jam mulai');
+    expect(times.containsKey('luma-abc123def456'), isFalse, reason: 'tidak pas jam mulai');
     expect(times['agenda-biasa-01'], DateTime(2026, 12, 5, 19));
     // Lewat tengah malam: malam sebelumnya tetap lebih dulu dari 2 jam sebelum mulai.
     final malam = Entry(id: 'luma-malam000001', kind: 'Agenda', title: 'Nobar', time: DateTime(2026, 12, 5, 0, 30), extra: {'source': 'luma'});
@@ -85,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls.where((c) => c.$1 == '/v1/luma/connect').last.$2, {'url': 'webcal://api.lu.ma/ics/get?token=rahasia-uji'});
     expect(find.textContaining('2 acara mendatang · dicek barusan'), findsOneWidget);
-    expect(find.textContaining('rahasia-uji'), findsNothing, 'kolom link dikosongkan setelah tersambung');
-    expect(calls.any((c) => c.$1 == '/v1/sync'), isTrue, 'agenda baru langsung ditarik');
+    expect(find.textContaining('rahasia-uji'), findsNothing, reason: 'kolom link dikosongkan setelah tersambung');
+    expect(calls.any((c) => c.$1 == '/v1/sync'), isTrue, reason: 'agenda baru langsung ditarik');
   });
 }
