@@ -99,12 +99,22 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
     if (changed) setItems(next.filter(item => !removed.has(item.clientId)));
   }
 
+  // Kalender tersambung (Luma, Google, dan lain-lain): selama web terbuka, minta server mengecek yang sudah
+  // lebih dari 2 menit, tepat sebelum menarik titipan, supaya acara yang baru didaftar langsung muncul.
+  let calendarPoke = 0;
+  async function pokeCalendars() {
+    if (Date.now() - calendarPoke < 2 * 60000) return;
+    calendarPoke = Date.now();
+    try { await api('/v1/calendars/refresh-stale', {}); } catch (error) { if (error.status === 401) throw error; }
+  }
+
   async function sync() {
     if (!ready()) return;
     if (running) { again = true; return running; }
     running = (async () => {
       setStatus('Menyinkronkan…');
       try {
+        await pokeCalendars();
         do {
           again = false;
           const dirty = new Set(state.dirty);

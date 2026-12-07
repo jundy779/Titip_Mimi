@@ -547,3 +547,10 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Sekarang: sampul acara diambil sekali dari halaman acaranya dan tampil kecil di kanan judul Agenda (web dan HP) serta lebih besar di detail. Judul panjang dipotong di batas kata dengan elipsis, judul lengkap ada di catatan. Acara dari Google, Outlook, dan Apple tidak lagi punya tombol "Kirim ke Google Kalender".
 - Hasil: server 110 tes (sampul diambil sekali, tidak menulis ulang agenda di putaran berikutnya, hanya CDN Luma, judul panjang), web 57 tes, Flutter `luma_test.dart` di CI. Dicek di Chrome (1400 px dan 400 px) dengan CDN Luma dicegat: dua sampul tampil di Agenda dan di detail, tidak ada error JavaScript.
 - Belum dicek dengan halaman acara Luma yang asli dari server live.
+
+## 7 Desember 2026: acara kalender lebih cepat masuk
+
+- Laporan pengguna: acara Luma baru muncul setelah menekan Cek sekarang. Penyebab: server hanya mengambil tiap 30 menit.
+- Sekarang: Luma diambil di latar tiap 5 menit, kalender lain tiap 15 menit. Selama web atau aplikasi HP terbuka, sebelum tiap sinkron (tiap menit dan saat dibuka kembali) server diminta mengecek kalender yang terakhir dicek lebih dari 2 menit lalu, jadi acara baru masuk dalam 1 sampai 3 menit tanpa tombol.
+- Luma tidak punya pemberitahuan langsung untuk peserta, jadi "seketika" tidak mungkin; batasnya sekitar 2 menit saat dibuka dan 5 menit saat ditutup.
+- Hasil: server 111 tes (jadwal 5 dan 15 menit, refresh-stale untuk pemilik sendiri saja, batas 2 menit).

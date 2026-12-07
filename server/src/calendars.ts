@@ -13,7 +13,10 @@ import { AuthGuard, AuthedRequest, tooMany } from './auth';
 import { ItemData, Items } from './items';
 import { stamp, toEpoch, validZone, wallNow } from './telegram/time';
 
-export const FEED_EVERY_MS = 30 * 60000;
+// Seberapa sering tiap kalender diambil di latar: Luma 5 menit (pendaftaran acara cepat berubah), lainnya 15 menit.
+// Selama web atau aplikasi HP terbuka, kalender juga dicek paling lama tiap 2 menit lewat refresh-stale.
+export const FEED_EVERY_MS: Record<'luma' | 'other', number> = { luma: 5 * 60000, other: 15 * 60000 };
+export const OPEN_GAP_MS = 2 * 60000;
 const MAX_REDIRECTS = 3;
 const MAX_FEEDS = 5;
 const MAX_EVENTS = 300;
@@ -458,12 +461,22 @@ export class Calendars implements OnModuleDestroy {
   }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
 
-  // Satu per satu supaya penyedia tidak dibanjiri; tiap link paling sering 30 menit sekali.
+  // Web atau aplikasi HP sedang dibuka: kalender pemilik yang terakhir dicek lebih dari 2 menit lalu diambil sekarang,
+  // supaya acara yang baru didaftar langsung masuk Agenda pada sinkron berikutnya.
+  async refreshStale(owner: string, now = Date.now()) {
+    const stale = this.db.prepare('SELECT id FROM calendar_feeds WHERE owner_id = ? AND (last_try_at IS NULL OR last_try_at <= ?) ORDER BY last_try_at LIMIT 5').all(owner, now - OPEN_GAP_MS) as { id: string }[];
+    for (const f of stale) await this.refresh(owner, f.id, now);
+    return { refreshed: stale.length };
+  }
+
+  // Satu per satu supaya penyedia tidak dibanjiri; Luma paling sering 5 menit sekali, lainnya 15 menit.
   async tick(now = Date.now()) {
     if (this.running) return 0;
     this.running = true;
     try {
-      const due = this.db.prepare('SELECT owner_id, id FROM calendar_feeds WHERE last_try_at IS NULL OR last_try_at <= ? ORDER BY last_try_at LIMIT 20').all(now - FEED_EVERY_MS) as { owner_id: string; id: string }[];
+      const due = this.db.prepare(`SELECT owner_id, id FROM calendar_feeds
+        WHERE last_try_at IS NULL OR last_try_at <= CASE kind WHEN 'luma' THEN ? ELSE ? END ORDER BY last_try_at LIMIT 20`)
+        .all(now - FEED_EVERY_MS.luma, now - FEED_EVERY_MS.other) as { owner_id: string; id: string }[];
       for (const f of due) await this.refresh(f.owner_id, f.id, now);
       return due.length;
     } finally { this.running = false; }
@@ -481,6 +494,11 @@ export class CalendarsController {
   @Post('connect')
   @HttpCode(200)
   connect(@Req() req: AuthedRequest, @Body() body: { url?: unknown }) { return this.calendars.connect(req.user.id, body?.url); }
+
+  // Dipanggil web dan HP sebelum sinkron titipan. Murah bila semua kalender baru saja dicek.
+  @Post('refresh-stale')
+  @HttpCode(200)
+  refreshStale(@Req() req: AuthedRequest) { return this.calendars.refreshStale(req.user.id); }
 
   @Post(':id/refresh')
   @HttpCode(200)

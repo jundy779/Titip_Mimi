@@ -246,12 +246,13 @@ Aturan gabung: daftar (`mimi-wins-v1` per `at|kind|ref`, `mimi-lega-v1` per `at`
 
 ## Kalender tersambung (Luma, Google Kalender, Outlook, Kalender Apple)
 
-Iqlima menempel link iCal rahasia sekali (paling banyak 5 kalender). Server mengenali penyedia dari domainnya, mengambil tiap 30 menit, dan menjadikan acaranya agenda biasa (`kind: "agenda"`, `icsId` = UID acara, `place`, catatan berisi deskripsi dan link). Acara Luma memakai `source: "luma"`, kalender lain `source: "calendar"`. Web dan HP menerimanya lewat `POST /v1/sync` seperti titipan lain.
+Iqlima menempel link iCal rahasia sekali (paling banyak 5 kalender). Server mengenali penyedia dari domainnya, mengambil di latar tiap 5 menit untuk Luma dan 15 menit untuk lainnya, ditambah tiap 2 menit selama web atau aplikasi HP terbuka (`refresh-stale`), dan menjadikan acaranya agenda biasa (`kind: "agenda"`, `icsId` = UID acara, `place`, catatan berisi deskripsi dan link). Acara Luma memakai `source: "luma"`, kalender lain `source: "calendar"`. Web dan HP menerimanya lewat `POST /v1/sync` seperti titipan lain.
 
 | Aksi | Request | Response |
 | --- | --- | --- |
 | Daftar | `GET /v1/calendars` | `{ "feeds": [{ "id": "a1b2c3", "kind": "google", "provider": "Google Kalender", "name": "Kuliah Iqlima", "host": "calendar.google.com", "lastOkAt": 1796609872705, "lastTryAt": 1796609872705, "error": null, "message": "", "upcoming": 9, "events": [{ "title": "Kuliah Statistika", "time": "2026-12-07T08:00", "place": "Gedung C", "past": false }] }] }` |
 | Sambungkan | `POST /v1/calendars/connect` `{ "url": "webcal://…" }` | Satu kalender seperti di atas. Feed langsung diambil; gagal berarti link tidak disimpan. Link yang sama menyegarkan kalender yang sudah ada. |
+| Cek yang lama | `POST /v1/calendars/refresh-stale` `{}` | `{ "refreshed": 1 }`. Mengambil kalender pemilik yang terakhir dicek lebih dari 2 menit lalu (paling banyak 5). Web dan HP memanggilnya sebelum sinkron titipan, paling sering tiap 2 menit. |
 | Cek sekarang | `POST /v1/calendars/:id/refresh` `{}` | Satu kalender. Paling sering sekali per menit (429 `too_many`). 404 bila bukan milik pemilik sesi. |
 | Putuskan | `POST /v1/calendars/:id/disconnect` `{}` | `{ "feeds": [...] }`. Agenda dari kalender itu yang belum lewat dan belum selesai ikut dihapus. |
 

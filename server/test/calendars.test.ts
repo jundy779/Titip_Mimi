@@ -202,17 +202,37 @@ test('kalender gagal sementara: agenda tetap, status menjelaskan, cek sekarang d
   assert.equal((await ctx.http.post(`/v1/calendars/${id}/refresh`).set(as(ctx.a))).status, 429);
 });
 
-test('penjadwal: tiap link paling sering 30 menit sekali', async () => {
+test('penjadwal: Luma tiap 5 menit, kalender lain tiap 15 menit; pemilik lain tidak ikut', async () => {
   feeds[FEED_A] = { status: 200, text: ics([kelas]) };
   feeds[FEED_B] = { status: 200, text: ics([meetup]) };
+  feeds[GCAL] = { status: 200, text: ics([{ uid: 'rapat@google.com', title: 'Rapat organisasi', start: wib('15:00', '2026-12-03') }]) };
   await ctx.cal.connect(ctx.ids['cred-a'], FEED_A, NOW);
+  await ctx.cal.connect(ctx.ids['cred-a'], GCAL, NOW);
   await ctx.cal.connect(ctx.ids['cred-b'], FEED_B, NOW);
   fetched = [];
-  assert.equal(await ctx.cal.tick(NOW + 10 * 60000), 0);
-  assert.equal(await ctx.cal.tick(NOW + 31 * 60000), 2);
+  assert.equal(await ctx.cal.tick(NOW + 4 * 60000), 0);
+  assert.equal(await ctx.cal.tick(NOW + 6 * 60000), 2, 'dua link Luma');
   assert.deepEqual(fetched.sort(), [FEED_A, FEED_B].sort());
-  assert.deepEqual((await fromCalendars(ctx.a)).map(i => i.title), ['Kelas Desain UI']);
+  fetched = [];
+  assert.equal(await ctx.cal.tick(NOW + 16 * 60000), 3, 'Luma lagi, Google mulai');
+  assert.ok(fetched.includes(GCAL));
   assert.deepEqual((await fromCalendars(ctx.b)).map(i => i.title), ['Meetup Flutter Jakarta']);
+});
+
+test('saat web atau HP dibuka: acara Luma yang baru didaftar langsung masuk, paling sering tiap 2 menit', async () => {
+  const owner = ctx.ids['cred-a'];
+  feeds[FEED_A] = { status: 200, text: ics([later(kelas, 3)]) };
+  await ctx.cal.connect(owner, FEED_A);
+  // Iqlima mendaftar acara baru di Luma.
+  feeds[FEED_A] = { status: 200, text: ics([later(kelas, 3), later(meetup, 4)]) };
+  fetched = [];
+  assert.equal((await ctx.http.post('/v1/calendars/refresh-stale').set(as(ctx.a))).body.refreshed, 0, 'baru dicek, belum diambil lagi');
+  ctx.db.prepare('UPDATE calendar_feeds SET last_try_at = ?').run(Date.now() - 3 * 60000);
+  assert.equal((await ctx.http.post('/v1/calendars/refresh-stale').set(as(ctx.a))).body.refreshed, 1);
+  assert.deepEqual((await fromCalendars(ctx.a)).map(i => i.title).sort(), ['Kelas Desain UI', 'Meetup Flutter Jakarta']);
+  assert.equal(fetched[0], FEED_A, 'feed diambil; halaman acara baru dibuka untuk sampul');
+  assert.equal((await ctx.http.post('/v1/calendars/refresh-stale').set(as(ctx.b))).body.refreshed, 0, 'Jundy tidak memicu kalender Iqlima');
+  assert.equal((await ctx.http.post('/v1/calendars/refresh-stale').set('X-Mimi', '1')).status, 401);
 });
 
 test('putuskan: link dihapus, agenda yang belum lewat ikut dihapus; jalur /v1/luma lama tetap jalan', async () => {

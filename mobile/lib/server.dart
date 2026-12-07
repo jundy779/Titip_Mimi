@@ -375,10 +375,25 @@ class MimiSync extends ChangeNotifier {
     return run.whenComplete(() => _running = null);
   }
 
+  // Kalender tersambung: selama aplikasi terbuka, minta server mengecek yang sudah lebih dari 2 menit,
+  // tepat sebelum menarik titipan, supaya acara Luma yang baru didaftar langsung muncul.
+  int _calendarPoke = 0;
+  Future<void> _pokeCalendars() async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _calendarPoke < 2 * 60000) return;
+    _calendarPoke = now;
+    try {
+      await _call('/v1/calendars/refresh-stale', {});
+    } on ApiError catch (e) {
+      if (e.status == 401) rethrow;
+    }
+  }
+
   Future<void> _syncLoop() async {
     status = 'Menyinkronkan…';
     notifyListeners();
     try {
+      await _pokeCalendars();
       do {
         _again = false;
         final changes = [

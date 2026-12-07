@@ -25,7 +25,7 @@ async function main() {
   await app.get(TelegramService).boot();
   // Notifikasi walau web ditutup: jalan untuk siapa pun yang mendaftarkan perangkat di Profil.
   app.get(Push).start(config.push.everyMs);
-  // Kalender tersambung: tiap menit dicek link mana yang sudah 30 menit belum diambil.
+  // Kalender tersambung: tiap menit dicek link mana yang sudah waktunya diambil (Luma 5 menit, lainnya 15 menit).
   app.get(Calendars).start(60000);
   const rt = app.get(TelegramRuntime);
   // Backup harian: di disk server, dan terenkripsi ke Telegram bila BACKUP_PASSPHRASE diisi.
