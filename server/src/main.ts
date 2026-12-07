@@ -5,6 +5,7 @@ import { openDatabase } from './db';
 import { OAuthGoogleVerifier } from './google';
 import { createApp } from './app';
 import { Push } from './push';
+import { Luma } from './luma';
 import { HttpTelegramApi } from './telegram/api';
 import { TelegramRuntime } from './telegram/runtime';
 import { TelegramService } from './telegram/service';
@@ -24,6 +25,8 @@ async function main() {
   await app.get(TelegramService).boot();
   // Notifikasi walau web ditutup: jalan untuk siapa pun yang mendaftarkan perangkat di Profil.
   app.get(Push).start(config.push.everyMs);
+  // Acara Luma: tiap menit dicek link mana yang sudah 30 menit belum diambil.
+  app.get(Luma).start(60000);
   const rt = app.get(TelegramRuntime);
   // Backup harian: di disk server, dan terenkripsi ke Telegram bila BACKUP_PASSPHRASE diisi.
   const b = config.backup;

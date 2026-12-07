@@ -4,7 +4,7 @@ import { ItemData, Items } from '../items';
 import { TelegramError } from './api';
 import { TelegramRuntime } from './runtime';
 import { TelegramBot } from './bot';
-import { humanTime, inQuiet, quietEnds, toEpoch, wallNow } from './time';
+import { humanTime, inQuiet, parseLocal, quietEnds, stamp, toEpoch, wallNow } from './time';
 import { billsDue, billStillDue, billText } from '../bills';
 import { reminderVia } from '../reminder-via';
 
@@ -23,6 +23,29 @@ export function occurrenceOf(item: Pick<ItemData, 'time' | 'snoozeUntil'>, tz: s
   const snooze = item.snoozeUntil && item.snoozeUntil > at ? item.snoozeUntil : 0;
   return { key: `${item.time}|${snooze}`, dueAt: snooze || at };
 }
+
+// Acara Luma tidak diingatkan pas mulai, tapi malam sebelumnya jam 19.00 dan 2 jam sebelum mulai
+// (persiapan dan perjalanan). Acara seharian hanya malam sebelumnya. Tunda tetap jadi kejadian sendiri.
+export const LUMA_EVE_MINUTE = 19 * 60;
+export const LUMA_BEFORE_MS = 2 * 3600000;
+export type Lead = 'eve' | '2h' | 'snooze' | 'due';
+export function occurrencesOf(item: Pick<ItemData, 'time' | 'snoozeUntil' | 'source' | 'allDay'>, tz: string): { key: string; dueAt: number; lead: Lead }[] {
+  if (item.source !== 'luma') {
+    const occ = occurrenceOf(item, tz);
+    return occ ? [{ ...occ, lead: item.snoozeUntil && occ.dueAt === item.snoozeUntil ? 'snooze' : 'due' }] : [];
+  }
+  const start = toEpoch(item.time, tz), wall = parseLocal(item.time);
+  if (start == null || !wall) return [];
+  const out: { key: string; dueAt: number; lead: Lead }[] = [];
+  const before = item.allDay ? null : start - LUMA_BEFORE_MS;
+  const eve = toEpoch(stamp(new Date(wall.getFullYear(), wall.getMonth(), wall.getDate() - 1, LUMA_EVE_MINUTE / 60, 0)), tz);
+  if (eve != null && (before == null || eve < before)) out.push({ key: `${item.time}|eve`, dueAt: eve, lead: 'eve' });
+  if (before != null) out.push({ key: `${item.time}|2h`, dueAt: before, lead: '2h' });
+  if (item.snoozeUntil && item.snoozeUntil < start + 3600000) out.push({ key: `${item.time}|s${item.snoozeUntil}`, dueAt: item.snoozeUntil, lead: 'snooze' });
+  return out;
+}
+export const leadText = (lead: Lead | undefined) =>
+  lead === 'eve' ? 'Besok ada acara, jangan lupa ya ♡' : lead === '2h' ? 'Dua jam lagi acaranya mulai, siap-siap ya ♡' : 'Mimi mau ingetin ♡';
 
 interface Claimed { owner_id: string; client_id: string; occurrence: string; attempts: number }
 
@@ -71,9 +94,10 @@ export class Reminders implements OnModuleDestroy {
       for (const r of rows) {
         const item = JSON.parse(r.data) as ItemData;
         if (item.done || !item.time) continue;
-        const occ = occurrenceOf(item, r.timezone);
-        if (!occ || occ.dueAt > now || occ.dueAt < now - CATCH_UP_MS) continue;
-        queued += insert.run(r.owner_id, r.client_id, occ.key, occ.dueAt).changes;
+        for (const occ of occurrencesOf(item, r.timezone)) {
+          if (occ.dueAt > now || occ.dueAt < now - CATCH_UP_MS) continue;
+          queued += insert.run(r.owner_id, r.client_id, occ.key, occ.dueAt).changes;
+        }
       }
     })();
     return queued;
@@ -94,8 +118,8 @@ export class Reminders implements OnModuleDestroy {
       const user = this.db.prepare('SELECT timezone, quiet_start, quiet_end FROM users WHERE id = ?').get(c.owner_id) as { timezone: string; quiet_start: number | null; quiet_end: number | null } | undefined;
       const item = this.items.get(c.owner_id, c.client_id);
       const bill = c.occurrence.startsWith('bill|');
-      const occ = item && user && !bill ? occurrenceOf(item, user.timezone) : null;
-      const valid = bill ? billStillDue(item, c.occurrence.slice(5)) : !!item && !item.done && item.kind === 'agenda' && occ?.key === c.occurrence;
+      const occ = item && user && !bill ? occurrencesOf(item, user.timezone).find(o => o.key === c.occurrence) : undefined;
+      const valid = bill ? billStillDue(item, c.occurrence.slice(5)) : !!item && !item.done && item.kind === 'agenda' && !!occ;
       // "HP dan browser saja": pengingat agenda dan tagihan tidak dikirim lewat Telegram.
       const care = this.db.prepare('SELECT data FROM care_settings WHERE owner_id = ?').get(c.owner_id) as { data: string } | undefined;
       const hpOnly = reminderVia(care ? JSON.parse(care.data) : null) === 'hp';
@@ -108,7 +132,7 @@ export class Reminders implements OnModuleDestroy {
       try {
         const messageId = bill
           ? (await this.api!.call<{ message_id?: number }>('sendMessage', { chat_id: link.chat_id, text: 'Tagihan langganan\n' + billText(item, Number(c.occurrence.split('|')[2])) }))?.message_id ?? null
-          : await this.send(c.owner_id, link.chat_id, item);
+          : await this.send(c.owner_id, link.chat_id, item, occ?.lead);
         set(c, "status = 'sent', sent_at = ?, message_id = ?, error = ''", now, messageId); tally.sent++;
       } catch (error) {
         const e = error instanceof TelegramError ? error : new TelegramError(0, 'unknown');
@@ -125,10 +149,11 @@ export class Reminders implements OnModuleDestroy {
   }
 
   // Satu panggilan API per pengingat (atomik): lampiran pertama ikut sebagai foto/video/dokumen.
-  private async send(owner: string, chat: number, item: ItemData): Promise<number | null> {
-    const text = ['Mimi mau ingetin ♡', item.title, humanTime(item.time), item.note ? '\n' + item.note.slice(0, 500) : ''].filter(Boolean).join('\n');
+  private async send(owner: string, chat: number, item: ItemData, lead?: Lead): Promise<number | null> {
+    const where = item.place ? 'Tempat: ' + item.place : '';
+    const text = [leadText(lead), item.title, humanTime(item.time), where, item.note ? '\n' + item.note.slice(0, 500) : ''].filter(Boolean).join('\n');
     const rows = [
-      [{ text: 'Sudah selesai', callback_data: 'd:' + item.clientId }],
+      [{ text: item.source === 'luma' ? 'Tidak usah ingetin lagi' : 'Sudah selesai', callback_data: 'd:' + item.clientId }],
       [{ text: 'Tunda 10 menit', callback_data: `s:${item.clientId}:10` }, { text: 'Tunda 1 jam', callback_data: `s:${item.clientId}:60` }],
       ...((item.attachments?.length || 0) > 1 ? [[{ text: `Semua lampiran (${item.attachments!.length})`, callback_data: 'f:' + item.clientId }]] : []),
     ];

@@ -518,3 +518,11 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Dicek di Chrome terhadap server uji dengan Telegram tiruan tertaut: pilihan muncul di Profil > Pengingat dan jam tenang (1400 px dan 400 px), memilih Telegram saja tersimpan di server, sesi lain akun yang sama langsung menampilkan pilihan itu. Tidak ada error JavaScript.
 - Perbaikan tes: dua tes server (kabar laporkan perangkat, kapsul waktu) gagal bila dijalankan antara 22.00 dan 06.00 WIB karena jam tenang bawaan ikut menahan kabar Telegram. Tes kini mematikan jam tenang lebih dulu.
 - Belum dicek di HP sungguhan: alarm agenda benar-benar berhenti setelah memilih Telegram saja.
+
+## 7 Desember 2026: acara Luma masuk Agenda
+
+- Profil > Acara Luma (web dan HP): tempel link kalender pribadi dari Luma sekali. Server mengecek tiap 30 menit, acara yang didaftar jadi Agenda lengkap dengan tempat dan link Luma. Pengingat: malam sebelumnya 19.00 dan 2 jam sebelum mulai, lewat saluran yang dipilih.
+- Link disimpan hanya di server, tidak dikirim balik, tidak masuk log. Hanya domain Luma yang dibuka, termasuk saat dialihkan.
+- Hasil: server 105 tes (dua pemilik, link ditolak, pengalihan ke luar Luma, perubahan jam, acara hilang, agenda dihapus tidak muncul lagi, Luma error, jadwal 30 menit, putuskan, jam pengingat), web 55 tes, Flutter `luma_test.dart` di CI.
+- Dicek di Chrome terhadap server uji dengan Luma tiruan (1400 px dan 400 px): link halaman acara ditolak dengan pesan jelas, link kalender tersambung, kolom link dikosongkan, status tidak memuat link, dua acara muncul di Agenda. Tidak ada error JavaScript.
+- Belum dicek: link pribadi Luma yang asli (bentuk feed-nya belum pernah dilihat langsung), dan notifikasi Luma di HP sungguhan.

@@ -73,6 +73,10 @@ import UserNotifications
     if let care = careText[careKind] {
       content.title = care.0
       content.body = care.1
+    } else if id.hasPrefix("luma:") {
+      // Acara Luma: malam sebelumnya dan 2 jam sebelum mulai.
+      content.title = id.hasSuffix(":eve") ? "Besok ada acara, jangan lupa ya ♡" : "Dua jam lagi acaranya mulai ♡"
+      content.body = "Ketuk untuk melihat acaranya di Agenda."
     } else {
       content.title = id == testID ? "Tes pengingat Mimi" : "Mimi mau ingetin ♡"
       content.body = "Ketuk untuk membuka Agenda."

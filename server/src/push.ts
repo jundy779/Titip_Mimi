@@ -12,7 +12,7 @@ import { DB, Db } from './db';
 import { ItemData, Items } from './items';
 import { TelegramBot } from './telegram/bot';
 import { humanTime, inQuiet, quietEnds, wallNow } from './telegram/time';
-import { occurrenceOf } from './telegram/reminders';
+import { leadText, occurrencesOf } from './telegram/reminders';
 import { ReminderVia, reminderVia, VIAS } from './reminder-via';
 import { billsDue, billStillDue, billText } from './bills';
 
@@ -195,7 +195,7 @@ export class Push implements OnModuleDestroy {
     if (action === 'snooze') {
       const tz = this.zone(t.o);
       // Hanya kejadian yang sedang diingatkan yang boleh ditunda; jadwal yang sudah diubah tidak tersentuh.
-      if (item.done || occurrenceOf(item, tz)?.key !== t.k) return { ok: true, message: 'Jadwalnya sudah berubah.' };
+      if (item.done || !occurrencesOf(item, tz).some(o => o.key === t.k)) return { ok: true, message: 'Jadwalnya sudah berubah.' };
       const { updatedAt, ...rest } = item;
       this.items.put(t.o, { ...rest, snoozeUntil: now + 10 * 60000 }, now);
       return { ok: true, message: 'Oke, Mimi ingetin lagi 10 menit lagi ♡' };
@@ -233,9 +233,10 @@ export class Push implements OnModuleDestroy {
       for (const r of agenda) {
         const item = JSON.parse(r.data) as ItemData;
         if (item.done || !item.time) continue;
-        const occ = occurrenceOf(item, r.timezone);
-        if (!occ || occ.dueAt > now || occ.dueAt < now - CATCH_UP_MS) continue;
-        queued += insert.run(r.owner_id, `agenda|${r.client_id}|${occ.key}`, occ.dueAt).changes;
+        for (const occ of occurrencesOf(item, r.timezone)) {
+          if (occ.dueAt > now || occ.dueAt < now - CATCH_UP_MS) continue;
+          queued += insert.run(r.owner_id, `agenda|${r.client_id}|${occ.key}`, occ.dueAt).changes;
+        }
       }
       // Tagihan langganan: 09.00 tiga hari sebelum dan pada harinya, di zona waktu pemilik.
       for (const r of accounts) {
@@ -310,11 +311,12 @@ export class Push implements OnModuleDestroy {
     }
     if (type !== 'agenda') return null;
     const item = this.items.get(c.owner_id, a);
-    if (!item || item.done || item.kind !== 'agenda' || occurrenceOf(item, tz)?.key !== occurrence) return null;
+    const occ = item && !item.done && item.kind === 'agenda' ? occurrencesOf(item, tz).find(o => o.key === occurrence) : undefined;
+    if (!item || !occ) return null;
     return {
-      type: 'agenda', title: 'Mimi mau ingetin ♡', body: [item.title, humanTime(item.time), item.note ? item.note.slice(0, 200) : ''].filter(Boolean).join('\n'),
+      type: 'agenda', title: leadText(occ.lead), body: [item.title, humanTime(item.time), item.place ? 'Tempat: ' + item.place : '', item.note ? item.note.slice(0, 200) : ''].filter(Boolean).join('\n'),
       tag: 'mimi-' + (item.reminderId || item.clientId), id: item.reminderId || item.clientId,
-      actions: [{ action: 'done', title: 'Sudah selesai' }, { action: 'snooze', title: 'Tunda 10 menit' }],
+      actions: [{ action: 'done', title: item.source === 'luma' ? 'Tidak usah ingetin lagi' : 'Sudah selesai' }, { action: 'snooze', title: 'Tunda 10 menit' }],
       t: this.actionToken(c.owner_id, item.clientId, occurrence, now),
     };
   }

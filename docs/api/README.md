@@ -243,3 +243,20 @@ Dinding bangga, catatan lega, cek sebelum keluar, dan To-Do harian disinkronkan 
 | Kirim | `POST /v1/journal` `{ "changes": [{ "key": "mimi-wins-v1", "data": [{ "kind": "win", "text": "Presentasi lancar", "at": "2026-12-05T02:00:00.000Z" }], "removed": ["2026-12-02T02:00:00.000Z|win|"], "updatedAt": 1764900000000 }] }` | `{ "docs": [{ "key", "data", "updatedAt" }] }` berisi hasil gabungan yang harus disimpan klien |
 
 Aturan gabung: daftar (`mimi-wins-v1` per `at|kind|ref`, `mimi-lega-v1` per `at`) digabung per entri; entri di `removed` diingat server supaya tidak kembali dari perangkat lain. Dokumen utuh (`mimi-out-v1`, `mimi-daily-list:*`) memakai yang terakhir diubah; kiriman yang lebih lama mendapat isi server. Maks 100 perubahan per kiriman, 200 KB per dokumen, 3000 dokumen per akun. Klien: `src/scripts/mimi-journal.mjs` dan `mobile/lib/jurnal.dart` (dipanggil setelah sinkron titipan).
+
+## Acara Luma
+
+Iqlima menempel link iCal pribadinya dari Luma (Settings > Calendar Syncing > Add iCal Subscription) sekali. Server mengambilnya tiap 30 menit dan menjadikan acaranya agenda biasa (`kind: "agenda"`, `source: "luma"`, `icsId` = UID acara, `place`, catatan berisi link Luma), jadi web dan HP menerimanya lewat `POST /v1/sync` seperti titipan lain.
+
+| Aksi | Request | Response |
+| --- | --- | --- |
+| Status | `GET /v1/luma` | `{ "connected": false }` atau `{ "connected": true, "host": "api.lu.ma", "lastOkAt": 1796609872705, "lastTryAt": 1796609872705, "error": null, "message": "", "upcoming": 2 }` |
+| Sambungkan atau ganti link | `POST /v1/luma/connect` `{ "url": "webcal://api.lu.ma/ics/get?…" }` | Status seperti di atas. Feed langsung diambil; gagal berarti link tidak disimpan. |
+| Cek sekarang | `POST /v1/luma/refresh` `{}` | Status. Paling sering sekali per menit (429 `too_many`). |
+| Putuskan | `POST /v1/luma/disconnect` `{}` | `{ "connected": false }`. Agenda Luma yang belum lewat dan belum selesai ikut dihapus. |
+
+Link tidak pernah dikirim balik (status hanya memuat nama host) dan tidak masuk log. Error `connect` (400): `bad_url` (bukan https/webcal ke domain Luma), `feed_not_calendar` (misalnya link halaman acara), `feed_not_found` (link dicabut, 401/403/404/410), `feed_bad_redirect` (dialihkan ke luar Luma), `feed_unreachable`, `feed_http`, `feed_too_big` (lebih dari 2 MB). Kegagalan saat pengambilan berkala tidak menghapus agenda; status memuat `error` dan `message`.
+
+Aturan sinkron: acara berstatus `CANCELLED` atau yang hilang dari feed dihapus dari agenda bila belum lewat. Jam berubah membuat tanda selesai dan tunda dilepas. Agenda Luma yang dihapus pemilik tidak dimunculkan lagi. Acara berulang (`RRULE`) dilewati. `STATUS:TENTATIVE` ditulis "belum pasti" di catatan. Jendela: 12 jam ke belakang sampai 400 hari ke depan, maksimal 300 acara.
+
+Pengingat acara Luma (Web Push, Telegram, dan alarm HP, mengikuti saluran pengingat dan jam tenang): malam sebelumnya 19.00 (kunci kejadian `<time>|eve`) dan 2 jam sebelum mulai (`<time>|2h`). Acara seharian hanya malam sebelumnya. Tidak ada pengingat pas jam mulai. Tombol "Tidak usah ingetin lagi" menandai selesai. Di HP, kunci alarmnya `luma:<clientId>:eve` dan `luma:<clientId>:2h`.

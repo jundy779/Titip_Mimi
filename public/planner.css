@@ -973,6 +973,12 @@ dialog #form > .row:last-child, .iqlima-dialog .row:last-child {
 .devices button.danger-text, .danger-text { color:var(--mimi-error); }
 button.danger { background:var(--mimi-error); color:var(--mimi-surface); }
 .device-ask { max-width:28rem; }
+/* Acara Luma (Profil) */
+.luma-steps { margin:.25rem 0 .75rem; padding-left:1.25rem; display:grid; gap:.2rem; }
+.luma-form { display:grid; gap:.5rem; margin-top:.5rem; }
+.luma-form label { margin:0; display:grid; gap:.3rem; font-weight:600; }
+.luma-form input { font-weight:400; }
+.luma-form button { justify-self:start; }
 /* Ketik ala ngobrol di form titip */
 .quick-hint { display:flex; align-items:center; gap:.65rem; margin:.4rem 0 .2rem; padding:.55rem .6rem .55rem .7rem; border-radius:var(--mimi-radius-field); background:var(--mimi-primary-container); color:var(--mimi-on-primary-container); }
 .quick-hint[hidden] { display:none; }

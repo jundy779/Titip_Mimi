@@ -80,7 +80,7 @@ export function locateOnce(geo = globalThis.navigator?.geolocation) {
   ));
 }
 
-function ask(title, body, yes, { danger = false, no = 'Batal' } = {}) {
+export function ask(title, body, yes, { danger = false, no = 'Batal' } = {}) {
   return new Promise(resolve => {
     const box = make('dialog', '', 'day-sheet profile-sheet device-ask');
     box.append(make('h2', title), ...body.split('\n\n').map(t => make('p', t)));

@@ -10,7 +10,7 @@ export interface ItemData {
   icsId?: string; allDay?: boolean; endDay?: string; startUTC?: string; endUTC?: string;
   reminderId?: string; snoozeUntil?: number; extensionId?: string;
   repeat?: 'daily' | 'weekly' | 'monthly'; repeatDay?: number; repeated?: string; helpAskedAt?: string;
-  attachments?: Attachment[]; source?: 'telegram'; vault?: string; place?: string;
+  attachments?: Attachment[]; source?: 'telegram' | 'luma'; vault?: string; place?: string;
   // Langganan berbayar di kartu akun: tagih tiap bulan (tanggal) atau tiap tahun (tanggal + bulan), harga dalam rupiah.
   billEvery?: 'monthly' | 'yearly'; billDay?: number; billMonth?: number; billPrice?: number;
 }
@@ -77,7 +77,8 @@ export function clean(raw: Record<string, unknown>): ItemData | string {
     });
     if (list.length) item.attachments = list;
   }
-  if (raw.source === 'telegram') item.source = 'telegram';
+  // luma: acara dari feed iCal pribadi Luma (diisi server, lihat luma.ts).
+  if (raw.source === 'telegram' || raw.source === 'luma') item.source = raw.source;
   // Di mana kata sandinya disimpan (bukan kata sandinya), dan tempat acara dari undangan.
   if (item.kind === 'account' && ['google', 'apple', 'bitwarden', 'onepassword', 'samsung', 'browser', 'other'].includes(raw.vault as string)) item.vault = raw.vault as string;
   const place = str(raw.place, 160)?.trim(); if (place) item.place = place;
@@ -150,6 +151,19 @@ export class Items {
       else this.db.prepare('INSERT INTO items (owner_id, client_id, kind, search, data, deleted, updated_at, seq) VALUES (?, ?, ?, ?, ?, 0, ?, ?)').run(ownerId, item.clientId, item.kind, searchText(item), data, updatedAt, this.nextSeq());
       return item;
     })();
+  }
+
+  // Hapus satu titipan dari sisi server (tombstone), supaya perangkat lain ikut menghapus lewat sinkron.
+  remove(ownerId: string, clientId: string, now = Date.now()) {
+    this.db.transaction(() => {
+      const existing = this.db.prepare('SELECT updated_at, deleted FROM items WHERE owner_id = ? AND client_id = ?').get(ownerId, clientId) as { updated_at: number; deleted: number } | undefined;
+      if (!existing || existing.deleted) return;
+      this.db.prepare("UPDATE items SET data = '{}', search = '', deleted = 1, updated_at = ?, seq = ? WHERE owner_id = ? AND client_id = ?")
+        .run(Math.max(now, existing.updated_at + 1), this.nextSeq(), ownerId, clientId);
+    })();
+  }
+  deleted(ownerId: string, clientId: string) {
+    return (this.db.prepare('SELECT deleted FROM items WHERE owner_id = ? AND client_id = ?').get(ownerId, clientId) as { deleted: number } | undefined)?.deleted === 1;
   }
 
   search(ownerId: string, q: string) {

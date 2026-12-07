@@ -22,6 +22,8 @@ SQLite dengan WAL, foreign key aktif, dan `busy_timeout` 5 detik. Migrasi beruru
 | care_settings | Migrasi 5. Pilihan jaga diri (minum, makan, istirahat, tidur) per pemilik, dikirim dari web saat notifikasi aktif. |
 | push_deliveries | Migrasi 5. Kunci `(owner_id, key)`: `agenda\|<clientId>\|<occurrence>` atau `care\|<jenis-jam>\|<tanggal>`. Status, percobaan, `next_try`, sewa, sama dengan `reminder_deliveries`. |
 | device_codes | Migrasi 5. Kode sekali pakai untuk menyambungkan aplikasi HP: hash kode, pemilik, kedaluwarsa 10 menit. Dihapus saat ditukar (`DELETE … RETURNING`) sehingga dua penukaran bersamaan tidak bisa sama-sama berhasil. |
+| luma_feeds | Migrasi 10. Satu baris per pemilik: `url` (link iCal pribadi Luma, rahasia: tidak pernah dikirim balik ke klien dan tidak masuk log), `last_ok_at`, `last_try_at`, `last_error` (kode saja), `created_at`. Hanya domain lu.ma, luma.com, dan subdomainnya yang diterima dan diikuti saat dialihkan. |
+| luma_events | Migrasi 10. Kunci `(owner_id, uid)`: UID acara Luma, `client_id` agenda (`luma-` + 24 hex SHA-256 UID), `hash` isi terakhir yang ditulis, `dismissed` (agenda dihapus pemilik, tidak dimunculkan lagi), `start_at`. Dihapus saat acara hilang dari feed atau lewat lebih dari 12 jam. |
 | reminder_deliveries | Kunci `(owner_id, client_id, occurrence)`; `occurrence` = `"<time>\|<snoozeUntil atau 0>"`. Status `pending`, `sending`, `sent`, `retry`, `failed`, `skipped`, jumlah percobaan, `next_try`, `lease_until`, id pesan terkirim, kode error terakhir |
 
 Satu perubahan sinkron diproses dalam satu transaksi. Tombstone dipertahankan agar perangkat lain tahu titipan sudah dihapus.

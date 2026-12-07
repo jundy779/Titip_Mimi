@@ -23,6 +23,7 @@ import 'splash.dart';
 import 'baca_foto.dart';
 import 'rapor.dart';
 import 'langganan.dart';
+import 'luma.dart';
 import 'perangkat.dart';
 
 final prefsProvider = Provider<SharedPreferences>(
@@ -388,7 +389,9 @@ class _RoomState extends ConsumerState<Room> {
         router.go('/');
         return;
       }
-      final matches = ref.read(entriesProvider).where((e) => e.id == id);
+      // Acara Luma ("luma:<id>:eve" atau ":2h") membuka agendanya.
+      final entryId = id.startsWith('luma:') ? id.substring(5, id.lastIndexOf(':')) : id;
+      final matches = ref.read(entriesProvider).where((e) => e.id == entryId);
       router.go('/agenda');
       if (matches.isNotEmpty) {
         detail(matches.first);
@@ -946,6 +949,7 @@ class _RoomState extends ConsumerState<Room> {
               card: false,
               (r) => DevicesPage(sync: r.read(syncProvider)),
             )),
+        (Icons.event_available_outlined, 'Acara Luma', 'Acara yang kamu daftar otomatis masuk Agenda', () => openSetting('Acara Luma', (r) => LumaSettings(sync: r.read(syncProvider)))),
         (Icons.contact_phone_outlined, 'Kontak dan ulang tahun', 'WhatsApp Jundy, ulang tahunmu', () => openSetting('Kontak dan ulang tahun', (r) => PersonalSettings(prefs: r.read(prefsProvider)))),
         (Icons.send_outlined, 'Telegram dan kalender', 'Yang diatur dari web', () => openSetting(
               'Telegram dan kalender',

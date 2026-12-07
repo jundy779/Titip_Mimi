@@ -194,8 +194,12 @@ class MimiAlarm : BroadcastReceiver() {
         // Tagihan langganan ("bill:<id>:3"): kalimatnya dari aplikasi, tanpa tombol Selesai/Tunda.
         val bill = if (id.startsWith("bill:")) context.getSharedPreferences("mimi_labels", Context.MODE_PRIVATE).getString(id, null)
             ?: "Ada tagihan langganan sebentar lagi. Cek kartu akunmu, ya." else null
-        // Agenda (bukan jaga diri, bukan tagihan, bukan tes) dapat tombol Selesai dan Tunda 10 menit.
-        if (care == null && bill == null && id != testId) {
+        // Acara Luma ("luma:<id>:eve" / "luma:<id>:2h"): kalimat dari aplikasi, judul menurut jarak waktunya.
+        val luma = if (id.startsWith("luma:")) context.getSharedPreferences("mimi_labels", Context.MODE_PRIVATE).getString(id, null)
+            ?: "Ketuk untuk melihat acaranya." else null
+        val lumaTitle = if (id.endsWith(":eve")) "Besok ada acara, jangan lupa ya ♡" else "Dua jam lagi acaranya mulai ♡"
+        // Agenda (bukan jaga diri, bukan tagihan, bukan Luma, bukan tes) dapat tombol Selesai dan Tunda 10 menit.
+        if (care == null && bill == null && luma == null && id != testId) {
             fun button(action: String) = PendingIntent.getBroadcast(context, if (action == actionDone) 1 else 2,
                 Intent(context, MimiAlarm::class.java).setAction(action).setData(identity(id)), flags)
             @Suppress("DEPRECATION")
@@ -203,9 +207,9 @@ class MimiAlarm : BroadcastReceiver() {
                 .addAction(Notification.Action.Builder(0, "Tunda 10 menit", button(actionSnooze)).build())
         }
         manager.notify(id, 1, builder.setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(care?.first ?: if (bill != null) "Tagihan langganan" else if (id == testId) "Tes pengingat Mimi" else "Mimi mau ingetin ♡")
-            .setContentText(care?.second ?: bill ?: "Ketuk untuk membuka Agenda.")
-            .setStyle(Notification.BigTextStyle().bigText(care?.second ?: bill ?: "Ketuk untuk membuka Agenda."))
+            .setContentTitle(care?.first ?: if (bill != null) "Tagihan langganan" else if (luma != null) lumaTitle else if (id == testId) "Tes pengingat Mimi" else "Mimi mau ingetin ♡")
+            .setContentText(care?.second ?: bill ?: luma ?: "Ketuk untuk membuka Agenda.")
+            .setStyle(Notification.BigTextStyle().bigText(care?.second ?: bill ?: luma ?: "Ketuk untuk membuka Agenda."))
             .setContentIntent(tap).setAutoCancel(true).build())
     }
 }

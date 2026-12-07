@@ -12,6 +12,7 @@ import { mergeInbox, inboxMessage } from './extension-inbox.mjs';
 import { createSync } from './mimi-sync.js';
 import { createPartner } from './mimi-partner.js';
 import { createDevices } from './mimi-devices.js';
+import { createLuma } from './mimi-luma.js';
 import { openRapor, mountRaporBanner } from './mimi-rapor.js';
 import { icon } from './line-icons.mjs';
 import { mountToday, mountProfile as mountCare, openHelp, careTick, logWin, unlogWin, applySetupLink } from './iqlima-ui.js';
@@ -261,6 +262,7 @@ const p=el('page');p.replaceChildren();if(tab==='Profil'){
   partner.mountProfile(p.querySelector('[data-partner]'));
   p.querySelector('[data-rapor-open]').onclick=()=>openRapor(items,text=>{el('notice').textContent=text});
   devices.mountProfile(p.querySelector('[data-devices]'),p.querySelector('[data-open-sheet="devices"]'));
+  luma.mountProfile(p.querySelector('[data-luma]'),p.querySelector('[data-open-sheet="luma"]'));
   push.mount(p.querySelector('[data-push]'));
   mountCare(p,iqlimaApi);
   const manja=p.querySelector('[data-manja-switch]');
@@ -528,6 +530,7 @@ const partner=createPartner({sync,notify:text=>{el('notice').textContent=text},a
 // Catatan harian dari perangkat lain: gambar ulang halaman supaya dinding bangga dan rapor ikut terbaru.
 document.addEventListener('mimi-journal',()=>{if(!document.querySelector('dialog[open]'))render()});
 const devices=createDevices({sync,notify:text=>{el('notice').textContent=text}});
+const luma=createLuma({sync,notify:text=>{el('notice').textContent=text}});
 function mountGreeting(p){
   const title=p.querySelector('.greeting h1'), line=p.querySelector('.mimi-line');
   const pet=p.querySelector('.welcome-pet'), status=p.querySelector('#pet-status');

@@ -213,6 +213,24 @@ const migrations: string[] = [
      PRIMARY KEY (owner_id, key)
    );
    CREATE INDEX journal_seq ON journal(owner_id, seq);`,
+  // Link iCal pribadi Luma (rahasia, tidak pernah dikirim balik ke klien) dan acara yang sudah dijadikan agenda.
+  `CREATE TABLE luma_feeds (
+     owner_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     url TEXT NOT NULL,
+     last_ok_at INTEGER,
+     last_try_at INTEGER,
+     last_error TEXT,
+     created_at INTEGER NOT NULL
+   );
+   CREATE TABLE luma_events (
+     owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     uid TEXT NOT NULL,
+     client_id TEXT NOT NULL,
+     hash TEXT NOT NULL,
+     dismissed INTEGER NOT NULL DEFAULT 0,
+     start_at INTEGER NOT NULL,
+     PRIMARY KEY (owner_id, uid)
+   );`,
 ];
 
 export type Db = Database.Database;

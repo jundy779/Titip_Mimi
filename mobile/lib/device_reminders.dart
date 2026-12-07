@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'entry.dart';
 import 'langganan.dart';
 import 'iqlima.dart';
+import 'luma.dart';
 
 const reminderChannel = MethodChannel('id.fusionify.titip_mimi/reminders');
 const reminderPreference = 'device_reminders';
@@ -29,7 +30,7 @@ Future<void> syncDeviceReminders(SharedPreferences prefs, List<Entry> entries) {
     });
     // Kalimat notifikasi tagihan langganan ("Netflix ditagih 3 hari lagi").
     try {
-      await reminderChannel.invokeMethod<void>('labels', billLabels(entries, now));
+      await reminderChannel.invokeMethod<void>('labels', {...billLabels(entries, now), ...lumaLabels(entries)});
     } on MissingPluginException {
       // Bukan Android.
     }
@@ -81,7 +82,10 @@ Map<String, DateTime> reminderTimes(List<Entry> entries, Map<String, bool> care,
   return {
     if (!telegramOnly)
       for (final e in entries)
-        if (!e.done && e.due?.isAfter(now) == true) e.id: shift(e.due!),
+        if (!e.done && !isLuma(e) && e.due?.isAfter(now) == true) e.id: shift(e.due!),
+    // Acara Luma: malam sebelumnya 19.00 dan 2 jam sebelum mulai, sama dengan server.
+    if (!telegramOnly)
+      for (final l in lumaReminders(entries, now).entries) l.key: shift(l.value),
     for (final c in careSchedule(care, now).entries)
       if (!inQuiet(c.value, quiet.start, quiet.end)) c.key: c.value,
     // Tagihan langganan: 09.00 tiga hari sebelumnya dan pada harinya, digeser bila jam tenang.

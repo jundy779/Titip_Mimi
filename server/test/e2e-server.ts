@@ -9,6 +9,7 @@ import { openDatabase } from '../src/db';
 import { TelegramApi, TelegramError } from '../src/telegram/api';
 import { Reminders } from '../src/telegram/reminders';
 import { Push, PushSender } from '../src/push';
+import { Luma } from '../src/luma';
 
 const people: Record<string, { sub: string; email: string; emailVerified: boolean; name: string }> = {
   'cred-a': { sub: 'g-111', email: 'iqlima.uji@contoh.id', emailVerified: true, name: 'Uji A' },
@@ -63,6 +64,14 @@ const pushSender: PushSender = { async send(sub, payload) { pushes.push({ endpoi
     server.get('/__uji/push', (_req, res) => { res.json(pushes); });
     server.post('/__uji/push-tick', async (req, res) => { res.json(await app.get(Push).tick(Number(req.query.now) || Date.now())); });
   }
+  // Luma tiruan: link yang mengandung "uji" membalas dua acara beberapa hari lagi; selain itu halaman biasa.
+  app.get(Luma).fetcher = async url => {
+    if (!url.includes('uji')) return { status: 200, text: '<!doctype html><title>Acara</title>' };
+    const z = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const day = 86400000, at = Date.now();
+    const ev = (uid: string, title: string, start: number, place: string) => ['BEGIN:VEVENT', 'UID:' + uid, 'DTSTART:' + z(start), 'DTEND:' + z(start + 2 * 3600000), 'SUMMARY:' + title, 'LOCATION:' + place, 'DESCRIPTION:Info di https://lu.ma/ujiacara', 'END:VEVENT'];
+    return { status: 200, text: ['BEGIN:VCALENDAR', ...ev('evt-uji-1', 'Kelas Desain UI', at + 2 * day, 'Kopi Senja, Depok'), ...ev('evt-uji-2', 'Meetup Flutter Jakarta', at + 5 * day, 'GoWork Senayan'), 'END:VCALENDAR'].join('\r\n') };
+  };
   await app.listen(Number(process.env.PORT) || 4400, '127.0.0.1');
   console.log('e2e server siap');
 })();
