@@ -3,7 +3,7 @@
 ## Diff
 - `server/src/ical-reader.ts` (baru): `readFeed`, `feedKind`, `redirectOk`, tipe `FeedKind`, `FeedEvent`, `ParsedFeed`. Pengecualian acara berulang dikelompokkan per UID; kejadian acara berulang di luar jendela 30 hari lalu sampai 60 hari ke depan hanya dihitung; batas `MAX_STEPS` 400.000 dan `MAX_OCCURRENCES` 3000; hasil memuat `truncated`. Deskripsi dipotong 4000 karakter (catatan agenda tetap 1200).
 - `server/src/calendar-worker.ts` (baru): entri `worker_threads`, menjalankan `readFeed` dan mengirim hasilnya.
-- `server/src/calendars.ts`: `parseIsolated(limits)` (satu worker per pembacaan, antrean global, batas waktu 20 detik, `resourceLimits` plus pengawas heap tiap 100 ms), `Calendars.parse` bisa diganti di tes, `FeedError('too_heavy')` dan pesannya, `connect` membalas 400 `feed_too_heavy`. Ekspor lama (`readFeed`, `feedKind`, `FeedKind`, `FeedEvent`) tetap dari `calendars.ts`.
+- `server/src/calendars.ts`: `parseIsolated(limits)` (satu worker per pembacaan, antrean global, batas waktu 20 detik, pengawas heap tiap 100 ms di 160 MB, `resourceLimits` V8 di 224 MB sebagai cadangan, tidak pernah di bawah 64 MB karena V8 yang gagal menyiapkan worker menjatuhkan proses), `Calendars.parse` bisa diganti di tes, `FeedError('too_heavy')` dan pesannya, `connect` membalas 400 `feed_too_heavy`. Ekspor lama (`readFeed`, `feedKind`, `FeedKind`, `FeedEvent`) tetap dari `calendars.ts`.
 - Tidak ada migrasi. Web dan HP tidak berubah: keduanya sudah menampilkan `message` dari server.
 
 ## Contoh untuk frontend

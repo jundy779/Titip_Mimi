@@ -97,14 +97,16 @@ export const PARSE_LIMITS: ParseLimits = { timeoutMs: 20000, memoryMb: 160 };
 const WORKER_FILE = join(__dirname, 'calendar-worker.js');
 let queue: Promise<unknown> = Promise.resolve();
 
-// Batas memori dijaga dua lapis: resourceLimits dari V8, dan pengawas yang membaca ukuran heap worker tiap 100 ms.
-// Pengawas perlu karena NODE_OPTIONS=--max-old-space-size di server menimpa resourceLimits worker.
+// Batas memori dijaga dua lapis: pengawas yang membaca ukuran heap worker tiap 100 ms dan menghentikannya di memoryMb,
+// lalu resourceLimits V8 sedikit di atasnya sebagai cadangan. Pengawas perlu karena NODE_OPTIONS=--max-old-space-size
+// menimpa resourceLimits worker. resourceLimits tidak boleh terlalu kecil: V8 yang gagal menyiapkan worker
+// menjatuhkan seluruh proses, jadi paling kecil 64 MB.
 function runWorker(source: string, tz: string, now: number, limits: ParseLimits): Promise<ParsedFeed | null> {
   return new Promise((resolve, reject) => {
     let settled = false;
     const worker = new Worker(WORKER_FILE, {
       workerData: { source, tz, now },
-      resourceLimits: { maxOldGenerationSizeMb: limits.memoryMb, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 },
+      resourceLimits: { maxOldGenerationSizeMb: Math.max(64, limits.memoryMb + 64), maxYoungGenerationSizeMb: 32, stackSizeMb: 4 },
       stdout: true, stderr: true,
     });
     const finish = (ok: boolean, value?: ParsedFeed | null) => {
@@ -117,7 +119,7 @@ function runWorker(source: string, tz: string, now: number, limits: ParseLimits)
     };
     const timer = setTimeout(() => finish(false), limits.timeoutMs);
     const watch = setInterval(() => {
-      worker.getHeapStatistics?.().then(s => { if (s.used_heap_size > (limits.memoryMb + 32) * 1048576) finish(false); }, () => undefined);
+      worker.getHeapStatistics?.().then(s => { if (s.used_heap_size > limits.memoryMb * 1048576) finish(false); }, () => undefined);
     }, 100);
     worker.once('message', (msg: ParsedFeed | null) => finish(true, msg));
     worker.once('error', () => finish(false));
