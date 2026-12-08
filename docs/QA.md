@@ -569,3 +569,13 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Kunci hanya di browser itu dan tidak memakai server: ini kunci pintu untuk orang yang meminjam perangkat, sama seperti Kunci aplikasi di HP, bukan enkripsi.
 - Hasil: web 61 tes (bendera verifikasi pengguna, base64url, kunci ulang 5 menit, data kunci rusak, hapus data). Dicek di Chrome dengan autentikator virtual (1400 px dan 400 px): nyalakan, buka ulang gagal verifikasi tetap terkunci dan isi tersembunyi, berhasil membuka, mematikan tanpa verifikasi ditolak, keluar dari layar kunci mengakhiri sesi (401) dan menghapus kunci. Tidak ada error JavaScript.
 - Belum dicek dengan Windows Hello atau sidik jari HP sungguhan, dan di Safari.
+
+## 8 Desember 2026: pembaca kalender tahan kalender besar
+
+- Isi kalender tersambung sekarang dibaca di worker terpisah dengan batas waktu 20 detik dan memori sekitar 160 MB, satu per satu. Kalender yang melewati batas hanya ditandai "terlalu besar atau rumit" di daftarnya; agenda yang sudah ada tetap, server tetap melayani, kalender lain tetap jalan.
+- Batas memori dijaga dua lapis: `resourceLimits` worker dan pengawas yang membaca heap worker tiap 100 ms, karena `NODE_OPTIONS=--max-old-space-size` menimpa `resourceLimits` (terbukti di sandbox: dengan flag itu worker tumbuh sampai 6 GB dan dimatikan sistem; tanpa flag worker berhenti dengan `ERR_WORKER_OUT_OF_MEMORY`).
+- Acara berulang harian yang dimulai bertahun-tahun lalu sekarang tetap sampai ke minggu ini (dulu berhenti setelah 5000 kejadian pertama, jadi acara harian sejak sebelum 2013 tidak pernah muncul). Kejadian di luar 30 hari lalu sampai 60 hari ke depan hanya dihitung, tidak dirinci.
+- Batas per kalender: 3000 acara, 400.000 langkah acara berulang. Pengecualian acara berulang dikelompokkan per UID sekali jalan.
+- Hasil: server 113 tes, termasuk worker sama hasilnya dengan pembaca langsung, acara harian sejak 2005, batas 3000 acara, kalender 7 MB dengan batas memori kecil (ditandai `too_heavy`, agenda lama tetap, `GET /v1/calendars` menjawab selagi dibaca), batas waktu saat sambung (400 `feed_too_heavy`, link tidak dikirim balik), lalu pulih saat batas normal.
+- Diukur di sandbox: feed 9,9 MB (19.000 acara) dibaca dalam sekitar 5 detik dengan puncak heap worker sekitar 68 MB; selama itu event loop server tetap berdetak tiap 10 ms.
+

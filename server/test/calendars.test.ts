@@ -9,7 +9,8 @@ import { createApp } from '../src/app';
 import { loadConfig } from '../src/config';
 import { openDatabase, Db } from '../src/db';
 import { GoogleVerifier } from '../src/google';
-import { Calendars, coverOf, FeedFetch, normalizeFeedUrl, readFeed, shortTitle } from '../src/calendars';
+import { Calendars, coverOf, FeedFetch, normalizeFeedUrl, parseIsolated, readFeed, shortTitle } from '../src/calendars';
+import { MAX_OCCURRENCES } from '../src/ical-reader';
 import { Push, PushSender } from '../src/push';
 import { leadText, occurrencesOf } from '../src/telegram/reminders';
 
@@ -347,4 +348,55 @@ test('pembaca sampul: hanya CDN gambar Luma; judul pendek tidak diubah', () => {
   assert.equal(coverOf('tidak ada gambar'), null);
   assert.equal(shortTitle('Kelas Desain UI'), 'Kelas Desain UI');
   assert.ok(shortTitle('a'.repeat(150)).length <= 100);
+});
+
+// Kalender raksasa buatan: banyak acara tunggal dengan judul panjang (sekitar 7 MB).
+const raksasa = () => ['BEGIN:VCALENDAR', 'VERSION:2.0',
+  ...Array.from({ length: 20000 }, (_, i) => ['BEGIN:VEVENT', 'UID:raksasa-' + i, 'DTSTART:' + z(wib('19:00', '2026-12-05')), 'SUMMARY:Acara ' + i + ' ' + 'x'.repeat(300), 'END:VEVENT']).flat(),
+  'END:VCALENDAR'].join('\r\n');
+
+test('pembaca di worker sama hasilnya dengan pembaca langsung; acara harian sejak lama tetap sampai ke minggu ini', async () => {
+  const text = ics([kelas, meetup]);
+  assert.deepEqual(await parseIsolated()(text, 'Asia/Jakarta', NOW), readFeed(text, 'Asia/Jakarta', NOW));
+  assert.equal(await parseIsolated()('<html></html>', 'Asia/Jakarta', NOW), null);
+  // Acara harian sejak 2005 (lebih dari 7.000 kejadian sebelum hari ini): kejadian minggu ini tetap terbaca.
+  const harian = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:piket@contoh.id', 'DTSTART;TZID=Asia/Jakarta:20050101T070000', 'RRULE:FREQ=DAILY', 'SUMMARY:Piket pagi', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const r = readFeed(harian, 'Asia/Jakarta', NOW)!;
+  assert.ok(r.events.some(ev => ev.startAt === wib('07:00', '2026-12-02')), 'kejadian besok ada');
+  assert.ok(r.events.length >= 85 && r.events.length <= 95, 'hanya 30 hari lalu sampai 60 hari ke depan: ' + r.events.length);
+  assert.equal(r.truncated, false);
+  // Batas jumlah acara per kalender.
+  const big = readFeed(['BEGIN:VCALENDAR', ...Array.from({ length: MAX_OCCURRENCES + 500 }, (_, i) => ['BEGIN:VEVENT', 'UID:b' + i, 'DTSTART:20261205T120000Z', 'SUMMARY:B', 'END:VEVENT']).flat(), 'END:VCALENDAR'].join('\r\n'), 'Asia/Jakarta', NOW)!;
+  assert.equal(big.events.length, MAX_OCCURRENCES);
+  assert.equal(big.truncated, true);
+});
+
+test('kalender terlalu berat: hanya kalender itu ditandai, agenda lama tetap, server tetap melayani', async () => {
+  const owner = ctx.ids['cred-a'];
+  feeds[FEED_A] = { status: 200, text: ics([later(kelas, 3)]) };
+  const { id } = await ctx.cal.connect(owner, FEED_A, Date.now());
+  assert.equal((await fromCalendars(ctx.a)).length, 1);
+  // Batas memori kecil: worker dihentikan pengawas, thread utama tetap hidup.
+  ctx.cal.parse = parseIsolated({ timeoutMs: 20000, memoryMb: 1 });
+  feeds[FEED_A] = { status: 200, text: raksasa() };
+  const pending = ctx.cal.refresh(owner, id, Date.now() + 31 * 60000);
+  const list = await ctx.http.get('/v1/calendars').set(as(ctx.a));
+  assert.equal(list.status, 200, 'server menjawab selagi kalender dibaca');
+  const r = await pending;
+  assert.equal(r.error, 'too_heavy');
+  assert.match(r.message, /terlalu besar atau rumit/);
+  assert.equal((await fromCalendars(ctx.a)).length, 1, 'agenda lama tidak hilang');
+  // Batas waktu: hasilnya sama.
+  ctx.cal.parse = parseIsolated({ timeoutMs: 1, memoryMb: 160 });
+  feeds[FEED_B] = { status: 200, text: ics([meetup]) };
+  const res = await ctx.http.post('/v1/calendars/connect').set(as(ctx.a)).send({ url: FEED_B });
+  assert.equal(res.status, 400);
+  assert.equal(res.body.code, 'feed_too_heavy');
+  assert.ok(!JSON.stringify(res.body).includes('icssk-ujiB'), 'link tidak dikirim balik');
+  // Batas normal: kalender kembali terbaca.
+  ctx.cal.parse = parseIsolated();
+  feeds[FEED_A] = { status: 200, text: ics([later(kelas, 3), later(meetup, 4)]) };
+  const ok = await ctx.cal.refresh(owner, id, Date.now() + 62 * 60000);
+  assert.equal(ok.error, null);
+  assert.equal((await fromCalendars(ctx.a)).length, 2);
 });

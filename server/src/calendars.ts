@@ -1,17 +1,24 @@
 // Kalender tersambung: Luma, Google Kalender, Outlook, dan Apple (iCloud) lewat link iCal rahasia.
-// Iqlima menempel link sekali; server mengambilnya tiap 30 menit dan menjadikan acaranya Agenda,
+// Iqlima menempel link sekali; server mengambilnya berkala dan menjadikan acaranya Agenda,
 // jadi web dan HP selalu terbarui tanpa impor manual.
 // Link itu seperti kunci: siapa pun yang memegangnya bisa membaca kalendernya. Jadi link hanya disimpan
 // di server, tidak pernah dikirim balik ke browser atau HP, dan tidak pernah masuk log.
 // Server hanya mau mengambil dari domain penyedia yang dikenal (termasuk saat dialihkan), supaya fitur ini
 // tidak bisa dipakai untuk menyuruh server membuka alamat lain.
+// Isi kalender dibaca di worker terpisah yang dibatasi memori dan waktunya, jadi kalender raksasa atau rumit
+// cukup ditandai bermasalah tanpa membuat server tersendat.
 import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Injectable, NotFoundException, OnModuleDestroy, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
-import ICAL from 'ical.js';
+import { Worker } from 'node:worker_threads';
+import { join } from 'node:path';
+import { FeedEvent, FeedKind, ParsedFeed, feedKind, readFeed, redirectOk } from './ical-reader';
 import { DB, Db } from './db';
 import { AuthGuard, AuthedRequest, tooMany } from './auth';
 import { ItemData, Items } from './items';
 import { stamp, toEpoch, validZone, wallNow } from './telegram/time';
+
+export type { FeedKind, FeedEvent, ParsedFeed };
+export { feedKind, readFeed };
 
 // Seberapa sering tiap kalender diambil di latar: Luma 5 menit (pendaftaran acara cepat berubah), lainnya 15 menit.
 // Selama web atau aplikasi HP terbuka, kalender juga dicek paling lama tiap 2 menit lewat refresh-stale.
@@ -20,32 +27,14 @@ export const OPEN_GAP_MS = 2 * 60000;
 const MAX_REDIRECTS = 3;
 const MAX_FEEDS = 5;
 const MAX_EVENTS = 300;
-const MAX_EXPANSION = 5000;
 const PAST_MS = 12 * 3600000;
 const AHEAD_MS = 400 * 86400000;
-const REPEAT_AHEAD_MS = 60 * 86400000;
 const RECENT_MS = 30 * 86400000;
 const REFRESH_GAP_MS = 60000;
 
-export type FeedKind = 'luma' | 'google' | 'outlook' | 'apple';
 export const kindNames: Record<FeedKind, string> = { luma: 'Luma', google: 'Google Kalender', outlook: 'Outlook', apple: 'Kalender Apple' };
 const maxBytes: Record<FeedKind, number> = { luma: 2 * 1024 * 1024, google: 10 * 1024 * 1024, outlook: 10 * 1024 * 1024, apple: 10 * 1024 * 1024 };
 
-const under = (h: string, root: string) => h === root || h.endsWith('.' + root);
-// Domain tiap penyedia. Pengalihan hanya diikuti ke domain penyedia yang sama.
-export function feedKind(host: string): FeedKind | null {
-  const h = host.toLowerCase();
-  if (under(h, 'lu.ma') || under(h, 'luma.com')) return 'luma';
-  if (h === 'calendar.google.com' || h === 'www.google.com') return 'google';
-  if (['outlook.office365.com', 'outlook.office.com', 'outlook.live.com'].includes(h)) return 'outlook';
-  if (h.endsWith('.icloud.com')) return 'apple';
-  return null;
-}
-const redirectOk = (kind: FeedKind, host: string) => {
-  const h = host.toLowerCase();
-  if (kind === 'google') return feedKind(h) === 'google' || under(h, 'googleusercontent.com');
-  return feedKind(h) === kind;
-};
 export const lumaHost = (host: string) => feedKind(host) === 'luma';
 
 // Link yang ditempel: https:// atau webcal:// ke domain penyedia yang dikenal. Hasilnya alamat https dan jenisnya.
@@ -86,7 +75,7 @@ export const realFeedFetch: FeedFetch = async (url, limit) => {
 };
 
 export class FeedError extends Error {
-  constructor(public code: 'unreachable' | 'not_found' | 'http' | 'not_calendar' | 'too_big' | 'bad_redirect') { super(code); }
+  constructor(public code: 'unreachable' | 'not_found' | 'http' | 'not_calendar' | 'too_big' | 'bad_redirect' | 'too_heavy') { super(code); }
 }
 
 export const feedMessages: Record<string, string> = {
@@ -96,98 +85,52 @@ export const feedMessages: Record<string, string> = {
   not_calendar: 'Ini bukan link kalender. Salin link iCal (biasanya berakhiran .ics atau diawali webcal://), bukan link halaman.',
   too_big: 'Kalender ini terlalu besar untuk dibaca.',
   bad_redirect: 'Link ini mengarah ke luar penyedia kalender, jadi tidak dibuka.',
+  too_heavy: 'Kalender ini terlalu besar atau rumit untuk dibaca. Coba sambungkan kalender yang lebih kecil, misalnya kalender khusus kuliah atau acara.',
 };
 
-// ---------- Pembaca iCal (ical.js: acara berulang, pengecualian, dan zona waktu) ----------
-export interface FeedEvent {
-  uid: string; title: string; startAt: number | null; endAt: number | null; day?: string; endDay?: string;
-  place?: string; url?: string; description?: string; status?: string;
-}
+// ---------- Pembacaan terisolasi ----------
+// Satu worker per pembacaan, satu per satu untuk seluruh server, dengan batas memori dan waktu.
+// Kalau worker kehabisan memori, terlalu lama, atau gagal, hasilnya FeedError('too_heavy'); thread utama tidak ikut terkena.
+export type FeedParse = (source: string, tz: string, now: number) => Promise<ParsedFeed | null>;
+export interface ParseLimits { timeoutMs: number; memoryMb: number }
+export const PARSE_LIMITS: ParseLimits = { timeoutMs: 20000, memoryMb: 160 };
+const WORKER_FILE = join(__dirname, 'calendar-worker.js');
+let queue: Promise<unknown> = Promise.resolve();
 
-// Jam dari ical.js ke epoch. Zona yang dikenal (UTC atau VTIMEZONE di feed) dihitung ical.js;
-// jam tanpa zona atau dengan nama zona IANA tanpa VTIMEZONE dihitung dengan zona itu atau zona pemilik.
-function epochOf(t: ICAL.Time, tzid: string | undefined, tz: string): number | null {
-  const zone = t.zone?.tzid;
-  if (zone && zone !== 'floating') return t.toUnixTime() * 1000;
-  const p = (n: number) => String(n).padStart(2, '0');
-  const at = toEpoch(`${t.year}-${p(t.month)}-${p(t.day)}T${p(t.hour)}:${p(t.minute)}`, tzid && validZone(tzid) ? tzid : tz);
-  return at == null ? null : at + t.second * 1000;
-}
-const dayOf = (t: ICAL.Time) => `${t.year}-${String(t.month).padStart(2, '0')}-${String(t.day).padStart(2, '0')}`;
-
-export function readFeed(source: string, tz: string, now = Date.now(), repeatAheadMs = REPEAT_AHEAD_MS): { events: FeedEvent[]; uids: Set<string>; name: string } | null {
-  if (!/^BEGIN:VCALENDAR\s*$/m.test(source)) return null;
-  let root: ICAL.Component;
-  try { root = new ICAL.Component(ICAL.parse(source)); } catch { return null; }
-  if (root.name !== 'vcalendar') return null;
-  for (const zone of root.getAllSubcomponents('vtimezone')) { try { ICAL.TimezoneService.register(zone); } catch { /* zona rusak dilewati */ } }
-  const name = String(root.getFirstPropertyValue('x-wr-calname') || '').trim().slice(0, 80);
-  const all = root.getAllSubcomponents('vevent');
-  const exceptions = all.filter(v => v.hasProperty('recurrence-id'));
-  const events: FeedEvent[] = [];
-  const uids = new Set<string>();
-  const text = (v: ICAL.Component, key: string) => String(v.getFirstPropertyValue(key) ?? '').trim();
-
-  const build = (uid: string, item: ICAL.Event, start: ICAL.Time, end: ICAL.Time | null, startTz?: string, endTz?: string): FeedEvent | null => {
-    const v = item.component;
-    const ev: FeedEvent = {
-      uid,
-      title: (text(v, 'summary') || 'Acara').replace(/\s+/g, ' ').slice(0, 300),
-      startAt: null, endAt: null,
-      status: text(v, 'status').toUpperCase() || undefined,
+// Batas memori dijaga dua lapis: resourceLimits dari V8, dan pengawas yang membaca ukuran heap worker tiap 100 ms.
+// Pengawas perlu karena NODE_OPTIONS=--max-old-space-size di server menimpa resourceLimits worker.
+function runWorker(source: string, tz: string, now: number, limits: ParseLimits): Promise<ParsedFeed | null> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const worker = new Worker(WORKER_FILE, {
+      workerData: { source, tz, now },
+      resourceLimits: { maxOldGenerationSizeMb: limits.memoryMb, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 },
+      stdout: true, stderr: true,
+    });
+    const finish = (ok: boolean, value?: ParsedFeed | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clearInterval(watch);
+      void worker.terminate();
+      if (ok) resolve(value ?? null); else reject(new FeedError('too_heavy'));
     };
-    if (start.isDate) {
-      ev.day = dayOf(start);
-      ev.endDay = end?.isDate ? dayOf(end) : undefined;
-    } else {
-      ev.startAt = epochOf(start, startTz, tz);
-      if (ev.startAt == null) return null;
-      ev.endAt = end && !end.isDate ? epochOf(end, endTz ?? startTz, tz) : null;
-    }
-    const place = text(v, 'location').replace(/\s+/g, ' ');
-    if (place) ev.place = place.slice(0, 160);
-    const description = text(v, 'description');
-    if (description) ev.description = description;
-    const links = [text(v, 'url'), ...(description.match(/https:\/\/[^\s<>"')]+/g) || [])];
-    for (const link of links) {
-      if (!link) continue;
-      try { if (feedKind(new URL(link).hostname)) { ev.url = link.slice(0, 300); break; } } catch { /* bukan URL */ }
-    }
-    return ev;
-  };
+    const timer = setTimeout(() => finish(false), limits.timeoutMs);
+    const watch = setInterval(() => {
+      worker.getHeapStatistics?.().then(s => { if (s.used_heap_size > (limits.memoryMb + 32) * 1048576) finish(false); }, () => undefined);
+    }, 100);
+    worker.once('message', (msg: ParsedFeed | null) => finish(true, msg));
+    worker.once('error', () => finish(false));
+    worker.once('exit', () => finish(false));
+  });
+}
 
-  for (const v of all) {
-    if (v.hasProperty('recurrence-id')) continue;
-    const uid = text(v, 'uid');
-    if (!uid || uid.length > 250 || !v.hasProperty('dtstart')) continue;
-    uids.add(uid);
-    let event: ICAL.Event;
-    try { event = new ICAL.Event(v); } catch { continue; }
-    for (const ex of exceptions) if (text(ex, 'uid') === uid) { try { event.relateException(ex); } catch { /* pengecualian rusak */ } }
-    const startTz = v.getFirstProperty('dtstart')?.getParameter('tzid') as string | undefined;
-    const endTz = v.getFirstProperty('dtend')?.getParameter('tzid') as string | undefined;
-    if (!event.isRecurring()) {
-      const ev = build(uid, event, event.startDate, event.endDate, startTz, endTz);
-      if (ev) events.push(ev);
-      continue;
-    }
-    // Acara berulang: hanya kejadian dari 12 jam lalu sampai 60 hari ke depan. Aturan per jam/menit/detik dilewati.
-    const freq = String((v.getFirstPropertyValue('rrule') as ICAL.Recur | null)?.freq || '');
-    if (['SECONDLY', 'MINUTELY', 'HOURLY'].includes(freq)) continue;
-    try {
-      const it = event.iterator();
-      for (let n = 0, t = it.next(); t && n < MAX_EXPANSION; n++, t = it.next()) {
-        const d = event.getOccurrenceDetails(t);
-        const at = d.startDate.isDate ? toEpoch(dayOf(d.startDate) + 'T00:00', tz) : epochOf(d.startDate, startTz, tz);
-        if (at == null) continue;
-        if (at > now + repeatAheadMs) break;
-        if (at < now - PAST_MS - RECENT_MS) continue;
-        const ev = build(`${uid}|${d.recurrenceId.toString()}`, d.item, d.startDate, d.endDate, startTz, endTz);
-        if (ev) { events.push(ev); uids.add(ev.uid); }
-      }
-    } catch { /* aturan berulang yang tidak terbaca dilewati */ }
-  }
-  return { events, uids, name };
+export function parseIsolated(limits: ParseLimits = PARSE_LIMITS): FeedParse {
+  return (source, tz, now) => {
+    const run = queue.then(() => runWorker(source, tz, now, limits));
+    queue = run.catch(() => undefined);
+    return run;
+  };
 }
 
 // Bentuk titipan agenda dari satu acara. Acara Luma memakai source "luma" (pengingat berseri mulai 28 jam sebelumnya).
@@ -252,6 +195,7 @@ interface Seen { title: string; time: string; place?: string; allDay?: boolean }
 @Injectable()
 export class Calendars implements OnModuleDestroy {
   fetcher: FeedFetch = realFeedFetch;
+  parse: FeedParse = parseIsolated();
   private timer?: NodeJS.Timeout;
   private running = false;
   // Tiap percobaan sambung membuat server membuka penyedia kalender: dibatasi 5 kali per menit per pemilik.
@@ -309,12 +253,12 @@ export class Calendars implements OnModuleDestroy {
     try {
       const text = await this.download(f.url, f.kind);
       const tz = this.zone(owner);
-      const parsed = readFeed(text, tz, now);
+      const parsed = await this.parse(text, tz, now);
       if (!parsed) throw new FeedError('not_calendar');
       // Kalau link diganti atau diputus selagi menunggu, hasil ini dibuang.
       if (this.feed(owner, id)?.url !== f.url) return this.describe(this.feed(owner, id) || f, now);
       this.db.transaction(() => {
-        this.apply(f, parsed.events, parsed.uids, tz, now);
+        this.apply(f, parsed.events, new Set(parsed.uids), tz, now);
         this.db.prepare('UPDATE calendar_feeds SET last_ok_at = ?, last_error = NULL, summary = ?, name = ? WHERE id = ?')
           .run(now, summaryOf(parsed.events, f.kind, tz, now), parsed.name || f.name, f.id);
       })();
@@ -421,14 +365,16 @@ export class Calendars implements OnModuleDestroy {
       throw new BadRequestException({ code: 'feed_' + code, message: feedMessages[code] || feedMessages.http });
     }
     const tz = this.zone(owner);
-    const parsed = readFeed(text, tz, now);
+    const parsed = await this.parse(text, tz, now).catch(() => {
+      throw new BadRequestException({ code: 'feed_too_heavy', message: feedMessages.too_heavy });
+    });
     if (!parsed) throw new BadRequestException({ code: 'feed_not_calendar', message: feedMessages.not_calendar });
     const id = existing?.id || randomBytes(9).toString('hex');
     this.db.transaction(() => {
       this.db.prepare(`INSERT INTO calendar_feeds (id, owner_id, kind, url, name, last_ok_at, last_try_at, last_error, created_at, summary) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)
         ON CONFLICT(id) DO UPDATE SET name = excluded.name, last_ok_at = excluded.last_ok_at, last_try_at = excluded.last_try_at, last_error = NULL, summary = excluded.summary`)
         .run(id, owner, target.kind, target.url, parsed.name, now, now, existing?.created_at ?? now, summaryOf(parsed.events, target.kind, tz, now));
-      this.apply(this.feed(owner, id)!, parsed.events, parsed.uids, tz, now);
+      this.apply(this.feed(owner, id)!, parsed.events, new Set(parsed.uids), tz, now);
     })();
     await this.covers(this.feed(owner, id)!, parsed.events, now);
     return this.describe(this.feed(owner, id)!, now);
