@@ -1,6 +1,6 @@
 # Rencana pengembangan
 
-Baseline 21 November 2026 • Prototipe web [Ruang Iqlima](https://ruang-iqlima-mimi.oakrose8.chatgpt.site) • Revisi sumber aplikasi c130eb1.
+Baseline 21 November 2026 • Web [Ruang Iqlima](https://mimi.iqlimafasha.my.id) (prototipe awal dulu di `*.chatgpt.site`) • Revisi sumber aplikasi c130eb1. Status terakhir: lihat pembaruan 17 Desember di bawah.
 
 | Tahap | Hasil yang dituju | Syarat lanjut | Status |
 |---|---|---|---|
@@ -35,3 +35,7 @@ Urutan ini usulan pelaksanaan, bukan komitmen tanggal. Jika kalender otomatis me
 **Pembaruan 29 November.** Aplikasi Flutter kini punya surat dan rencana berdua, baca undangan dari foto, dikte, dan pengelola sandi. Untuk pertama kalinya kode Flutter benar-benar dikompilasi dan dites di GitHub Actions: analisis bersih, 33 tes lulus, APK debug terbangun. Notifikasi tidak lagi harus dobel: di Profil ada pilihan "cukup lewat Telegram" bila bot sudah tertaut. Menunggu: server online, Client ID Google, token bot, lalu pasang APK di HP Iqlima. Build iOS butuh Mac.
 
 **Pembaruan 29 November (malam).** Enam fitur yang tadinya hanya di web kini ada di aplikasi HP: rutinitas berulang, jam tenang, Cek sebelum keluar, Dinding bangga, Ruang lega, dan impor CSV kartu akun. Yang tetap khusus web: extension browser dan notifikasi Web Push (HP memakai pengingat bawaan HP). Menunggu: server online, lalu uji APK di HP Iqlima.
+
+**Pembaruan 5 sampai 8 Desember.** Web dan HP sejajar: perangkat dan riwayat masuk di Profil, catatan harian sinkron, ketik ala ngobrol, rapor mingguan, pengingat langganan di kartu akun, dan pilihan saluran pengingat supaya tidak dobel. Kalender tersambung: acara Luma, Google, Outlook, dan Apple masuk Agenda otomatis (Luma dicek tiap 5 menit, lainnya 15 menit), lengkap dengan sampul acara Luma dan pengingat mulai 28 jam sebelumnya. Kunci web dengan sidik jari, wajah, atau Windows Hello. Pembaca kalender pindah ke worker terpisah dengan batas waktu dan memori. Rincian dan bukti uji ada di [QA](QA.md).
+
+**Pembaruan 17 Desember.** Web dan API dipasang di `https://mimi.iqlimafasha.my.id` lewat panel Pterodactyl ([panduan](../deploy/ptero/README.md)). Perbaikan bug: bot Telegram dari environment tanpa `PUBLIC_URL` https tidak lagi diam di mode webhook (kini polling, kecuali `TELEGRAM_MODE` diisi), dan sinkron web mengirim tanda hapus yang tertinggal di batch penuh. Server 114 tes dan web 61 tes lulus; alur simpan, cari, pindah ke akun, sinkron ke perangkat kedua, dan isolasi dua akun diuji di Chrome 390 px. Menunggu: uji penerimaan di HP Iqlima masih tercatat terbuka di tahap 0 sampai 2.

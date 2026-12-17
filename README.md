@@ -2,7 +2,7 @@
 
 Titip Mimi bermula dari satu ruang kecil yang Jundy buat untuk Iqlima. Saat sedang sibuk, titipkan catatan ke Mimi. Nanti, cukup ketik kata yang masih diingat untuk menemukannya lagi.
 
-**[Coba Ruang Iqlima, ruang pertama Titip Mimi](https://ruang-iqlima-mimi.oakrose8.chatgpt.site)**
+**[Buka Ruang Iqlima](https://mimi.iqlimafasha.my.id)**, ruang pertama Titip Mimi. Web dan API berjalan di satu server; cara memasangnya ada di [deploy/ptero](deploy/ptero/README.md).
 
 ## Coba satu titipan
 
@@ -10,7 +10,7 @@ Titip Mimi bermula dari satu ruang kecil yang Jundy buat untuk Iqlima. Saat seda
 2. Isi judul, misalnya “Ambil jahitan”. Tambahkan tanggal dan jam jika ingin menampilkannya di Agenda.
 3. Cari “jahitan” di **Koleksi**, atau buka **Agenda** untuk menandainya selesai.
 
-Prototipe web menyimpan titipan di browser yang dipakai. Di menu Agenda, kamu bisa mengimpor acara satu kali dari file kalender .ics dan membuka draf acara di Google Kalender. Login Google, penyimpanan lintas perangkat, pengingat lewat Telegram, dan aplikasi Android/iOS masuk dalam rencana pengembangan.
+Tanpa masuk, titipan tersimpan di browser yang dipakai. Setelah masuk dengan Google, titipan sinkron ke HP dan laptop lain. Pengingat bisa lewat notifikasi web, Telegram, atau aplikasi HP (Flutter, di folder [mobile](mobile/README.md)). Kalender Luma, Google, Outlook, dan Apple bisa disambungkan supaya acaranya masuk Agenda otomatis.
 
 ## Mimi manja dan extension
 

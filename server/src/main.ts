@@ -17,6 +17,7 @@ async function main() {
   if (!config.allowedEmails.length) console.warn('ALLOWED_EMAILS kosong: semua akun Google terverifikasi bisa mendaftar.');
   const tg = config.telegram;
   const telegram = tg.token ? new HttpTelegramApi(tg.token) : null;
+  if (telegram && tg.mode === 'webhook' && !/^https:\/\//.test(tg.publicUrl)) console.warn('TELEGRAM_MODE=webhook tapi PUBLIC_URL bukan https: server tidak bisa memasang webhook sendiri. Isi PUBLIC_URL, atau pakai TELEGRAM_MODE=polling.');
   if (telegram && tg.mode === 'webhook' && !tg.webhookSecret) console.warn('TELEGRAM_WEBHOOK_SECRET kosong: webhook menolak semua kiriman. Isi, atau pakai TELEGRAM_MODE=polling.');
   const app = await createApp(config, db, new OAuthGoogleVerifier(config.googleClientIds), true, telegram);
   app.enableShutdownHooks();

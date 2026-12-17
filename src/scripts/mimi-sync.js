@@ -131,7 +131,8 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
           state.cursor = res.cursor;
           state.lastSync = Date.now();
           persist();
-          if (res.more || state.dirty.length > 0 && changes.length === 500) again = true;
+          // Batch penuh: masih ada titipan atau tanda hapus yang belum ikut terkirim.
+          if (res.more || (state.dirty.length > 0 || state.tombstones.length > 0) && changes.length === 500) again = true;
         } while (again);
         // Catatan harian (dinding bangga, lega, cek keluar, To-Do harian) ikut sinkron dengan HP.
         const changed = await syncJournal(api, localStorage, state.user.id);

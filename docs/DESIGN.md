@@ -25,7 +25,7 @@ Untuk layar dan keadaan baru, gunakan [koleksi Mimi v1](../assets/mimi/v1/README
 
 ## Sistem desain v1.2 · Jurnal Mimi
 
-[Contoh komponen interaktif](https://ruang-iqlima-mimi.oakrose8.chatgpt.site/panduan-desain/) memperlihatkan palet dan form titipan. Gunakan [token bersama](../design/tokens.json) sebagai sumber nilai warna, ukuran dan bentuk. Astro mengubah file ini menjadi variabel CSS melalui MimiTheme. Untuk warna baru, tentukan perannya dan cek pasangan teksnya sebelum menambah token.
+[Contoh komponen interaktif](https://mimi.iqlimafasha.my.id/panduan-desain/) memperlihatkan palet dan form titipan. Gunakan [token bersama](../design/tokens.json) sebagai sumber nilai warna, ukuran dan bentuk. Astro mengubah file ini menjadi variabel CSS melalui MimiTheme. Untuk warna baru, tentukan perannya dan cek pasangan teksnya sebelum menambah token.
 
 ### Hierarki dan tata letak
 

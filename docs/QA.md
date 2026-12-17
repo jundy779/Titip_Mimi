@@ -579,3 +579,10 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - Hasil: server 113 tes, termasuk worker sama hasilnya dengan pembaca langsung, acara harian sejak 2005, batas 3000 acara, kalender 7 MB dengan batas memori kecil (ditandai `too_heavy`, agenda lama tetap, `GET /v1/calendars` menjawab selagi dibaca), batas waktu saat sambung (400 `feed_too_heavy`, link tidak dikirim balik), lalu pulih saat batas normal.
 - Diukur di sandbox: feed 9,9 MB (19.000 acara) dibaca dalam sekitar 5 detik dengan puncak heap worker sekitar 68 MB; selama itu event loop server tetap berdetak tiap 10 ms.
 
+
+## 17 Desember 2026: perbaikan bug mode Telegram dan tanda hapus
+
+- **Bot Telegram dari environment.** Dulu `TELEGRAM_BOT_TOKEN` saja sudah memilih webhook. Tanpa `PUBLIC_URL` https, server mencoba `setWebhook` ke `/v1/telegram/webhook` tanpa domain, gagal, dan bot diam tanpa menerima pesan. Sekarang `TELEGRAM_MODE` yang diisi selalu dipakai; bila kosong, webhook hanya saat `PUBLIC_URL` https, selain itu polling. Server juga memberi peringatan saat `TELEGRAM_MODE=webhook` tanpa `PUBLIC_URL` https. Tes dan server e2e yang sengaja memakai webhook kini menulis `TELEGRAM_MODE: 'webhook'`.
+- **Tanda hapus di batch penuh.** Sinkron web hanya mengulang putaran bila masih ada titipan tertunda. Bila satu batch berisi 500 titipan, tanda hapus di belakangnya menunggu sinkron berikutnya. Kini putaran diulang juga bila tanda hapus masih ada. Di pemakaian biasa dampaknya hanya terlambat, karena sinkron dipicu lagi saat tab aktif atau dialog ditutup.
+- Hasil: server 114 lulus (tes baru: aturan mode Telegram), web 61 lulus, `npm run build` bersih. Chrome headless 390 px dengan server e2e: 72 tombol di empat menu diklik sebagai tamu dan sebagai akun tanpa error JavaScript; simpan, cari, muat ulang, pindahkan ke akun, sinkron ke perangkat kedua, dan akun kedua tidak melihat titipan akun pertama. Skenario 500 titipan plus satu tanda hapus berakhir dengan 500 titipan dan satu hapus di server, tanpa tanda tertunda.
+- Belum teruji: bot dari environment di server online dengan mode polling.

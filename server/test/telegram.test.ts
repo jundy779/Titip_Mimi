@@ -65,7 +65,7 @@ let ctx: { app: INestApplication; db: Db; http: ReturnType<typeof request>; tg: 
 let updateId = 1;
 
 async function setup() {
-  const config = loadConfig({ ALLOWED_EMAILS: 'iqlima.uji@contoh.id,jundy.uji@contoh.id', STATIC_DIR: '', TELEGRAM_BOT_TOKEN: '123:uji', TELEGRAM_BOT_USERNAME: 'TitipMimiBot', TELEGRAM_WEBHOOK_SECRET: SECRET } as NodeJS.ProcessEnv);
+  const config = loadConfig({ ALLOWED_EMAILS: 'iqlima.uji@contoh.id,jundy.uji@contoh.id', STATIC_DIR: '', TELEGRAM_BOT_TOKEN: '123:uji', TELEGRAM_BOT_USERNAME: 'TitipMimiBot', TELEGRAM_WEBHOOK_SECRET: SECRET, TELEGRAM_MODE: 'webhook' } as NodeJS.ProcessEnv);
   const db = openDatabase(':memory:');
   const tg = new FakeTelegram();
   const app = await createApp(config, db, google, false, tg);
@@ -698,4 +698,14 @@ test('saluran "HP saja": agenda dan tagihan tidak dikirim lewat Telegram, pemili
   await ctx.http.post('/v1/sync').set(auth(ctx.a)).send({ changes: [{ clientId: 'hp-saja-03', kind: 'agenda', title: 'Kelas siang', note: '', time: '2026-12-01T13:00', done: false, updatedAt: Date.now() }], since: 0 });
   assert.equal((await ctx.reminders.tick(at('2026-12-01', '13:00'))).sent, 1);
   assert.equal(ctx.tg.last().chat_id, TG_A);
+});
+
+test('mode bot dari environment: tanpa PUBLIC_URL https jatuh ke polling, TELEGRAM_MODE yang diisi tetap dipakai', () => {
+  const mode = (env: Record<string, string>) => loadConfig({ TELEGRAM_BOT_TOKEN: '123:uji', ...env } as NodeJS.ProcessEnv).telegram.mode;
+  // Dulu token saja sudah memilih webhook, padahal setWebhook butuh alamat https: bot diam tanpa kabar.
+  assert.equal(mode({}), 'polling');
+  assert.equal(mode({ PUBLIC_URL: 'http://192.168.1.5:3000' }), 'polling');
+  assert.equal(mode({ PUBLIC_URL: 'https://mimi.contoh.id' }), 'webhook');
+  assert.equal(mode({ TELEGRAM_MODE: 'webhook' }), 'webhook');
+  assert.equal(mode({ TELEGRAM_MODE: 'polling', PUBLIC_URL: 'https://mimi.contoh.id' }), 'polling');
 });
