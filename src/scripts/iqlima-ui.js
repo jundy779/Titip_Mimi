@@ -89,7 +89,8 @@ function openDump(api) {
 // ---------- Cek sebelum keluar ----------
 const defaultOut = ['Dompet', 'HP', 'Kunci', 'Charger'];
 function mountOut(card, api) {
-  const state = read(keys.out, { items: defaultOut, day: '', checked: [] });
+  const saved = read(keys.out, null);
+  const state = saved ?? { items: defaultOut, day: '', checked: [] };
   const today = dayKey(new Date());
   if (state.day !== today) { state.day = today; state.checked = []; }
   const list = card.querySelector('[data-out-list]'), status = card.querySelector('[data-out-status]');
@@ -121,7 +122,7 @@ function mountOut(card, api) {
     if (!name || state.items.includes(name)) { input.value = ''; return; }
     state.items = [...state.items, name].slice(0, 20); write(keys.out, state); input.value = ''; render();
   };
-  write(keys.out, state);
+  if (saved) write(keys.out, state);
   render();
 }
 
