@@ -79,3 +79,11 @@ nav button[aria-pressed=true] { color:var(--mimi-on-primary-container); border-c
   .place { max-width:45%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .gestures button { font-size:.8125rem; padding-inline:.5rem; }
 }
+.progress-card { margin:.75rem auto; font-size:.9rem; line-height:1.6; text-align:center; }
+.progress-card p { margin:.35rem 0; white-space:pre-line; }
+.progress-card details { text-align:left; padding:.25rem 1rem; border:1px solid var(--mimi-outline-variant); border-radius:1rem; }
+.progress-card summary { cursor:pointer; font-weight:600; padding:.7rem 0; }
+.progress-card h2 { font-size:1rem; }
+.progress-card ol { padding-inline-start:1.5rem; }
+header a[hidden] { display:none; }
+header h1 { grid-column:2; }

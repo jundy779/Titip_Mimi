@@ -601,3 +601,10 @@ Build Astro dan 72 tes web lulus. Tiga tes baru memeriksa pegas pada interval 30
 
 ### 17 Desember 2026 | Respons sentuhan Kamar Mimi
 Build Astro dan 75 tes web lulus. Chromium lokal dengan WebGL SwiftShader 390 × 780 dan emulasi sentuh mengenali telinga, dagu, pipi, ubun-ubun dan hidung. Seret mouse dari pipi kiri ke kanan mengubah arah respons. Menangkap benang tetap mengaktifkan stalk tanpa elusan. Tidak ada galat halaman saat pengujian. Respons kursor cepat diuji dengan simulasi waktu. Rasa gerak dan latensi pada HP fisik masih perlu diuji.
+
+### 18 Desember 2026 | Kamar Mimi lintas perangkat
+- Build Astro, 79 tes web dan 115 tes server lulus. Migrasi SQLite 14 menambah riwayat permainan dan akses khusus kamar. Cadangkan database sebelum pembaruan, lalu perbarui server dan dist bersamaan dengan klien HP.
+- Chromium dengan backend lokal, kredensial fiktif dan dua konteks terpisah. Web dengan fallback dan sesi game aplikasi dengan WebGL SwiftShader. Satu hati dari web, satu ketika offline, satu dari sesi HP tanpa cookie. Setelah online dan reload keduanya tiga hati. Akun kedua nol. Uji dua WebGL software bersamaan sebelumnya melampaui batas waktu. Belum ada uji HP fisik.
+- Aplikasi membuka halaman HTTPS di dalam aplikasi dengan tiket sekali pakai 60 detik. Akses khusus game berlaku dua jam dan mengikuti pencabutan sesi. Buka kembali dari aplikasi untuk memperbaruinya. Koneksi diperlukan saat membuka kamar. Perubahan offline masuk antrean browser per pemilik. Kamar memeriksa pembaruan setiap 20 detik saat terlihat, saat online dan setelah interaksi.
+- Riwayat server berupa peristiwa per akun, tanpa teks obrolan. Panel Hari-hari Mimi menampilkan 20 interaksi terakhir. Tema dan suara khusus kamar. Mood mengikuti progres serta waktu lokal. Progres lama browser digabung atas pilihan pengguna dengan mengambil hati tertinggi dan data perawatan terbaru. Data lama tetap pada browser asal.
+- Uji di Android dan iPhone dengan dua akun uji sebelum distribusi lebih lanjut. Periksa tutup dan buka kembali saat offline, audio, tombol kembali dan penyimpanan WebView. Website produksi belum diverifikasi.

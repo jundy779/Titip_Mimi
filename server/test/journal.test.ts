@@ -69,3 +69,22 @@ test('jurnal hanya milik sendiri dan kunci dibatasi', async () => {
   assert.equal((await push(iqlima, [{ key: 'mimi-wins-v1', data: { bukan: 'daftar' }, updatedAt: 1 }])).status, 400);
   assert.equal((await http.get('/v1/journal')).status, 401);
 });
+
+test('Mimi: tiket sekali pakai, replay offline, isolasi akun dan pencabutan sesi', async () => {
+  const a = await login('cred-a'), b = await login('cred-b');
+  const ticket = (await http.post('/v1/room/ticket').set(as(a)).send({}).expect(200)).body.key;
+  const enter = () => http.post('/v1/room/enter').set('X-Mimi','1').send({ticket});
+  const {key,owner} = (await enter().expect(200)).body;
+  await enter().expect(401);
+  const event = {id:'activity-001',kind:'feed',at:12};
+  const payload = {owner,since:0,events:[event]};
+  const push = () => http.post('/v1/room/mobile').set('X-Mimi','1').send({...payload,key});
+  await push().expect(200);
+  await push().expect(200);
+  const sync = (token:string) => http.post('/v1/room/sync').set(as(token)).send(payload);
+  assert.deepEqual((await sync(a).expect(200)).body.events,[event]);
+  await sync(b).expect(401);
+  await sync(key).expect(401);
+  await http.post('/v1/auth/logout').set(as(a)).send({}).expect(204);
+  await push().expect(401);
+});

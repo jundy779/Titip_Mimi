@@ -107,6 +107,15 @@ export function pickHabit(mood, { canWander = false, random = Math.random } = {}
   return entries.at(-1)[0];
 }
 
+export function applyBond(life, kind, t) {
+  life.affection = clamp(life.affection + (bondGain[kind] || 1), 0, 100);
+  life.energy = clamp(life.energy + (energyGain[kind] || 0), 0, 100);
+  const a = activityOf[kind];
+  if (a) life.counts[a] = (life.counts[a] || 0) + 1;
+  if (a === 'play') life.lastPlay = t;
+  if (kind === 'feed') life.lastFed = t;
+}
+
 export function createLife(storage = globalThis.localStorage, now = Date.now(), random = Math.random) {
   let life = arrive(readLife(storage, now), now);
   const welcome = life.welcomeBack;
@@ -129,12 +138,7 @@ export function createLife(storage = globalThis.localStorage, now = Date.now(), 
     setFull(v) { full = Boolean(v); },
     // Interaksi yang membuat Mimi makin dekat.
     bond(kind, t = Date.now()) {
-      life.affection = clamp(life.affection + (bondGain[kind] || 1), 0, 100);
-      life.energy = clamp(life.energy + (energyGain[kind] || 0), 0, 100);
-      const a = activityOf[kind];
-      if (a) life.counts[a] = (life.counts[a] || 0) + 1;
-      if (a === 'play') life.lastPlay = t;
-      if (kind === 'feed') life.lastFed = t;
+      applyBond(life, kind, t);
       save(t);
     },
     // Untuk uji dan pratinjau: mulai satu kebiasaan sekarang.
