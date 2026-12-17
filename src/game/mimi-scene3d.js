@@ -1,4 +1,4 @@
-import { expressions } from './mimi-expression.mjs';
+import { expressions, contact } from './mimi-expression.mjs';
 // Kamar Mimi 3D · gaya anime cel-shaded (toon + outline + rim light + bloom).
 // Kontrak sama dengan versi lama: makeScene(canvas) -> {render(t, s), world(event, z)}.
 // Satuan ruang: x kanan, y atas (lantai ~0.1, kepala Mimi ~1.45), z ke arah pemain.
@@ -596,8 +596,10 @@ export function makeScene(canvas) {
   let lastSize = '', quality = coarse ? 1.5 : 2, aspect = 1;
   const expression = expressions();
   function notice(e) {
+    if (!e.isPrimary) return;
     const point = world(e, .55);
-    expression.notice(clock, Math.tanh((point.x - cat.position.x) * 1.4), Math.tanh(point.y - 1.55));
+    expression.notice(clock, Math.tanh((point.x - cat.position.x) * 1.4), Math.tanh(point.y - 1.55),
+      e.pointerType === 'mouse' && e.type === 'pointermove' && !e.buttons);
   }
   canvas.addEventListener('pointerdown', notice);
   const pointer = { x: 0, y: 0 }, sway = { x: 0, y: 0 };
@@ -689,8 +691,12 @@ export function makeScene(canvas) {
       px = lerp(px, side * .2, sleepW); py = lerp(py, .13, sleepW); pz = lerp(pz, .4, sleepW);
       py = lerp(py, .13, stretchW); pz = lerp(pz, .9, stretchW);
       if (side === 1) { px = lerp(px, .16, groomW); py = lerp(py, 1.2 + Math.sin(t * 9) * .05, groomW); pz = lerp(pz, .66, groomW); }
+      const swipe = Math.max(0, side * pose.paw);
+      px += side * swipe * .24;
+      py += swipe * .83;
+      pz += swipe * .34;
       paws[i].position.set(px, py, pz);
-      paws[i].rotation.x = -raise * 1.1 - (side === 1 ? groomW * 1.2 : 0);
+      paws[i].rotation.x = -swipe * 1.15 - raise * 1.1 - (side === 1 ? groomW * 1.2 : 0);
       v1.set(side * .26, .72 - compress, .3);
       v2.set(px, py + .04, pz - .03);
       const len = v1.distanceTo(v2);
@@ -703,20 +709,20 @@ export function makeScene(canvas) {
     // Kepala: menoleh, mengangguk, miring manja saat dielus.
     const nod = breath - compress + (-.085 * pose.bite * Math.abs(Math.sin(t * 12)));
     const lick = groomW * Math.sin(t * 9) * .04;
-    head.position.set(.035 * pose.hx + .12 * (s.nuzzle || 0) + groomW * .06, 1.45 + nod + .045 * pose.pet - sleepW * .42 - stretchW * .25 + lick + askW * Math.abs(Math.sin(t * 3)) * .03, sleepW * .14 + stretchW * .2);
+    head.position.set(.08 * pose.hx + .085 * pose.rub + .12 * (s.nuzzle || 0) + groomW * .06, 1.45 + nod + .085 * pose.liftChin - .06 * pose.press + .045 * pose.pet - sleepW * .42 - stretchW * .25 + lick + askW * Math.abs(Math.sin(t * 3)) * .03, sleepW * .14 + stretchW * .2 - pose.boop * .14 + pose.rub ** 2 * .06);
     head.rotation.set(
-      -pose.hy * .14 + pose.bite * .1 + sleepW * .3 + groomW * .3 - yawnW * .35,
-      pose.hx * .21 + .28 * (s.nuzzle || 0) - groomW * .25,
-      -(s.nuzzle || 0) * .22 + pose.pet * .12 + pose.lean + Math.sin(t * .9) * .02 + sleepW * .25 - groomW * .15 + askW * .28);
-    bow.rotation.z = -.25 + pose.bow;
+      -pose.hy * .22 - pose.liftChin * .29 + pose.press * .15 - pose.boop * .16 + pose.bite * .1 + sleepW * .3 + groomW * .3 - yawnW * .35,
+      pose.hx * .33 + .28 * (s.nuzzle || 0) - groomW * .25,
+      -(s.nuzzle || 0) * .22 + pose.pet * .12 + pose.lean - pose.rub * .16 + Math.sin(t * .9) * .02 + sleepW * .25 - groomW * .15 + askW * .28);
+    bow.rotation.z = -.25 + pose.bow - Math.max(0, pose.fold) * .25;
     mane.visible = Boolean(s.leo);
     if (mane.visible) mane.rotation.z = Math.sin(t * 1.3) * .04;
     const spread = .38 + pose.pet * .22 + sleepW * .25 - askW * .08;
-    ears[0].rotation.z = spread + pose.left - pose.hx * .08;
-    ears[1].rotation.z = -spread - pose.right - pose.hx * .08;
+    ears[0].rotation.z = spread + Math.max(0, -pose.fold) * .38 + pose.left - pose.hx * .08;
+    ears[1].rotation.z = -spread - Math.max(0, pose.fold) * .38 - pose.right - pose.hx * .08;
     ears[0].rotation.x = ears[1].rotation.x = -.25 * pose.hunt;
 
-    const blink = pose.lid * (1 - Math.min(1, Math.max(sleepW * 1.4, stretchW * 2, yawnW * 2, pose.pet * 1.3)));
+    const blink = (1 - Math.min(1, pose.boop * 1.8)) * pose.lid * (1 - Math.min(1, Math.max(sleepW * 1.4, stretchW * 2, yawnW * 2, pose.pet * 1.3)));
     const happy = sleepW < .5 && Boolean(pose.pet > .6 || (s.cover || 0) > .5 || s.gesture === 'highfive' || s.motion === 'hug' || groomW > .5);
     const mouth = yawnW > .25 ? 'yawn' : groomW > .5 ? 'tongue'
       : ((s.biting && Math.sin(t * 24) > 0) || (s.mode === 'chat' && t < s.talkUntil && Math.sin(t * 16) > -.25) || s.gesture === 'reveal' || s.motion === 'pounce' || (askW > .5 && Math.sin(t * 3) > .3)) ? 'open' : 'smile';
@@ -796,12 +802,19 @@ export function makeScene(canvas) {
   }
 
   if (location.search.includes('mimi-debug')) globalThis.__mimi = {
-    bloom, scene, renderer,
+    bloom, scene, renderer, head, paws,
     project(x, y, z) {
       const v = new THREE.Vector3(x, y, z).project(camera), r = canvas.getBoundingClientRect();
       return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
     },
   };
   canvas.addEventListener('webglcontextlost', e => e.preventDefault());
-  return { render, world };
+  const localRay = new THREE.Ray(), inverse = new THREE.Matrix4();
+  function touchAt(e) {
+    world(e);
+    localRay.copy(raycaster.ray).applyMatrix4(inverse.copy(head.matrixWorld).invert());
+    const point = localRay.at((.55 - localRay.origin.z) / localRay.direction.z, hit);
+    return contact(point.x, point.y);
+  }
+  return { render, world, touchAt, boop: () => expression.boop(clock) };
 }

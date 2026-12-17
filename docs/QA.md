@@ -598,3 +598,6 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 
 ### 17 Desember 2026 | Ekspresi Kamar Mimi
 Build Astro dan 72 tes web lulus. Tiga tes baru memeriksa pegas pada interval 30/60/120 Hz, gerak mata sebelum kepala dan prioritas benang, serta pelepasan elusan dan pengurangan gerakan. Chromium lokal dengan SwiftShader pada 390 × 780 menampilkan scene WebGL dan terus merender selama Elus, Cilukba, Tos, Mandi, Ngobrol, Main dan Makan. Belum mengukur FPS di HP fisik. Cek juga gerakan saat disentuh pada layar HP Iqlima sebelum menyimpulkan kualitas perangkat.
+
+### 17 Desember 2026 | Respons sentuhan Kamar Mimi
+Build Astro dan 75 tes web lulus. Chromium lokal dengan WebGL SwiftShader 390 × 780 dan emulasi sentuh mengenali telinga, dagu, pipi, ubun-ubun dan hidung. Seret mouse dari pipi kiri ke kanan mengubah arah respons. Menangkap benang tetap mengaktifkan stalk tanpa elusan. Tidak ada galat halaman saat pengujian. Respons kursor cepat diuji dengan simulasi waktu. Rasa gerak dan latensi pada HP fisik masih perlu diuji.

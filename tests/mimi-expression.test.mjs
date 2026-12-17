@@ -31,3 +31,31 @@ test('elusan mereda perlahan dan gerakan tambahan mengikuti preferensi pengguna'
   assert.equal(q.gx,0);
   assert.equal(q.bow,0);
 });
+
+import { contact } from '../src/game/mimi-expression.mjs';
+test('sentuhan relatif kepala membedakan hidung, dagu, ubun-ubun, pipi dan telinga', () => {
+  assert.equal(contact(0,-.065).zone,'nose');
+  assert.equal(contact(.08,-.39).zone,'chin');
+  assert.equal(contact(.1,.5).zone,'crown');
+  assert.deepEqual(contact(-.54,0),{zone:'cheek',side:-1});
+  assert.deepEqual(contact(.52,.65),{zone:'ear',side:1});
+  assert.equal(contact(1,1),null);
+});
+test('Mimi meraih kursor cepat, tidak saat benang aktif atau gerakan dikurangi', () => {
+  const e=expressions(()=>.2);
+  e.notice(0,-.3,0,true);
+  e.notice(.06,.3,0,true);
+  const s={...idle,gesture:'idle'};
+  assert.ok(e.frame(.3,.03,s,false,0).paw>.95);
+  assert.equal(e.frame(.3,.03,{...s,motion:'stalk'},false,0).paw,0);
+  assert.equal(e.frame(.3,.03,s,true,0).paw,0);
+  assert.equal(e.frame(1,.03,s,false,0).paw,0);
+});
+test('sentuh hidung lalu usap dagu dan lepaskan', () => {
+  const e=expressions(()=>.2);
+  e.boop(0);
+  assert.ok(e.frame(.19,.1,idle,false,0).boop>.99);
+  const p=e.frame(.5,.1,{...idle,contact:contact(0,-.4)},false,0);
+  assert.ok(p.boop<.001 && p.liftChin>.4);
+  assert.ok(e.frame(.6,.1,idle,false,0).liftChin<p.liftChin);
+});

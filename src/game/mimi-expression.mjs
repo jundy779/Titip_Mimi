@@ -12,12 +12,24 @@ export function spring() {
 }
 
 export function expressions(random = Math.random) {
+  const chin = spring(), ear = spring(), cheek = spring(), crown = spring();
+  let tapped = -10, pawAt = -10, pawSide = 1, lastMove = -10, lastX = 0;
   const gazeX = spring(), gazeY = spring(), neckX = spring(), neckY = spring();
   const bite = spring(), touch = spring(), tilt = spring(), stalk = spring(), ribbon = spring();
   let until = -1, x = 0, y = 0, next = 1.1, side = 1;
   let blinkAt = 1.7, flickAt = 2.6, glanceX = 0, glanceY = 0;
   return {
-    notice(t, px, py) { until = t + 1.6; x = px; y = py; },
+    boop(t) { tapped = t; },
+    notice(t, px, py, mouse = false) {
+      const elapsed = t - lastMove;
+      if (mouse && elapsed > 0 && elapsed < .18 && Math.abs(px - lastX) > .12 &&
+          Math.abs(px - lastX) / elapsed > 3 && py > -.65 && py < .25 && t - pawAt > 1.6) {
+        pawAt = t;
+        pawSide = Math.sign(px) || 1;
+      }
+      if (elapsed > 0) { lastMove = t; lastX = px; }
+      until = t + 2.2; x = px; y = py;
+    },
     frame(t, dt, s, still, sleep) {
       if (t >= next) {
         glanceX = random() < .45 ? 0 : random() * 1.1 - .55;
@@ -29,6 +41,14 @@ export function expressions(random = Math.random) {
       const interested = free && t < until;
       const targetX = interested ? x : free ? glanceX : s.lookX;
       const targetY = interested ? y : free ? glanceY : s.lookY;
+      const zone = s.contact?.zone, sideOfTouch = s.contact?.side || 0;
+      const liftChin = chin(zone === 'chin' ? 1 : 0, 17, dt);
+      const rub = cheek(zone === 'cheek' ? sideOfTouch : 0, 19, dt);
+      const press = crown(zone === 'crown' ? 1 : 0, 20, dt);
+      const fold = ear(zone === 'ear' ? sideOfTouch : 0, 24, dt);
+      const boop = t - tapped >= .38 ? 0 : Math.sin(Math.PI * Math.min(1, (t - tapped) / .38)) ** 2;
+      const paw = t - pawAt < .48 && free && s.gesture === 'idle' && s.mode === 'play'
+        ? pawSide * Math.sin(Math.PI * Math.min(1, (t - pawAt) / .48)) ** 2 : 0;
       const gx = gazeX(targetX * (1 - sleep), 42, dt);
       const gy = gazeY(targetY * (1 - sleep), 42, dt);
       const hx = neckX(gx, 13, dt), hy = neckY(gy, 13, dt);
@@ -45,7 +65,18 @@ export function expressions(random = Math.random) {
       const phase = Math.max(0, (t - flickAt) / .4);
       const flick = still ? 0 : Math.sin(phase * Math.PI * 3) * Math.sin(phase * Math.PI) * .15;
       const bow = ribbon(still ? 0 : lean - pet * .13 + s.gait * .07 + (s.impact || 0) * .23, 15, dt);
-      return { bite: bite(s.biting ? 1 : 0, 24, dt), gx, gy, hx, hy, pet, lean, hunt, lid, bow, left: side < 0 ? flick : 0, right: side > 0 ? flick : 0 };
+      return { liftChin, rub, press, fold, boop, paw, bite: bite(s.biting ? 1 : 0, 24, dt), gx, gy, hx, hy, pet, lean, hunt, lid, bow, left: side < 0 ? flick : 0, right: side > 0 ? flick : 0 };
     },
   };
+}
+
+// Koordinat relatif kepala, termasuk saat Mimi menunduk atau melompat.
+export function contact(x, y) {
+  const side = Math.sign(x);
+  if (Math.hypot(x, y + .065) < .125) return { zone:'nose', side:0 };
+  if (y > .42 && y < .9 && Math.abs(Math.abs(x) - .53) < .22) return { zone:'ear', side };
+  if ((x/.86)**2 + (y/.7)**2 > 1) return null;
+  if (y < -.26 && Math.abs(x) < .4) return { zone:'chin', side:0 };
+  if (y > .22) return { zone:'crown', side:x };
+  return { zone:'cheek', side };
 }
