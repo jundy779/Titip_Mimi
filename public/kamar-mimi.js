@@ -1,8 +1,19 @@
+import {connectRoom} from './mimi-progress.js';
 import {makeScene} from './mimi-scene.js';
 import {yarnGame} from './mimi-yarn.js';
 import {createLife,idleLines,moods} from './mimi-life.js';
 import {makeVoice} from './mimi-sound.js';
 const el=id=>document.getElementById(id),canvas=document.querySelector('canvas');
+let room;
+try { room=await connectRoom(); }
+catch {
+  el('room-status').textContent='Koneksi akun terputus. Tutup kamar dan buka lagi dari Profil.';
+  document.querySelector('.room').hidden=true;
+  document.querySelector('.panel').hidden=true;
+  throw Error('Kamar belum tersambung');
+}
+let storage=null;
+if(!room){try{storage=globalThis.localStorage;}catch{}}
 let scene;
 try{scene=makeScene(canvas)}catch(error){console.warn('Kamar Mimi',error)}
 el('fallback').hidden=!!scene;
@@ -14,13 +25,17 @@ const modes={
  play:['Pegang benangnya, tarik pelan, lalu kibaskan. Coba buat Mimi meleset!','Kibaskan benang','Kuping Mimi mengarah ke benang…']
 };
 let hearts=0;
-try{hearts=Math.max(0,Number(localStorage.getItem('mimi-room-hearts-v2'))||0)}catch{}
+try{hearts=Math.max(0,Number(storage?.getItem('mimi-room-hearts-v2'))||0)}catch{}
 el('score').textContent=hearts;
-const life=createLife(),voice=makeVoice();
-function reward(words,kind){el('speech').textContent=words;hearts++;el('score').textContent=hearts;try{localStorage.setItem('mimi-room-hearts-v2',String(hearts))}catch{}if(kind)life.bond(kind)}
+const life=createLife(storage),voice=makeVoice(storage);
+function bond(kind){
+  life.bond(kind);
+  if(room?.record(kind))refreshRoom(room.view());
+}
+function reward(words,kind){el('speech').textContent=words;hearts++;el('score').textContent=hearts;try{storage?.setItem('mimi-room-hearts-v2',String(hearts))}catch{}if(kind)bond(kind)}
 const soundButton=el('sound');
 function showSound(){soundButton.setAttribute('aria-pressed',String(voice.enabled));soundButton.textContent=voice.enabled?'Suara nyala':'Suara mati'}
-soundButton.onclick=()=>{voice.setEnabled(!voice.enabled);showSound();if(voice.enabled)voice.meow('happy')};
+soundButton.onclick=()=>{voice.setEnabled(!voice.enabled);room?.record(voice.enabled?"soundOn":"soundOff");showSound();if(voice.enabled)voice.meow('happy')};
 showSound();
 let shownMood='';
 function showMood(){const m=life.mood();if(m===shownMood)return;shownMood=m;el('mood').textContent=moods[m].icon+' '+moods[m].label}
@@ -46,23 +61,23 @@ function react(next,duration,words){
 }
 let lastBond=0;
 function stroke(side=0){
- if(performance.now()-lastBond>1500){lastBond=performance.now();life.bond('pet')}
+ if(performance.now()-lastBond>1500){lastBond=performance.now();bond('pet')}
  petSide=side;
  petEnd=performance.now()+1550;
  react('pet',1550,'Prrr… Mimi nyender ke tanganmu.');
 }
 el('pet').onclick=()=>stroke(.5);
 el('peek').onclick=()=>{
- if(gesture==='hide'){react('reveal',1050,'Baaa! Ketemu Iqlima ♡');life.bond('peek');voice.meow('happy')}
+ if(gesture==='hide'){react('reveal',1050,'Baaa! Ketemu Iqlima ♡');bond('peek');voice.meow('happy')}
  else react('hide',0,'Mimi tutup mata. Kamu sembunyi di mana?');
 };
 el('five').onclick=()=>{
- if(gesture==='offer'){react('highfive',850,'Plak! Tos kecil buat kamu.');life.bond('highfive');voice.chirp()}
+ if(gesture==='offer'){react('highfive',850,'Plak! Tos kecil buat kamu.');bond('highfive');voice.chirp()}
  else react('offer',0,'Tos, yuk! Sentuh kaki depan Mimi.');
 };
 let pet={lastMeal:0,bites:0,washed:0};
-try{const old=JSON.parse(localStorage.getItem('mimi-care-v1')||'{}');for(const k of Object.keys(pet))if(Number.isFinite(old[k]))pet[k]=old[k]}catch{}
-function savePet(){try{localStorage.setItem('mimi-care-v1',JSON.stringify(pet))}catch{}}
+try{const old=JSON.parse(storage?.getItem('mimi-care-v1')||'{}');for(const k of Object.keys(pet))if(Number.isFinite(old[k]))pet[k]=old[k]}catch{}
+function savePet(){try{storage?.setItem('mimi-care-v1',JSON.stringify(pet))}catch{}}
 function select(mode){
  gestureState('idle');yarn.reset();activePointer=null;
  Object.assign(s,{mode,catX:0,face:0,progress:0,drag:null,running:false,biting:false,foam:new Set([0,1,2,3,4,5])});
@@ -201,9 +216,38 @@ document.addEventListener('pointerdown',poke,true);
 document.addEventListener('keydown',poke,true);
 life.setFull(full());
 // Musim Leo (23 Juli–22 Agustus) atau ulang tahun Iqlima: Mimi memakai surai singa.
-{const d=new Date(),md=(d.getMonth()+1)*100+d.getDate();let bday='';try{bday=JSON.parse(localStorage.getItem('mimi-iqlima-v1')||'{}').birthday||''}catch{}
+{const d=new Date(),md=(d.getMonth()+1)*100+d.getDate();let bday='';try{
+ const index=JSON.parse(localStorage.getItem('mimi-spaces-v1')||'null');
+ const slot=index?(index.active==null?index.owners.length:index.owners.indexOf(index.active)):0;
+ if(!location.search.includes('app=1')&&slot>=0)bday=JSON.parse(localStorage.getItem((slot?'mimi-space:'+slot+':':'')+'mimi-iqlima-v1')||'{}').birthday||'';
+ }catch{}
  const mmdd=String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  s.leo=(md>=723&&md<=822)||bday===mmdd||location.search.includes('leo');s.birthday=bday===mmdd}
+const labels={play:'Main benang',feed:'Makan',wash:'Mandi',pet:'Dielus',chat:'Ngobrol',highfive:'Tos',peek:'Cilukba',import:'Progres lama'};
+function refreshRoom(data){
+  hearts=data.hearts;
+  el('score').textContent=hearts;
+  Object.assign(pet,data.care);
+  Object.assign(life.life,data.life);
+  life.setFull(full());
+  if(voice.enabled!==data.sound)voice.setEnabled(data.sound);
+  showSound();showMood();
+  el('room-book').hidden=false;
+  if(data.theme)document.documentElement.dataset.theme=data.theme;
+  const when=t=>t?new Date(t).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'belum tercatat';
+  el('room-stats').textContent='Energi '+Math.round(data.life.energy)+'% · Kedekatan '+Math.round(data.life.affection)+'%\nMakan terakhir '+when(pet.lastMeal)+' · Mandi terakhir '+when(pet.washed);
+  el('room-history').replaceChildren(...data.recent.map(event=>{
+    const li=document.createElement('li');
+    li.textContent=labels[event.kind]+' · '+when(event.at);
+    return li;
+  }));
+}
+el('room-theme').onclick=()=>{
+  const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';
+  document.documentElement.dataset.theme=theme;
+  room?.record(theme);
+};
+room?.start(refreshRoom);
 select('play');say(life.greeting());showMood();
 if(s.birthday)say('Selamat ulang tahun, Iqlima! Mimi pakai surai singa khusus buat kamu ♡');
 else if(s.leo)say('Rawr! Musim Leo, Mimi pakai surai singa biar kembaran sama kamu ♡');

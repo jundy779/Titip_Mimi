@@ -70,6 +70,17 @@ Main</button>
 <button id="sound" aria-pressed="true">Suara nyala</button>
 </div>
 </div>
+<section class="progress-card">
+  <p id="room-status" role="status">Menyambungkan Kamar Mimi…</p>
+  <button hidden id="room-import">Gabungkan progres lama di perangkat ini</button>
+  <details hidden id="room-book">
+    <summary>Hari-hari Mimi</summary>
+    <p id="room-stats"></p>
+    <button id="room-theme">Ganti tema kamar</button>
+    <h2>Interaksi terbaru</h2>
+    <ol id="room-history"></ol>
+  </details>
+</section>
 </main>
 <script type="module" src="kamar-mimi.js">
 </script>

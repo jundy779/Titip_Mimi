@@ -634,7 +634,21 @@ Future<void> openKamar(BuildContext context, MimiSync sync) async {
     _say(context, 'Kamar Mimi ada di web. Sambungkan akun di Profil dulu supaya alamatnya diketahui.');
     return;
   }
-  await openLink(context, sync.webUrl('kamar-mimi.html').toString());
+  if (!sync.signedIn) {
+    _say(context, 'Masuk dari Profil dulu supaya progres Mimi tersimpan di akunmu.');
+    return;
+  }
+  try {
+    final base = sync.webUrl('kamar-mimi.html');
+    if (base.scheme != 'https') throw StateError('HTTPS diperlukan');
+    final data = await sync.call('/v1/room/ticket', {});
+    if (!context.mounted) return;
+    final room = base.replace(fragment: 'room=${data['key'] as String}');
+    final opened = await launchUrl(room, mode: LaunchMode.inAppWebView);
+    if (!opened && context.mounted) _say(context, 'Kamar Mimi belum bisa dibuka.');
+  } catch (_) {
+    if (context.mounted) _say(context, 'Kamar Mimi belum tersambung. Periksa koneksi dan coba lagi.');
+  }
 }
 
 /// Kalimat mengkhawatirkan di catatan: tawarkan bantuan, tanpa menghakimi.
