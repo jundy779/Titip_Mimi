@@ -30,7 +30,7 @@ const stories=[
  ['Kangen Mimi','Mimi juga kangen. Mau duduk dekat?','Duduk bareng','Sini, tempat sebelah Mimi hangat.']
 ];
 function options(items){el('choices').replaceChildren();for(const [label,go] of items){const b=document.createElement('button');b.textContent=label;b.onclick=go;el('choices').append(b)}}
-function talk(){options(stories.map(([label,reply,next,end])=>[label,()=>{el('speech').textContent=reply;options([[next,()=>{reward(end,'chat');voice.meow('soft');options([]);el('action').hidden=false;el('action').focus()}]]);el('choices').firstChild.focus()}]));el('action').hidden=true}
+function talk(){s.talkUntil=clock+.8;options(stories.map(([label,reply,next,end])=>[label,()=>{s.talkUntil=clock+1.35;el('speech').textContent=reply;options([[next,()=>{s.talkUntil=clock+.65;reward(end,'chat');voice.meow('soft');options([]);el('action').hidden=false;el('action').focus()}]]);el('choices').firstChild.focus()}]));el('action').hidden=true}
 const say=words=>el('speech').textContent=words;
 const yarn=yarnGame(s,say,()=>{reward('Kena! Mimi mendekap benangnya ♡','play');voice.meow('happy')});
 let biteEnd=0,lastRub=null,activePointer=null,strokeStart=null,petEnd=0;
