@@ -586,3 +586,11 @@ Run Actions `46436086645`: analisis tanpa error atau warning, Flutter 57 tes lul
 - **Tanda hapus di batch penuh.** Sinkron web hanya mengulang putaran bila masih ada titipan tertunda. Bila satu batch berisi 500 titipan, tanda hapus di belakangnya menunggu sinkron berikutnya. Kini putaran diulang juga bila tanda hapus masih ada. Di pemakaian biasa dampaknya hanya terlambat, karena sinkron dipicu lagi saat tab aktif atau dialog ditutup.
 - Hasil: server 114 lulus (tes baru: aturan mode Telegram), web 61 lulus, `npm run build` bersih. Chrome headless 390 px dengan server e2e: 72 tombol di empat menu diklik sebagai tamu dan sebagai akun tanpa error JavaScript; simpan, cari, muat ulang, pindahkan ke akun, sinkron ke perangkat kedua, dan akun kedua tidak melihat titipan akun pertama. Skenario 500 titipan plus satu tanda hapus berakhir dengan 500 titipan dan satu hapus di server, tanpa tanda tertunda.
 - Belum teruji: bot dari environment di server online dengan mode polling.
+
+### 17 Desember 2026 | Regresi sinkronisasi dan kartu akun
+
+- Lokal, Node 24.24.0, TZ Asia/Jakarta. Build Astro berhasil. Semua 69 tes web lulus, termasuk delapan kasus baru di tests/sync-regression.test.mjs dengan data fiktif dan respons API simulasi.
+- Chromium headless lokal, build dist. tests/browser/planner.html lulus pada 320, 360, 390, 768, dan 1280 piksel dalam tema terang dan gelap. tests/browser/components.html lulus untuk To-Do, kartu akun (termasuk hapus setelah mencatat ganti sandi), CSV dan kalender. Jalankan hanya di origin pengujian kosong.
+- Ruang web pertama mempertahankan kunci lama. Setelah keluar, data lokal pemilik disimpan terpisah dan muncul lagi ketika masuk dengan akun yang sama. Data tamu yang dibuat ketika akun sudah punya ruang tetap di ruang tamu. Pemisahan ruang dalam satu browser tidak mengenkripsi penyimpanan. Data lama yang sudah tercampur sebelum pembaruan tidak dapat dipilah otomatis.
+- Flutter memiliki tes 501 tanda hapus di mobile/test/server_test.dart. SDK Flutter tidak tersedia di mesin lokal. Verifikasi melalui CI serta dua perangkat uji sebelum rilis.
+- Belum diuji dengan akun Google asli, Telegram produksi, Pterodactyl, atau HP Iqlima. Uji keluar saat offline, masuk akun kedua, kembali ke akun pertama, lalu cocokkan antrean, jurnal, dan isi server. Jangan hapus penyimpanan browser yang masih berisi perubahan lokal.

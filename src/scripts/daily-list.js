@@ -1,3 +1,4 @@
+import { personal } from './mimi-space.mjs';
 import { mimiSay } from './mimi-bubble.js';
 import { logWin, unlogWin } from './iqlima-ui.js';
 export function mountDailyList(sheet, today) {
@@ -17,9 +18,9 @@ export function mountDailyList(sheet, today) {
   }
   function write(change) {
     try {
-      const latest = JSON.parse(localStorage.getItem(key) || '{}');
+      const latest = JSON.parse(personal.getItem(key) || '{}');
       change(latest);
-      localStorage.setItem(key, JSON.stringify(latest));
+      personal.setItem(key, JSON.stringify(latest));
       page = latest;
       summarize();
       status.textContent = 'Tersimpan di perangkat ini.';
@@ -104,7 +105,7 @@ export function mountDailyList(sheet, today) {
   function open() {
     key = 'mimi-daily-list:' + date.value;
     try {
-      page = JSON.parse(localStorage.getItem(key) || '{}');
+      page = JSON.parse(personal.getItem(key) || '{}');
       status.textContent = '';
     } catch {
       page = {};

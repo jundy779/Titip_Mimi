@@ -2,32 +2,37 @@
 // Titipan tetap tersimpan di browser (bisa dipakai offline); server menjadi salinan bersama antarperangkat.
 // Tanpa konfigurasi PUBLIC_GOOGLE_CLIENT_ID, semua fungsi ini diam dan web berjalan lokal seperti biasa.
 
+import { space, personal } from './mimi-space.mjs';
 import { syncJournal } from './mimi-journal.mjs';
 
 const stateKey = 'titip-mimi-sync-v1';
 const tokenKey = 'titip-mimi-session';
-const apiBase = (import.meta.env.PUBLIC_MIMI_API || '').replace(/\/$/, '');
+const apiBase = (import.meta.env?.PUBLIC_MIMI_API || '').replace(/\/$/, '');
 // Client ID dari build, atau dari server yang mengisi <meta name="mimi-google"> saat halaman dikirim.
-const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || globalThis.document?.querySelector('meta[name="mimi-google"]')?.getAttribute('content') || '';
+const googleClientId = import.meta.env?.PUBLIC_GOOGLE_CLIENT_ID || globalThis.document?.querySelector('meta[name="mimi-google"]')?.getAttribute('content') || '';
 const crossOrigin = Boolean(apiBase) && new URL(apiBase, location.href).origin !== location.origin;
 const uuid = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
 const strip = ({ seq, deleted, ...item }) => item;
 
 function readState() {
   try {
-    const s = JSON.parse(localStorage.getItem(stateKey) || '{}');
-    return { user: s.user || null, cursor: s.cursor || 0, migrated: Boolean(s.migrated), dirty: Array.isArray(s.dirty) ? s.dirty : [], tombstones: Array.isArray(s.tombstones) ? s.tombstones : [], lastSync: s.lastSync || 0 };
+    const s = JSON.parse(personal.getItem(stateKey) || '{}');
+    return { user: s.user && s.user.id === space.owner ? s.user : null, cursor: s.cursor || 0, migrated: Boolean(s.migrated), dirty: Array.isArray(s.dirty) ? s.dirty : [], tombstones: Array.isArray(s.tombstones) ? s.tombstones : [], lastSync: s.lastSync || 0 };
   } catch { return { user: null, cursor: 0, migrated: false, dirty: [], tombstones: [], lastSync: 0 }; }
 }
 
 export function createSync({ getItems, setItems, notify = () => {} }) {
   let state = readState();
   let status = '', timer = 0, running = null, again = false, profile = null;
-  const enabled = Boolean(googleClientId);
-  const persist = () => { try { localStorage.setItem(stateKey, JSON.stringify(state)); } catch {} };
+  const enabled = Boolean(googleClientId && space);
+  const persist = (next = state) => {
+    personal.setItem(stateKey, JSON.stringify(next));
+    state = next;
+  };
   const token = () => { try { return localStorage.getItem(tokenKey) || ''; } catch { return ''; } };
 
   async function api(path, body) {
+    space.check();
     const headers = { 'Content-Type': 'application/json', 'X-Mimi': '1' };
     if (crossOrigin) { headers['X-Mimi-Client'] = 'token'; if (token()) headers.Authorization = 'Bearer ' + token(); }
     const res = await fetch(apiBase + path, {
@@ -35,12 +40,14 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const data = res.status === 204 ? {} : await res.json().catch(() => ({}));
+    space.check();
     if (!res.ok) { const error = new Error(data.message || 'Gagal'); error.status = res.status; error.code = data.code; throw error; }
     return data;
   }
 
   // Dipanggil sebelum titipan disimpan di browser: beri ID, tandai yang berubah, catat yang dihapus.
-  function stamp(prev, next) {
+  function stamp(prev, next, write) {
+    const tombstones = [...state.tombstones];
     const now = Date.now();
     const before = new Map(prev.filter(i => i.clientId).map(i => [i.clientId, i]));
     const dirty = new Set(state.dirty);
@@ -58,15 +65,17 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
     });
     for (const [id, old] of before) {
       if (old.demo) continue;
-      state.tombstones.push({ clientId: id, deleted: true, updatedAt: now });
+      tombstones.push({ clientId: id, deleted: true, updatedAt: now });
       dirty.delete(id);
     }
-    state.dirty = [...dirty];
-    persist();
+    const previous = state;
+    persist({ ...state, dirty: [...dirty], tombstones });
+    try { write(out); }
+    catch (error) { persist(previous); throw error; }
     return out;
   }
 
-  function ready() { return enabled && state.user && state.migrated; }
+  function ready() { return enabled && state.user && state.migrated && !getItems().some(i => !i.clientId); }
   const realItems = () => getItems().filter(i => !i.demo);
 
   function schedule(delay = 800) {
@@ -78,25 +87,30 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
   function setStatus(text) { status = text; renderProfile(); }
 
   // Gabungkan data server ke browser: versi yang lebih baru menang, sama seperti di server.
-  function merge(remote) {
+  function merge(remote, dirty, tombstones, rejected) {
     if (!remote.length) return;
     const local = getItems();
-    const byId = new Map(local.map((item, index) => [item.clientId, index]));
-    const next = local.slice();
-    const removed = new Set();
-    let changed = false;
+    const byId = new Map(local.map(item => [item.clientId, item]));
+    const removed = new Map(tombstones.map(t => [t.clientId, t.updatedAt]));
+    const added = [];
+    let changed = byId.size !== local.length;
     for (const r of remote) {
-      const index = byId.get(r.clientId);
-      const mine = index === undefined ? null : next[index];
-      if (mine && (mine.updatedAt || 0) > r.updatedAt) continue;
-      if (r.deleted) { if (mine) { removed.add(r.clientId); changed = true; } continue; }
+      const id = r.clientId;
+      const mine = byId.get(id);
+      if (rejected.has(id) || (removed.get(id) || 0) >= r.updatedAt ||
+          (mine && mine.updatedAt > r.updatedAt)) continue;
+      dirty.delete(id);
+      if (r.deleted) { if (byId.delete(id)) changed = true; continue; }
       const item = strip(r);
-      if (mine && mine.updatedAt === r.updatedAt && JSON.stringify(mine) === JSON.stringify(item)) continue;
-      if (mine) next[index] = item; else next.unshift(item);
-      state.dirty = state.dirty.filter(id => id !== r.clientId);
+      if (mine && JSON.stringify(mine) === JSON.stringify(item)) continue;
+      if (!mine) added.push(id);
+      byId.set(id, item);
       changed = true;
     }
-    if (changed) setItems(next.filter(item => !removed.has(item.clientId)));
+    if (changed) {
+      const order = new Set([...added.reverse(), ...byId.keys()]);
+      setItems([...order].map(id => byId.get(id)).filter(Boolean));
+    }
   }
 
   // Kalender tersambung (Luma, Google, dan lain-lain): selama web terbuka, minta server mengecek yang sudah
@@ -115,31 +129,41 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
       setStatus('Menyinkronkan…');
       try {
         await pokeCalendars();
+        // Karantina penolakan hanya selama putaran ini. Perubahan tetap
+        // tersimpan dan bisa dikirim lagi setelah pengguna memperbaikinya.
+        const rejected = new Set();
         do {
           again = false;
           const dirty = new Set(state.dirty);
-          const tombs = state.tombstones.slice();
-          const changes = [...getItems().filter(i => dirty.has(i.clientId)), ...tombs].slice(0, 500);
+          const changes = [...getItems().filter(i => dirty.has(i.clientId)), ...state.tombstones]
+            .filter(c => !rejected.has(c.clientId)).slice(0, 500);
           const sentAt = new Map(changes.map(c => [c.clientId, c.updatedAt]));
           const res = await api('/v1/sync', { changes, since: state.cursor });
-          // Hanya hapus tanda "belum terkirim" bila titipan tidak berubah lagi selama permintaan berjalan.
-          const done = new Set(res.results.filter(r => r.status !== 'invalid').map(r => r.clientId));
-          const current = new Map(getItems().map(i => [i.clientId, i.updatedAt]));
-          state.dirty = state.dirty.filter(id => !(done.has(id) && current.get(id) === sentAt.get(id)));
-          state.tombstones = state.tombstones.filter(t => !(tombs.includes(t) && done.has(t.clientId)));
-          merge(res.items);
-          state.cursor = res.cursor;
-          state.lastSync = Date.now();
-          persist();
-          // Batch penuh: masih ada titipan atau tanda hapus yang belum ikut terkirim.
-          if (res.more || (state.dirty.length > 0 || state.tombstones.length > 0) && changes.length === 500) again = true;
+          const done = new Set();
+          for (const r of res.results) {
+            if (r.status === 'invalid') rejected.add(r.clientId);
+            else done.add(r.clientId);
+          }
+          const pending = new Set(state.dirty);
+          for (const i of getItems()) {
+            if (done.has(i.clientId) && i.updatedAt === sentAt.get(i.clientId)) pending.delete(i.clientId);
+          }
+          const tombstones = state.tombstones.filter(t => !(changes.includes(t) && done.has(t.clientId)));
+          // Bila penulisan gagal, cursor lama tetap berlaku untuk percobaan berikutnya.
+          merge(res.items, pending, tombstones, rejected);
+          const advanced = res.cursor > state.cursor;
+          persist({ ...state, dirty: [...pending], tombstones, cursor: res.cursor, lastSync: Date.now() });
+          if ((res.more && advanced) || (changes.length === 500 &&
+              ([...pending].some(id => !rejected.has(id)) || tombstones.some(t => !rejected.has(t.clientId))) &&
+              res.results.length)) again = true;
         } while (again);
         // Catatan harian (dinding bangga, lega, cek keluar, To-Do harian) ikut sinkron dengan HP.
-        const changed = await syncJournal(api, localStorage, state.user.id);
+        const changed = await syncJournal(api, personal, state.user.id);
         if (changed.length) document.dispatchEvent(new CustomEvent('mimi-journal', { detail: changed }));
-        setStatus('');
+        setStatus(rejected.size ? rejected.size + ' perubahan belum diterima. Periksa isi titipan.' : '');
       } catch (error) {
-        if (error.status === 401) { signedOut('Sesi berakhir. Masuk lagi, ya.'); }
+        if (error.name === 'QuotaExceededError') { setStatus('Penyimpanan browser penuh. Kosongkan ruang lalu coba lagi.'); return; }
+        if (error.status === 401) { signedOut(); }
         else setStatus(navigator.onLine === false ? 'Sedang offline. Titipan aman di browser, nanti Mimi coba lagi.' : 'Belum bisa sinkron. Mimi coba lagi sebentar lagi.');
       } finally { running = null; }
     })();
@@ -150,26 +174,17 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
     try {
       setStatus('Memeriksa akun Google…');
       const res = await api('/v1/auth/google', { credential });
-      if (res.token) try { localStorage.setItem(tokenKey, res.token); } catch {}
-      const switched = state.user && state.user.id !== res.user.id;
-      state = { ...state, user: res.user, ...(switched ? { cursor: 0, migrated: false } : {}) };
-      // Browser tanpa titipan sungguhan tidak perlu ditanya: contoh bawaan dibuang, lalu langsung tersambung.
-      if (!realItems().length) { if (getItems().length) setItems([]); state.migrated = true; }
-      persist();
-      setStatus('');
-      notify(state.migrated ? 'Akun tersambung. Mimi ambil titipanmu dari akun ♡' : 'Akun tersambung ♡');
-      if (state.migrated) await sync();
-      document.dispatchEvent(new Event('mimi-login'));
+      space.enter(res.user, res.token);
     } catch (error) {
       setStatus(error.message || 'Belum bisa masuk. Coba lagi, ya.');
     }
   }
 
-  function signedOut(message = '') {
+  function signedOut() {
+    clearTimeout(timer);
     state = { ...state, user: null };
-    try { localStorage.removeItem(tokenKey); } catch {}
-    persist();
-    setStatus(message);
+    try { space.enter(null); }
+    catch { setStatus('Gagal menutup ruang. Periksa penyimpanan browser.'); }
   }
 
   // Fitur lain bisa membereskan diri sebelum sesi berakhir (misalnya mencabut notifikasi perangkat ini).
@@ -177,18 +192,17 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
   async function logout() {
     for (const fn of logoutHooks) { try { await fn(); } catch {} }
     try { await api('/v1/auth/logout', {}); } catch {}
-    signedOut('Sudah keluar. Titipan di browser ini tetap ada.');
+    signedOut();
   }
 
   async function migrate() {
     const items = realItems();
     if (items.length !== getItems().length) setItems(items);
-    state.dirty = [...new Set([...state.dirty, ...items.map(i => i.clientId)])];
-    state.migrated = true;
-    persist();
+    try { persist({ ...state, dirty: [...new Set([...state.dirty, ...items.map(i => i.clientId)])], migrated: true }); }
+    catch { setStatus('Penyimpanan browser penuh. Periksa ruang kosong.'); return; }
     setStatus('Memindahkan ' + items.length + ' titipan…');
     await sync();
-    if (!status) notify(items.length + ' titipan sudah tersimpan di akunmu ♡');
+    if (!status) notify('Titipan dan catatan harian sudah tersinkron ♡');
   }
 
   // ---------- Bagian Akun di Profil ----------
@@ -220,7 +234,7 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
     out.hidden = !state.user;
     $('[data-app-link]').hidden = !state.user;
     ask.hidden = !state.user || state.migrated;
-    $('[data-migrate-text]').textContent = 'Pindahkan ' + count + ' titipan dari browser ini ke akunmu? Titipan di browser tetap ada.';
+    $('[data-migrate-text]').textContent = 'Sinkronkan ' + (count ? count + ' titipan dan ' : '') + 'catatan harian di browser ini dengan akunmu?';
     button.hidden = Boolean(state.user);
     if (tgBox?.isConnected && Boolean(tg) !== Boolean(state.user)) void refreshTelegram();
     if (!state.user && !button.dataset.ready) {
@@ -377,7 +391,10 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
 
   // Titipan lama belum punya ID sinkron: beri ID tanpa mengubah waktu perubahan.
   const items = getItems();
-  if (items.some(i => !i.clientId)) setItems(items.map(i => i.clientId ? i : { ...i, clientId: uuid(), updatedAt: i.updatedAt || 1 }), true);
+  if (items.some(i => !i.clientId)) {
+    try { setItems(items.map(i => i.clientId ? i : { ...i, clientId: uuid(), updatedAt: i.updatedAt || 1 }), true); }
+    catch { setStatus('Penyimpanan browser penuh. Kosongkan ruang lalu muat ulang.'); }
+  }
 
   if (enabled) {
     setInterval(() => { if (!document.hidden) void sync(); }, 60000);
@@ -392,7 +409,7 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
   async function call(path, body) {
     if (!enabled || !state.user) throw new Error('Masuk dulu, ya.');
     try { return await api(path, body); }
-    catch (error) { if (error.status === 401) signedOut('Sesi berakhir. Masuk lagi, ya.'); throw error; }
+    catch (error) { if (error.status === 401) signedOut(); throw error; }
   }
 
   // Unggah lampiran: server meneruskannya ke Telegram pemilik dan mengembalikan penanda lampiran.
@@ -406,7 +423,7 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
     catch { throw new Error('Server Mimi belum terjangkau. Cek internet, ya.'); }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      if (res.status === 401) signedOut('Sesi berakhir. Masuk lagi, ya.');
+      if (res.status === 401) signedOut();
       const error = new Error(data.message || (res.status === 413 ? 'File maksimal 20 MB, ya.' : 'Belum bisa mengunggah.'));
       error.status = res.status; error.code = data.code; throw error;
     }
