@@ -42,7 +42,11 @@ async function checkWidth(width) {
     }
     if (width <= 600) {
       const journal = one('.journal').getBoundingClientRect();
-      for (const selector of ['.agenda', '.mimi-list', '.shelf', '.mimi-play-link']) {
+      click('[data-open-sheet=todo]');
+      const todo = one('dialog[open] .mimi-list');
+      assert(todo && todo.clientWidth > 0 && todo.scrollWidth <= todo.clientWidth + 1, 'Lebar To-Do');
+      click('dialog[open] [data-close-sheet]');
+      for (const selector of ['.agenda', '.journal-actions', '.daily-tiles']) {
         assert(Math.abs(one(selector).getBoundingClientRect().width - journal.width) <= 1, 'Lebar kartu ' + selector);
       }
     }

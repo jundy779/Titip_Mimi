@@ -126,6 +126,18 @@ void main() {
     expect(dirty, {'a1234567'});
   });
 
+  test('501 tanda hapus terkirim dalam satu putaran tanpa menunggu timer', () async {
+    final server = FakeServer();
+    final hp = device(server);
+    await hp.sync.connect('https://mimi.contoh.id', 'abcd-2345');
+    hp.sync.tombstones = List.generate(501, (i) => <String, dynamic>{
+      'clientId': 'deleted-$i', 'deleted': true, 'updatedAt': 100,
+    });
+    await hp.sync.sync();
+    expect(hp.sync.tombstones, isEmpty);
+    expect(server.items['iqlima']!.length, 501);
+  });
+
   test('alamat server: https wajib kecuali jaringan lokal', () {
     expect(cleanServer('https://mimi.contoh.id/'), 'https://mimi.contoh.id');
     expect(cleanServer('https://mimi.contoh.id:8443/x?y=1'), 'https://mimi.contoh.id:8443');

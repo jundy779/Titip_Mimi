@@ -1,10 +1,11 @@
+import { personal } from './mimi-space.mjs';
 // Rapor mingguan di web, sama dengan HP (mobile/lib/rapor.dart): Senin sampai Minggu,
 // dihitung di browser dari dinding bangga dan agenda. Bisa dibagikan sebagai gambar.
 import { weekReport, reportRange, reportTime } from './iqlima.mjs';
 
 const winsKey = 'mimi-wins-v1';
 const closedKey = 'mimi-rapor-tutup';
-const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch { return d; } };
+const read = (k, d) => { try { return JSON.parse(personal.getItem(k) || 'null') ?? d; } catch { return d; } };
 const make = (tag, text = '', cls = '') => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
 const ink = '#402e39', soft = '#705965', accent = '#96395f';
 
@@ -110,7 +111,7 @@ export function openRapor(items, notify = () => {}) {
   close.onclick = finish;
   box.addEventListener('click', e => { if (e.target === box) finish(); });
   box.addEventListener('close', () => box.remove());
-  done.onclick = () => { try { localStorage.setItem(closedKey, JSON.stringify(closedFor(new Date()))); } catch {} finish(); document.dispatchEvent(new Event('mimi-rapor-closed')); };
+  done.onclick = () => { try { personal.setItem(closedKey, JSON.stringify(closedFor(new Date()))); } catch {} finish(); document.dispatchEvent(new Event('mimi-rapor-closed')); };
   share.onclick = async () => {
     share.disabled = true;
     try {

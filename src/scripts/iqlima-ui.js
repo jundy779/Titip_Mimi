@@ -1,11 +1,12 @@
+import { personal } from './mimi-space.mjs';
 // Antarmuka fitur Iqlima di Hari Ini dan Profil. Logika murni ada di iqlima.mjs.
 import { icon } from './line-icons.mjs';
 import { mountMic } from './capture-extras.js';
 import { cleanIg, igLink, cleanPhone, parseSetupHash, parseDump, weekStats, praise, helpMessage, waLink, needsSupport, support, feelings, firstbornLine, careKinds, defaultCare, dueCare, isLeoSeason, birthdayInfo, dayKey } from './iqlima.mjs';
 
 const keys = { wins: 'mimi-wins-v1', out: 'mimi-out-v1', lega: 'mimi-lega-v1', care: 'mimi-selfcare-v1', me: 'mimi-iqlima-v1' };
-const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? d; } catch { return d; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const read = (k, d) => { try { const v = JSON.parse(personal.getItem(k) || 'null'); return v ?? d; } catch { return d; } };
+const write = (k, v) => { try { personal.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const make = (tag, text = '', cls = '') => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
 const button = (text, cls = '', type = 'button') => { const b = make('button', text, cls); b.type = type; return b; };
 
@@ -88,7 +89,8 @@ function openDump(api) {
 // ---------- Cek sebelum keluar ----------
 const defaultOut = ['Dompet', 'HP', 'Kunci', 'Charger'];
 function mountOut(card, api) {
-  const state = read(keys.out, { items: defaultOut, day: '', checked: [] });
+  const saved = read(keys.out, null);
+  const state = saved ?? { items: defaultOut, day: '', checked: [] };
   const today = dayKey(new Date());
   if (state.day !== today) { state.day = today; state.checked = []; }
   const list = card.querySelector('[data-out-list]'), status = card.querySelector('[data-out-status]');
@@ -120,7 +122,7 @@ function mountOut(card, api) {
     if (!name || state.items.includes(name)) { input.value = ''; return; }
     state.items = [...state.items, name].slice(0, 20); write(keys.out, state); input.value = ''; render();
   };
-  write(keys.out, state);
+  if (saved) write(keys.out, state);
   render();
 }
 

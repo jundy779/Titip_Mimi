@@ -1,3 +1,4 @@
+import { personal } from './mimi-space.mjs';
 import { downloadAlarm } from './calendar-alarm.mjs';
 import { mountSystemSettings, notifyDue, setWorkerApi } from './system-reminders.js';
 import { createPush } from './mimi-push.js';
@@ -51,20 +52,20 @@ let visitState={enabled:true,lastVisit:'',pets:0};
 try{visitState=visit(localStorage).state}catch{}
 // Tanpa titipan contoh: ruang Iqlima mulai kosong. Contoh lama yang belum pernah diubah
 // (masih bertanda demo) ikut dibersihkan; contoh yang sudah diubah sudah kehilangan tanda itu.
-try{items=(JSON.parse(localStorage.getItem(key)||'[]')||[]).filter(item=>!item.demo)}catch{items=[]}
+try{items=(JSON.parse(personal.getItem(key)||'[]')||[]).filter(item=>!item.demo)}catch{items=[]}
 function make(tag,txt){const n=document.createElement(tag);n.textContent=txt;return n}
 function identifyReminders(entries) {
   return entries.map(entry => entry.time && !entry.reminderId ?
     {...entry, reminderId: globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2)} : entry);
 }
 let sync=null;
-function save(next){try{next=identifyReminders(next);if(sync)next=sync.stamp(items,next);localStorage.setItem(key,JSON.stringify(next));items=next;sync?.schedule();return true}catch{alert('Titipannya belum tersimpan. Penyimpanan browser mungkin penuh atau dibatasi.');return false}}
+function save(next){try{next=identifyReminders(next);const write=value=>personal.setItem(key,JSON.stringify(value));if(sync)next=sync.stamp(items,next,write);else write(next);items=next;sync?.schedule();return true}catch{alert('Titipannya belum tersimpan. Penyimpanan browser mungkin penuh atau dibatasi.');return false}}
 if(items.some(item=>item.time && !item.reminderId))save(items);
 let ready=false;
 // Data dari server ditulis langsung tanpa ditandai sebagai perubahan lokal.
 sync=createSync({
   getItems:()=>items,
-  setItems:(next,quiet)=>{try{localStorage.setItem(key,JSON.stringify(next));items=next}catch{return}if(!quiet&&ready&&!document.querySelector('dialog[open]'))render()},
+  setItems:(next,quiet)=>{personal.setItem(key,JSON.stringify(next));items=next;if(!quiet&&ready&&!document.querySelector('dialog[open]'))render()},
   notify:text=>{el('notice').textContent=text},
 });
 setWorkerApi(sync.apiBase);
@@ -443,14 +444,19 @@ function accountActions(dlg,card){
   const changed=make('button','Aku baru ganti sandi');
   changed.onclick=async()=>{
     if(!await ask('Catat perubahan sandi?',identity,'Catat'))return;
-    const updated=recordEvent(card,'Ganti sandi dicatat');
-    if(save(items.map(item=>item===card?updated:item))){dlg.close();render();detail(updated);mimiSay('password')}
+    const current=items.find(item=>card.clientId ? item.clientId===card.clientId : item===card);
+    if(!current){dlg.close();render();return}
+    const updated=recordEvent(current,'Ganti sandi dicatat');
+    const index=items.indexOf(current);
+    if(save(items.map(item=>item===current?updated:item))){
+      dlg.close();render();detail(items[index]);mimiSay('password');
+    }
   };
   const remove=make('button','Hapus kartu akun');
   remove.onclick=async()=>{
     if(!await ask('Hapus kartu akun ini?',identity,'Lanjutkan'))return;
     if(!await ask('Yakin hapus dari Mimi?',identity+'. Kartu dan riwayatnya akan dihapus. Akun di layanan asal tetap aktif.','Ya, hapus kartu'))return;
-    if(save(items.filter(item=>item!==card))){dlg.close();render();el('notice').textContent='Kartu akun sudah dihapus dari Mimi.'}
+    if(save(items.filter(item=>card.clientId ? item.clientId!==card.clientId : item!==card))){dlg.close();render();el('notice').textContent='Kartu akun sudah dihapus dari Mimi.'}
   };
   dlg.append(changed,remove);
 }
@@ -695,6 +701,12 @@ document.addEventListener('mimi-login',()=>{
   const open=document.querySelector('#page dialog[open]')?.dataset.sheet;
   if(open)openProfileSheet(open);else render();
 });
+try {
+  if (sync.state.user && sessionStorage.getItem('mimi-login-event') === String(sync.state.user.id)) {
+    sessionStorage.removeItem('mimi-login-event');
+    document.dispatchEvent(new Event('mimi-login'));
+  }
+} catch {}
 function openProfileSheet(name){
   document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
   tab='Profil';render();

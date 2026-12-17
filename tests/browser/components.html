@@ -49,6 +49,7 @@ function upload(selector, filename, text) {
 function pass(title) { report.textContent += 'Lulus · ' + title + '\n'; }
 
 async function dailyList() {
+  click('[data-open-sheet=todo]');
   input('[data-list-date]', '2091-05-07', 'change');
   const task = '[data-list-group="Tugasku"]';
   input(task + ' form input', 'Uji pita');

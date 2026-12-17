@@ -1,3 +1,4 @@
+import { personal } from './mimi-space.mjs';
 // Surat dari Jundy dan rencana berdua.
 // Dengan akun (server): pasangan tersambung lewat kode undangan, surat dan rencana tersinkron.
 // Tanpa akun: surat dan ajakan dikirim sebagai tautan (#surat?d=… / #rencana?d=…) lewat WhatsApp.
@@ -7,8 +8,8 @@ import { icon, stickerImage, stickerNames } from './line-icons.mjs';
 
 const localKey = 'mimi-letters-v1';
 const meKey = 'mimi-iqlima-v1';
-const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch { return d; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const read = (k, d) => { try { return JSON.parse(personal.getItem(k) || 'null') ?? d; } catch { return d; } };
+const write = (k, v) => { try { personal.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const make = (tag, text = '', cls = '') => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
 const dayTime = iso => new Date(iso).toLocaleString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const planTime = t => t ? new Date(t).toLocaleString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Belum ada tanggal';

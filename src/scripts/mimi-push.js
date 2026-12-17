@@ -1,3 +1,4 @@
+import { personal } from './mimi-space.mjs';
 // Notifikasi walau web ditutup (Web Push). Butuh akun Mimi: server yang mengirim pengingat
 // ke layanan push browser, jadi agenda dan jaga diri tetap sampai saat tab sudah ditutup.
 import { worker } from './system-reminders.js';
@@ -5,7 +6,7 @@ import { defaultCare } from './iqlima.mjs';
 
 const careKey = 'mimi-selfcare-v1';
 const make = (tag, text = '', cls = '') => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
-const careSettings = () => { try { return { ...defaultCare, ...(JSON.parse(localStorage.getItem(careKey) || '{}').settings || {}) }; } catch { return { ...defaultCare }; } };
+const careSettings = () => { try { return { ...defaultCare, ...(JSON.parse(personal.getItem(careKey) || '{}').settings || {}) }; } catch { return { ...defaultCare }; } };
 export const pushSupported = () => Boolean(globalThis.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in globalThis && 'Notification' in globalThis);
 const keyBytes = b64 => Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - b64.length % 4) % 4)), c => c.charCodeAt(0));
 function deviceLabel() {

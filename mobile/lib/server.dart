@@ -394,26 +394,33 @@ class MimiSync extends ChangeNotifier {
     notifyListeners();
     try {
       await _pokeCalendars();
+      final rejected = <String>{};
       do {
         _again = false;
         final changes = [
           ..._read().where((e) => dirty.contains(e.id)).map(entryToItem),
           ...tombstones,
-        ].take(500).toList();
+        ].where((c) => !rejected.contains(c['clientId'])).take(500).toList();
         final sentAt = {for (final c in changes) c['clientId'] as String: c['updatedAt']};
-        final sentTombs = [...tombstones];
+        final sentTombs = changes.where((c) => c['deleted'] == true).toSet();
         final res = await _call('/v1/sync', {'changes': changes, 'since': cursor});
-        final done = (res['results'] as List).whereType<Map>().where((r) => r['status'] != 'invalid').map((r) => r['clientId'] as String).toSet();
+        final results = (res['results'] as List).whereType<Map>();
+        rejected.addAll(results.where((r) => r['status'] == 'invalid').map((r) => r['clientId'] as String));
+        final done = results.where((r) => r['status'] != 'invalid').map((r) => r['clientId'] as String).toSet();
         final current = {for (final e in _read()) e.id: e.updatedAt};
         // Tanda "belum terkirim" hanya dihapus bila titipan tidak berubah lagi selama permintaan berjalan.
         dirty.removeWhere((id) => done.contains(id) && current[id] == sentAt[id]);
         tombstones.removeWhere((t) => sentTombs.contains(t) && done.contains(t['clientId']));
-        final merged = mergeRemote(_read(), (res['items'] as List).whereType<Map>().map((i) => Map<String, dynamic>.from(i)).toList(), dirty);
+        final merged = mergeRemote(_read(), (res['items'] as List).whereType<Map>().where((r) => !rejected.contains(r['clientId'])).map((i) => Map<String, dynamic>.from(i)).toList(), dirty);
         if (merged.changed) await _writeQuiet(merged.entries);
+        final previousCursor = cursor;
         cursor = (res['cursor'] as num).toInt();
         lastSync = DateTime.now().millisecondsSinceEpoch;
         await _persist();
-        if (res['more'] == true || (dirty.isNotEmpty && changes.length == 500)) _again = true;
+        final pending = dirty.any((id) => !rejected.contains(id)) ||
+            tombstones.any((t) => !rejected.contains(t['clientId']));
+        if ((res['more'] == true && cursor > previousCursor) ||
+            (pending && changes.length == 500 && results.isNotEmpty)) _again = true;
       } while (_again);
       // Catatan harian (dinding bangga, lega, cek keluar, To-Do harian) ikut sinkron dengan web.
       try {
@@ -431,7 +438,7 @@ class MimiSync extends ChangeNotifier {
       } on ApiError catch (e) {
         if (e.status == 401) rethrow;
       }
-      status = '';
+      status = rejected.isEmpty ? '' : '${rejected.length} perubahan belum diterima. Periksa isi titipan.';
     } on ApiError catch (e) {
       if (e.status == 401) {
         await _signedOut('Sesi berakhir. Sambungkan lagi dari Profil, ya.');
