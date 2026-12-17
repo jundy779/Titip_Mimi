@@ -1,0 +1,51 @@
+// Pegas teredam kritis dengan solusi analitik. dt dalam detik.
+export function spring() {
+  let value = 0, velocity = 0;
+  return (goal, rate, dt) => {
+    const offset = value - goal;
+    const change = velocity + rate * offset;
+    const decay = Math.exp(-rate * dt);
+    velocity = (velocity - rate * change * dt) * decay;
+    value = goal + (offset + change * dt) * decay;
+    return value;
+  };
+}
+
+export function expressions(random = Math.random) {
+  const gazeX = spring(), gazeY = spring(), neckX = spring(), neckY = spring();
+  const bite = spring(), touch = spring(), tilt = spring(), stalk = spring(), ribbon = spring();
+  let until = -1, x = 0, y = 0, next = 1.1, side = 1;
+  let blinkAt = 1.7, flickAt = 2.6, glanceX = 0, glanceY = 0;
+  return {
+    notice(t, px, py) { until = t + 1.6; x = px; y = py; },
+    frame(t, dt, s, still, sleep) {
+      if (t >= next) {
+        glanceX = random() < .45 ? 0 : random() * 1.1 - .55;
+        glanceY = glanceX ? random() * .45 - .12 : 0;
+        next = t + 1.4 + random() * 2.6;
+      }
+      const free = !still && !s.drag && s.lookAt == null && (s.mode !== 'play' || s.motion === 'rest') &&
+        !s.biting && !s.petted && (!s.habit || s.habit === 'idle');
+      const interested = free && t < until;
+      const targetX = interested ? x : free ? glanceX : s.lookX;
+      const targetY = interested ? y : free ? glanceY : s.lookY;
+      const gx = gazeX(targetX * (1 - sleep), 42, dt);
+      const gy = gazeY(targetY * (1 - sleep), 42, dt);
+      const hx = neckX(gx, 13, dt), hy = neckY(gy, 13, dt);
+      const pet = touch(s.petted ? 1 : 0, s.petted ? 23 : 10, dt);
+      const lean = tilt(still ? 0 : interested ? -.16 * gx : -.08 * gx, 8, dt);
+      const hunt = stalk(s.mode === 'play' && s.motion === 'stalk' ? 1 : 0, 17, dt);
+      if (t > blinkAt + .26) blinkAt = t + 2.1 + random() * 3.8;
+      const u = t - blinkAt;
+      const lid = u < 0 ? 1 : u < .09 ? 1 - u / .09 : (u - .09) / .17;
+      if (t > flickAt + .4) {
+        flickAt = t + 2 + random() * 5;
+        side = random() < .5 ? -1 : 1;
+      }
+      const phase = Math.max(0, (t - flickAt) / .4);
+      const flick = still ? 0 : Math.sin(phase * Math.PI * 3) * Math.sin(phase * Math.PI) * .15;
+      const bow = ribbon(still ? 0 : lean - pet * .13 + s.gait * .07 + (s.impact || 0) * .23, 15, dt);
+      return { bite: bite(s.biting ? 1 : 0, 24, dt), gx, gy, hx, hy, pet, lean, hunt, lid, bow, left: side < 0 ? flick : 0, right: side > 0 ? flick : 0 };
+    },
+  };
+}

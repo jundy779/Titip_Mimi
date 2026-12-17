@@ -1,3 +1,4 @@
+import { expressions } from './mimi-expression.mjs';
 // Kamar Mimi 3D · gaya anime cel-shaded (toon + outline + rim light + bloom).
 // Kontrak sama dengan versi lama: makeScene(canvas) -> {render(t, s), world(event, z)}.
 // Satuan ruang: x kanan, y atas (lantai ~0.1, kepala Mimi ~1.45), z ke arah pemain.
@@ -379,7 +380,7 @@ export function makeScene(canvas) {
     fg.restore();
   }
   function drawFace(open, gx, gy, happy, mouth) {
-    const key = [Math.round(open * 8), Math.round(gx * 6), Math.round(gy * 6), happy, mouth].join();
+    const key = [Math.round(open * 8), Math.round(gx * 14), Math.round(gy * 10), happy, mouth].join();
     if (key === faceKey) return;
     faceKey = key;
     fg.clearRect(0, 0, 768, 768);
@@ -593,8 +594,15 @@ export function makeScene(canvas) {
 
   // ---------- Kamera, ukuran, kualitas adaptif ----------
   let lastSize = '', quality = coarse ? 1.5 : 2, aspect = 1;
+  const expression = expressions();
+  function notice(e) {
+    const point = world(e, .55);
+    expression.notice(clock, Math.tanh((point.x - cat.position.x) * 1.4), Math.tanh(point.y - 1.55));
+  }
+  canvas.addEventListener('pointerdown', notice);
   const pointer = { x: 0, y: 0 }, sway = { x: 0, y: 0 };
   canvas.addEventListener('pointermove', e => {
+    notice(e);
     const r = canvas.getBoundingClientRect();
     pointer.x = (e.clientX - r.left) / r.width * 2 - 1;
     pointer.y = (e.clientY - r.top) / r.height * 2 - 1;
@@ -658,13 +666,14 @@ export function makeScene(canvas) {
     const bell = Math.sin(Math.PI * Math.min(1, (s.habitT || 0) * 1.05));
     const sleepW = habitW.sleep, groomW = habitW.groom, stretchW = habitW.stretch * bell, yawnW = habitW.yawn * bell, askW = habitW.ask;
     // Mimi: posisi, jongkok, lompat, dan napas.
+    const pose = expression.frame(t, dt, s, still, sleepW);
     const step = Math.sin(s.stridePhase) * s.gait;
     const breath = Math.sin(t * (2.35 - 1.2 * sleepW)) * (.019 + .018 * sleepW);
     const compress = (s.crouch || 0) * .11 + (s.impact || 0) * .15 + sleepW * .2 + stretchW * .08;
     const base = .11 + (s.lift || 0) + (s.hop || 0) + Math.abs(step) * .036;
     cat.position.set(s.catX, base, 0);
     cat.rotation.y = s.face || 0;
-    bodyPivot.rotation.z = -(s.lookX * .02 + step * .03) - (s.petted ? .05 : 0) + sleepW * .06;
+    bodyPivot.rotation.z = -(pose.hx * .02 + step * .03) - pose.pet * .05 + sleepW * .06;
     bodyPivot.rotation.x = stretchW * .28;
     body.position.set(0, .64 - compress, -.06);
     body.scale.set(1 + compress * .4, 1 - compress * .7 + breath * .4, 1 + breath * .3);
@@ -692,27 +701,26 @@ export function makeScene(canvas) {
     updateTail(s.tailPhase || t * 1.7, s.gait || 0, sleepW);
 
     // Kepala: menoleh, mengangguk, miring manja saat dielus.
-    const nod = breath - compress + (s.biting ? -.085 * Math.abs(Math.sin(t * 12)) : 0);
+    const nod = breath - compress + (-.085 * pose.bite * Math.abs(Math.sin(t * 12)));
     const lick = groomW * Math.sin(t * 9) * .04;
-    head.position.set(.035 * s.lookX + .12 * (s.nuzzle || 0) + groomW * .06, 1.45 + nod - sleepW * .42 - stretchW * .25 + lick + askW * Math.abs(Math.sin(t * 3)) * .03, sleepW * .14 + stretchW * .2);
+    head.position.set(.035 * pose.hx + .12 * (s.nuzzle || 0) + groomW * .06, 1.45 + nod + .045 * pose.pet - sleepW * .42 - stretchW * .25 + lick + askW * Math.abs(Math.sin(t * 3)) * .03, sleepW * .14 + stretchW * .2);
     head.rotation.set(
-      -s.lookY * .14 + (s.biting ? .1 : 0) + sleepW * .3 + groomW * .3 - yawnW * .35,
-      s.lookX * .21 + .28 * (s.nuzzle || 0) - groomW * .25,
-      -(s.nuzzle || 0) * .22 + (s.petted ? .12 : 0) + Math.sin(t * .9) * .02 + sleepW * .25 - groomW * .15 + askW * .28);
-    const twitch = !still && t % 6.3 < .18 ? Math.sin(t * 60) * .12 : 0;
+      -pose.hy * .14 + pose.bite * .1 + sleepW * .3 + groomW * .3 - yawnW * .35,
+      pose.hx * .21 + .28 * (s.nuzzle || 0) - groomW * .25,
+      -(s.nuzzle || 0) * .22 + pose.pet * .12 + pose.lean + Math.sin(t * .9) * .02 + sleepW * .25 - groomW * .15 + askW * .28);
+    bow.rotation.z = -.25 + pose.bow;
     mane.visible = Boolean(s.leo);
     if (mane.visible) mane.rotation.z = Math.sin(t * 1.3) * .04;
-    ears[0].rotation.z = .38 + (s.petted ? .22 : 0) + twitch + sleepW * .25 - askW * .08;
-    ears[1].rotation.z = -.38 - (s.petted ? .22 : 0) - (s.mode === 'play' && s.motion !== 'rest' ? .08 : 0) - sleepW * .25 + askW * .08;
-    ears[0].rotation.x = ears[1].rotation.x = s.mode === 'play' && s.motion === 'stalk' ? -.25 : 0;
+    const spread = .38 + pose.pet * .22 + sleepW * .25 - askW * .08;
+    ears[0].rotation.z = spread + pose.left - pose.hx * .08;
+    ears[1].rotation.z = -spread - pose.right - pose.hx * .08;
+    ears[0].rotation.x = ears[1].rotation.x = -.25 * pose.hunt;
 
-    const cycle = t % 4.9;
-    const closed = sleepW > .5 || stretchW > .3 || yawnW > .3;
-    const blink = closed ? 0 : Math.min(1, Math.abs(cycle - 4.6) / .13) * (1 - .35 * habitW.sleep);
-    const happy = !closed && Boolean(s.petted || (s.cover || 0) > .5 || s.gesture === 'highfive' || s.motion === 'hug' || groomW > .5);
+    const blink = pose.lid * (1 - Math.min(1, Math.max(sleepW * 1.4, stretchW * 2, yawnW * 2, pose.pet * 1.3)));
+    const happy = sleepW < .5 && Boolean(pose.pet > .6 || (s.cover || 0) > .5 || s.gesture === 'highfive' || s.motion === 'hug' || groomW > .5);
     const mouth = yawnW > .25 ? 'yawn' : groomW > .5 ? 'tongue'
-      : (s.biting || s.mode === 'chat' || s.gesture === 'reveal' || s.motion === 'pounce' || (askW > .5 && Math.sin(t * 3) > .3)) ? 'open' : 'smile';
-    drawFace(blink, s.lookX, s.lookY, happy, mouth);
+      : ((s.biting && Math.sin(t * 24) > 0) || (s.mode === 'chat' && t < s.talkUntil && Math.sin(t * 16) > -.25) || s.gesture === 'reveal' || s.motion === 'pounce' || (askW > .5 && Math.sin(t * 3) > .3)) ? 'open' : 'smile';
+    drawFace(blink, pose.gx, pose.gy, happy, mouth);
     if (sleepW > .8 && clock - lastZ > 1.4) { lastZ = clock; snore(s.catX + head.position.x, 1.45 + .2); }
 
     // Mainan sesuai mode.
