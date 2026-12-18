@@ -1123,3 +1123,7 @@ body .journal .journal-actions img { border-radius:50% }
   .journal :is(.daily-tiles,.journal-actions) img {transition:transform .18s ease-out}
   .journal :is(.daily-tiles,.journal-actions) :is(button,a):is(:hover,:focus-visible) img {transform:translateY(-3px) rotate(-4deg)}
 }
+.agenda-query { display:flex; align-items:center; gap:.4rem; margin-bottom:.65rem }
+.timeline .agenda-query input[type=search] { min-width:0; margin:0 }
+.agenda-query button { flex:none; padding:.65rem }
+.agenda-query button[aria-pressed=true] { color:var(--mimi-on-primary); background:var(--mimi-primary) }

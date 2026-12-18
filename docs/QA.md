@@ -614,3 +614,5 @@ Build Astro dan 75 tes web lulus. Chromium lokal dengan WebGL SwiftShader 390 ×
 - Node 24, TZ Asia/Jakarta. 80 tes web dan 116 tes server lulus. Termasuk pergantian tema dua arah dengan penyimpanan simulasi dan validasi API memakai basis data sementara. Build Astro dan TypeScript server lulus.
 - Periksa manual di Android dan iOS dengan akun uji yang sama. Ganti tema di web, sinkronkan HP, ubah kembali dari HP dan periksa web. Coba agenda lintas bulan, font besar dan peralihan cahaya sore di Kamar Mimi.
 - WebGL dinonaktifkan dalam uji browser ini. Perangkat fisik, pemulihan cadangan produksi, akun Google nyata dan rilis toko belum diuji.
+- Uji tambahan dengan WebGL SwiftShader di Chromium 390 × 844, zona waktu UTC. Render siang pukul 12 dan malam pukul 22 memperlihatkan perbedaan cahaya serta latar. Ketukan Elus Mimi sempat melewati batas 5 detik pada perender perangkat lunak. Performa sentuhan perangkat fisik belum terukur.
+- Chromium 320 px dengan agenda simulasi Kelas seni. Pertanyaan ketik “Mimi, ada apa besok?” menampilkan satu agenda pukul 11.00 sesuai pratinjau hari kedua. Pengenalan suara langsung belum diuji.

@@ -57,14 +57,36 @@ export function makeScene(canvas) {
   // ---------- Latar lukisan teras (sedikit diburamkan untuk kesan kedalaman) ----------
   const backdrop = new Image();
   let bgTex = null, bgAspect = 1672 / 941;
+  let lastTint = '';
+  function tintTerrace(dusk, night) {
+    if (!bgTex) return;
+    const key = dusk + ':' + night;
+    if (key === lastTint) return;
+    lastTint = key;
+    const c = bgTex.image, g = c.getContext('2d');
+    g.filter = 'blur(1.6px) saturate(1.08)';
+    g.drawImage(backdrop, -4, -4, c.width + 8, c.height + 8);
+    g.filter = 'none';
+    const shade = g.createLinearGradient(0, 0, 0, c.height);
+    shade.addColorStop(0, 'rgba(247,124,99,' + dusk * .45 + ')');
+    shade.addColorStop(1, 'rgba(234,136,70,' + dusk * .18 + ')');
+    g.fillStyle = shade;
+    g.fillRect(0, 0, c.width, c.height);
+    const sky = g.createLinearGradient(0, 0, 0, c.height);
+    sky.addColorStop(0, 'rgba(19,21,65,' + night * .94 + ')');
+    sky.addColorStop(.6, 'rgba(53,47,104,' + night * .70 + ')');
+    sky.addColorStop(1, 'rgba(88,55,87,' + night * .46 + ')');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, c.width, c.height);
+    bgTex.needsUpdate = true;
+  }
   backdrop.onload = () => {
     bgAspect = backdrop.naturalWidth / backdrop.naturalHeight;
     const c = document.createElement('canvas');
     c.width = 1280; c.height = Math.round(1280 / bgAspect);
-    const g = c.getContext('2d');
-    g.filter = 'blur(1.6px) saturate(1.08)';
-    g.drawImage(backdrop, -4, -4, c.width + 8, c.height + 8);
     bgTex = new THREE.CanvasTexture(c);
+    lightMinute = -1;
+    daylight();
     bgTex.colorSpace = THREE.SRGBColorSpace;
     scene.background = bgTex;
     lastSize = '';
@@ -655,6 +677,8 @@ export function makeScene(canvas) {
     lightMinute = minute;
     const now = new Date();
     const distance = Math.abs(now.getHours() + now.getMinutes() / 60 - 12);
+    const night = THREE.MathUtils.smoothstep(distance, 6, 8);
+    tintTerrace(THREE.MathUtils.smoothstep(distance, 4, 6) * (1 - night), night);
     sun.color.copy(noon).lerp(dawn, THREE.MathUtils.smoothstep(distance, 3, 6))
       .lerp(moon, THREE.MathUtils.smoothstep(distance, 6, 8));
     sun.intensity = 2.05 - .65 * THREE.MathUtils.smoothstep(distance, 5, 8);

@@ -268,7 +268,11 @@ function agendaList(target,rows){
     target.append(section);
   }
 }
-function render(){refreshReminder();document.body.dataset.page=tab;const nav=document.querySelector('nav');
+let stopAgendaMic;
+function render(){
+stopAgendaMic?.();
+stopAgendaMic=null;
+refreshReminder();document.body.dataset.page=tab;const nav=document.querySelector('nav');
 for(const button of nav.children){
   const name=button.dataset.section;
   button.onclick=()=>{if(tab!==name){tab=name;el('notice').textContent='';render()}};
@@ -322,13 +326,31 @@ if(rows.length){
   search.type='search';
   search.placeholder='Cari judul, hari ini, atau besok';
   search.setAttribute('aria-label','Cari agenda');
-  schedule.before(search);
+  const field=make('div',''), mic=make('button',''), answer=make('p','');
+  field.className='agenda-query';
+  mic.type='button';
+  mic.className='quiet';
+  mic.setAttribute('aria-label','Dikte pertanyaan agenda');
+  mic.title='Dikte memakai layanan suara browser';
+  mic.append(icon('mic'));
+  field.append(search,mic);
+  answer.setAttribute('role','status');
+  answer.hidden=true;
+  schedule.before(field,answer);
+  stopAgendaMic=mountMic(mic,search,text=>{el('notice').textContent=text});
   search.oninput=()=>{
-    const query=search.value.trim().toLowerCase();
+    const query=search.value.trim().toLowerCase().replace(/[?.!]+$/,'');
     const when=/\b(besok|hari ini|lusa)\b/.exec(query);
     const key=when?localDay(dateOffset({'hari ini':0,besok:1,lusa:2}[when[0]])):'';
-    const title=when?query.replace(when[0],'').trim():query;
+    const title=when?query.replace(when[0],'').trim()
+      .replace(/^(?:mimi,? *)?(?:ada apa|ada agenda apa|apa saja agenda|apa agenda|jadwal apa|agenda apa|jadwal saya|agendaku|berapa agenda|jam berapa)\b/,'').trim():query;
     const result=rows.filter(row=>row.time.startsWith(key)&&row.title.toLowerCase().includes(title));
+    const open=result.filter(x=>!x.done);
+    answer.hidden=!when||!result.length;
+    if(!answer.hidden){
+      const first=open[0];
+      answer.textContent=first?open.length+' agenda tersisa. '+first.title+' · '+(first.allDay?'Seharian':first.time.slice(11,16)):'Semua agenda yang cocok sudah selesai.';
+    }
     schedule.replaceChildren();
     if(result.length)agendaList(schedule,result);
     else schedule.append(make('p','Tidak ada agenda yang cocok.'));

@@ -1178,11 +1178,12 @@ class _RoomState extends ConsumerState<Room> {
       ..sort((a, b) => a.due!.compareTo(b.due!));
     final agenda = entries.where((e) => e.time != null).toList()
       ..sort((a, b) => a.time!.compareTo(b.time!));
-    final phrase = agendaQuery.toLowerCase().trim();
+    final phrase = agendaQuery.toLowerCase().trim().replaceFirst(RegExp(r'[?.!]+$'), '');
     final when = RegExp(r'\b(besok|hari ini|lusa)\b').firstMatch(phrase)?.group(0);
     final offset = const {'hari ini': 0, 'besok': 1, 'lusa': 2}[when];
     final date = offset == null ? null : DateTime(now.year, now.month, now.day + offset);
-    final term = when == null ? phrase : phrase.replaceFirst(when, '').trim();
+    final term = when == null ? phrase : phrase.replaceFirst(when, '').trim()
+        .replaceFirst(RegExp(r'^(?:mimi,? *)?(?:ada apa|ada agenda apa|apa saja agenda|apa agenda|jadwal apa|agenda apa|jadwal saya|agendaku|berapa agenda|jam berapa)\b'), '').trim();
     final rows = switch (widget.index) {
       0 => const <Entry>[],
       1 => entries.where(
