@@ -621,3 +621,7 @@ Build Astro dan 75 tes web lulus. Chromium lokal dengan WebGL SwiftShader 390 ×
 - Node 24, TZ Asia/Jakarta, 82 tes web lulus. Termasuk pergantian tumpuan kaki, gerakan dikurangi dan elusan setelah tidur atau berlari.
 - Chromium WebGL SwiftShader, 390 × 844, tombol Elus Mimi dipicu berulang. Sampel posisi Y kedua kaki beralih dari 0,215 dan 0,151 ke 0,143 dan 0,256. WebGL aktif tanpa tampilan cadangan.
 - Lebar 320, 360, 390, 768 dan 1280 px. Tidak ada luapan horizontal pada halaman atau empat tombol kegiatan. Belum mengukur latensi sentuhan di HP fisik atau memeriksa tampilan produksi.
+
+### 18 Desember 2026 · Bulu dan tumpuan Mimi
+- Chromium WebGL SwiftShader pada 480 × 940, skala 1,5. Tampilan cadangan tidak aktif. Dibandingkan dengan hp-149, terlihat tekstur bulu, bantalan menghadap lantai saat duduk dan bayangan kontak di bawah kaki.
+- Build Astro dan 82 tes web lulus. Berkas adegan di public dan dist identik. Perbandingan visual lokal belum mengukur FPS perangkat fisik maupun memastikan deployment produksi.
