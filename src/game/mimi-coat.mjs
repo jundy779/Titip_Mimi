@@ -1,0 +1,57 @@
+// Pola digambar sekali di atlas UV. Sumbu tengah dada ada di u=.5,
+// sedangkan punggung melintasi batas kiri dan kanan tekstur.
+export function paintCoat(g, n, kind) {
+  g.save();
+  g.scale(n/512,n/512);
+  const grad=g.createLinearGradient(0,0,0,512);
+  const head=kind==='head', paw=kind==='leg', tail=kind==='tail';
+  const colors=head ? ['#e79755','#ffcb84','#ffe1a1','#fff4df']
+    : paw ? ['#de8344','#f3aa59','#ffdb97','#fff7e6']
+    : ['#f3af65','#ffc379','#f5b061','#ffcb83'];
+  colors.forEach((color,i)=>grad.addColorStop([0,.43,.69,1][i],color));
+  g.fillStyle=grad;
+  g.fillRect(0,0,512,512);
+  const stroke = (d,c) => {g.fillStyle=c;g.fill(new Path2D(d));};
+  const ivory='#fff5df', copper='#ce723c';
+  if(head) {
+    for(const side of [-1,1]){
+      g.save(); g.translate(256,0);g.scale(side,1);
+      stroke('M-1 186 Q6 256 22 307 L21 299 Q37 332 65 337 L59 330 Q112 354 156 332 L143 348 Q193 327 256 345 V512 H-1Z',ivory);
+      stroke('M-1 0 H16 Q15 132 0 187 Q-6 99 -1 0',copper);
+      stroke('M26 0 H54 Q33 87 33 150 L27 137 L22 161 Q18 96 26 0',copper);
+      stroke('M65 0 H101 Q62 57 61 136 L55 120 L51 135 Q52 42 65 0','#dc8041');
+      stroke('M256 205 Q197 178 162 232 L172 212 Q128 226 73 302 Q124 273 171 249 L167 258 Q217 229 256 260Z',copper);
+      stroke('M256 304 Q186 232 89 324 Q166 299 183 301 L178 306 Q229 301 256 323Z','#db7f45');
+      g.restore();
+    }
+  } else if (tail) {
+    for(const y of [82,158,233,310])stroke('M0 '+y+' q122 -25 262 -4 t250 4 v36 q-96 -21 -250 -10 t-262 10Z',copper);
+    stroke('M0 0 H512 V68 Q356 43 311 63 L323 54 Q176 75 80 52 L90 58 L0 68Z',ivory);
+  } else if(kind==='rear') {
+    stroke('M0 104 Q124 93 199 211 Q112 167 0 176Z M512 104 Q388 93 313 211 Q400 167 512 176Z','#df8647');
+    stroke('M0 216 Q91 195 161 275 Q83 247 0 284Z M512 216 Q421 195 351 275 Q429 247 512 284Z','#dd7e40');
+  } else if(paw) {
+    stroke('M0 315 Q179 346 210 318 L200 335 Q250 300 284 319 T512 315 V512 H0Z',ivory);
+    stroke('M0 186 Q104 164 191 233 Q86 206 0 228Z M512 186 Q408 164 321 233 Q426 206 512 228Z',copper);
+  } else {
+    for(const side of [-1,1]){
+      g.save();g.translate(256,0);g.scale(side,1);
+      stroke('M-1 0 H88 Q101 163 61 212 L70 202 Q45 249 48 286 Q33 314 62 387 L56 366 Q66 417 136 512 H-1Z',ivory);
+      for(const [y,l] of [[68,128],[183,96],[272,144],[330,102],[419,132]]){
+        g.save();g.translate(256,y);
+        stroke('M0 -40 Q-85 -41 -'+l+' 12 Q-81 -10 -76 5 L-92 18 Q-56 4 0 26Z',copper);
+        g.restore();
+      }
+      g.restore();
+    }
+  }
+  // Sapuan pendek searah pertumbuhan bulu.
+  let seed=192;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  for(let i=0;i<3400;i++){
+    const x=rand()*512,y=rand()*512,dx=(x-256)*.038;
+    g.strokeStyle=i%3?'#fff4d62b':'#aa552819';
+    g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+dx*.6,y+6,x+dx,y+8+rand()*9);g.stroke();
+  }
+  g.restore();
+}

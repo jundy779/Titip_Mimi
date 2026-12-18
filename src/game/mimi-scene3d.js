@@ -1,3 +1,5 @@
+import {articulate, skin, joint, stepHind} from './mimi-rig.mjs';
+import {paintCoat} from './mimi-coat.mjs';
 import {posture, stride} from './mimi-posture.mjs';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -15,8 +17,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const C = {
-  cream: 0xffebd3, chest: 0xfffbf6, inner: 0xf69391, pad: 0xf29fb0, nose: 0xe88a99,
-  bow: 0xee6d8b, bowDark: 0xcf4c6c, outline: 0x6a3a4e, whisker: 0x995d57,
+  cream: 0xffebd3, chest: 0xfffbf6, inner: 0xe87c70, pad: 0xf29fb0, nose: 0xc45766,
+  bow: 0xe94473, bowDark: 0xa6234a, outline: 0x743d37, whisker: 0x995d57,
   bowl: 0xd77f97, milk: 0xfbe9d7, fish: 0xeeb064, yarn: 0xc78ab0,
 };
 
@@ -42,10 +44,10 @@ async function loadKitten() {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 4500);
   try {
-    const res = await fetch('./mimi-kitten.glb', {signal:controller.signal});
+    const res = await fetch('./mimi-kitten.glb?v=ginger2', {signal:controller.signal});
     if (!res.ok) throw Error(String(res.status));
     const {scene} = await new GLTFLoader().parseAsync(await res.arrayBuffer(), '');
-    if (!scene.getObjectByName('Foreleg')?.isSkinnedMesh) throw Error('Rig Mimi');
+    if (!['Foreleg','Hindleg','Trunk','Tail'].every(k=>scene.getObjectByName(k)?.isSkinnedMesh)) throw Error('Rig Mimi');
     return scene;
   } catch {
     // Bangun bentuk identik jika aset belum masuk cache saat koneksi terputus.
@@ -125,7 +127,7 @@ export async function makeScene(canvas) {
   sun.shadow.bias = -.0008;
   sun.target.position.set(0, .8, 0);
   scene.add(sun, sun.target);
-  scene.add(new THREE.HemisphereLight(0xfff6fa, 0xe3a9bb, 1.12));
+  scene.add(new THREE.HemisphereLight(0xfff6fa, 0xe3a9bb, .99));
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), new THREE.ShadowMaterial({ color: 0x7c3d5b, opacity: .26 }));
   floor.rotation.x = -Math.PI / 2;
@@ -134,11 +136,11 @@ export async function makeScene(canvas) {
   scene.add(floor);
 
   // ---------- Material toon dengan rim light dan outline inverted hull ----------
-  const grad = new THREE.DataTexture(new Uint8Array([150, 215, 255]), 3, 1, THREE.RedFormat);
+  const grad = new THREE.DataTexture(new Uint8Array([106, 141, 204, 231, 255]), 5, 1, THREE.RedFormat);
   grad.minFilter = grad.magFilter = THREE.NearestFilter;
   grad.needsUpdate = true;
 
-  function toon(color, { rim = .55, ...opts } = {}) {
+  function toon(color, { rim = .27, ...opts } = {}) {
     const m = new THREE.MeshToonMaterial({ color, gradientMap: grad, ...opts });
     m.onBeforeCompile = sh => {
       sh.uniforms.rimStrength = { value: rim };
@@ -148,6 +150,10 @@ export async function makeScene(canvas) {
           {
             vec3 nv = normalize(normal);
             float f = 1.0 - abs(dot(nv, normalize(vViewPosition)));
+            float light = dot(nv,normalize(vec3(-0.54,0.75,0.39)));
+            float band = smoothstep(-0.05,0.035,light);
+            gl_FragColor.rgb *= mix(vec3(.91,.80,.88),vec3(1.),band);
+            gl_FragColor.rgb += vec3(.068,.043,.013)*smoothstep(.83,.98,light)*rimStrength;
             float side = 0.35 + 0.65 * smoothstep(-0.3, 0.5, -nv.x + nv.y * 0.4);
             gl_FragColor.rgb += vec3(1.0, 0.95, 0.9) * smoothstep(0.6, 0.7, f) * rimStrength * side;
           }`);
@@ -202,6 +208,10 @@ export async function makeScene(canvas) {
     pad: toon(C.pad, { rim: .2 }), nose: toon(C.nose, { rim: .3 }),
   };
 
+  const fur = kind => toon(0xffffff, {map:canvasTexture(512,(g,n)=>paintCoat(g,n,kind)),rim:.21});
+  const sleeves = fur('leg'), mantle = fur('body'), breeches = fur('rear');
+  const ginger = toon(0xf7b56b,{map:coat,rim:.16});
+
   // ---------- Mimi ----------
   const cat = new THREE.Group();
   scene.add(cat);
@@ -225,98 +235,57 @@ export async function makeScene(canvas) {
   const underBody = shadow(1.95,1.42), underFeet = [shadow(.6,.65),shadow(.6,.65)];
   const bodyPivot = new THREE.Group();
   cat.add(bodyPivot);
-  const body = part(shape('Trunk'), mat.cream, { outline: .014 });
+  const body = skin(model.getObjectByName('Trunk'), mantle,outlineMat(.009));
   const chest = part(shape('Bib'), mat.chest, { outline: 0 });
   body.add(chest);
   bodyPivot.add(body);
-  // Lengkungan tulang belakang menggerakkan dada dan punggung bersama.
-  const sections = [body,chest].map(mesh=>({mesh,rest:mesh.geometry.attributes.position.array.slice()}));
-  let previousBend=0,previousArch=0;
-  function spine(bend, arch) {
-    if(Math.abs(bend-previousBend)+Math.abs(arch-previousArch)<.0005)return;
-    previousBend=bend;previousArch=arch;
-    for(const {mesh,rest} of sections){
-      const geo=mesh.geometry, p=geo.attributes.position;
-      for(let i=0;i<p.count;i++){
-        const u=rest[3*i+1], offset=Math.max(0,1-((u-.06)/.72)**2);
-        p.setXYZ(i,rest[3*i]+bend*offset,u,rest[3*i+2]-arch*offset);
-      }
-      p.needsUpdate=true;
-      geo.computeVertexNormals();
-    }
-  }
   const hind=[], rearShade=[shadow(.62,.72),shadow(.62,.72)];
   const haunch = [], feet = [], legs = [], paws = [];
   for (const side of [-1, 1]) {
-    const h = part(shape('Haunch'), mat.cream);
+    const h = part(shape('Haunch'), breeches,{outline:.003});
     h.position.set(side * .355, .34, -.14);
     bodyPivot.add(h); haunch.push(h);
-    const f = part(ellipsoid(.178, .122, .268), mat.cream);
+    const f = part(shape('Foot'), mat.chest,{outline:.007});
     f.position.set(side * .39, .14, .18);
     bodyPivot.add(f); feet.push(f);
-    for(const rear of [false,true]) {
-    const leg = clone(model.getObjectByName('Foreleg'));
-    leg.material = mat.cream;
-    leg.castShadow = true;
-    leg.frustumCulled = false;
-    const edge = new THREE.SkinnedMesh(leg.geometry, outlineMat(.009));
-    edge.bind(leg.skeleton, leg.bindMatrix);
-    edge.frustumCulled = false;
-    edge.raycast = noRay;
-    leg.add(edge);
-    bodyPivot.add(leg); (rear?hind:legs).push(leg);
+    const pad=part(ellipsoid(.065,.016,.069,16,10),mat.pad,{outline:0,cast:false});
+    pad.position.set(0,-.098,-.009);
+    f.add(pad);
+    for(const toe of [-1,0,1]){
+      const bean=part(ellipsoid(.029,.015,.032,12,8),mat.pad,{outline:0,cast:false});
+      bean.position.set(toe*.063,-.092,.105-.018*Math.abs(toe));
+      f.add(bean);
     }
-    const paw = part(ellipsoid(.175, .17, .135), mat.chest);
+    for(const rear of [false,true]) {
+      const leg=skin(clone(model.getObjectByName(rear?'Hindleg':'Foreleg')),sleeves,outlineMat(.005));
+      bodyPivot.add(leg);
+      (rear?hind:legs).push(leg);
+    }
+    const paw = part(shape('Foot').clone().rotateX(-Math.PI/2), mat.chest,{outline:.007});
     const bean = part(ellipsoid(.075, .062, .03), mat.pad, { outline: 0, cast: false });
-    bean.position.set(0, -.02, .119);
+    bean.position.set(0, -.02, .094);
     paw.add(bean);
     for (let j = -1; j <= 1; j++) {
       const toe = part(ellipsoid(.034, .03, .016), mat.pad, { outline: 0, cast: false });
-      toe.position.set(j * .055, .065, .116);
+      toe.position.set(j * .055, .077, .094);
       paw.add(toe);
       // Tiga ujung jari membulat, ikut berputar bersama telapak.
-      const tip = part(ellipsoid(.064,.073,.062,16,12), mat.chest, {outline:0,cast:false});
-      tip.position.set(j * .082, .105 - Math.abs(j) * .018, .042);
+      const tip = part(ellipsoid(.051,.057,.046,16,12), mat.chest, {outline:0,cast:false});
+      tip.position.set(j * .069, .157 - Math.abs(j) * .021, .011);
       paw.add(tip);
     }
     bodyPivot.add(paw); paws.push(paw);
   }
 
-  // Ekor: tabung meruncing dengan ujung mengembang, dibangun ulang tiap frame di buffer yang sama.
-  const TS = 38, TR = 18;
-  const tailGeo = new THREE.BufferGeometry();
-  tailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((TS + 1) * (TR + 1) * 3), 3));
-  tailGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array((TS + 1) * (TR + 1) * 3), 3));
-  {
-    const idx = [];
-    for (let i = 0; i < TS; i++) for (let j = 0; j < TR; j++) {
-      const a = i * (TR + 1) + j, b = a + TR + 1;
-      idx.push(a, a + 1, b, b, a + 1, b + 1);
-    }
-    tailGeo.setIndex(idx);
-  }
-  const tailUv = [];
-  for (let i = 0; i <= TS; i++) for (let j = 0; j <= TR; j++) tailUv.push(j / TR, i / TS);
-  tailGeo.setAttribute('uv', new THREE.Float32BufferAttribute(tailUv, 2));
-  const bands = [];
-  const honey = new THREE.Color(0xd99762), ivory = new THREE.Color(0xffffff);
-  for (let i=0;i<=TS;i++){
-    const f = i/TS;
-    const tint = Math.max(...[.47,.642,.795].map(c=>Math.exp(-(((f-c)/.041)**4))));
-    const color = ivory.clone().lerp(honey,tint * .67);
-    for(let j=0;j<=TR;j++) bands.push(color.r,color.g,color.b);
-  }
-  tailGeo.setAttribute('color',new THREE.Float32BufferAttribute(bands,3));
-  const tail = part(tailGeo, toon(C.cream,{map:coat,vertexColors:true,rim:.29}), { outline: .011 });
-  tail.frustumCulled = false;
-  tail.children[0].frustumCulled = false;
+  const tail=skin(model.getObjectByName('Tail'),fur('tail'),outlineMat(.008));
   cat.add(tail);
+  const rig=articulate(body,tail);
   const tailCurve = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, () => new THREE.Vector3()));
   function updateTail(phase, gait, curl, flat, hip, flick, tuck) {
     for (let i = 0; i < 9; i++) {
       const f = i / 8, swing = Math.sin(phase - f * 1.6) * (1 + gait * .4) * (1 - curl * .8);
-      const ux = -.235 - 1.01 * Math.sin(f * 2.18) + .116 * f * swing;
-      const uy = .19 + .055 * (1 - f) + f ** 3 * (.83 + .172 * swing + gait * .27);
+      const ux = -.189 - .97*Math.sin(f*2.37) + .15*f*swing;
+      const uy = .142+.18*(1-f)**3+f**3*(1.04+.17*swing+gait*.27);
       const uz = -.46 + .61 * Math.sin(f * 2.7) + .13 * swing * f;
       // Saat tidur ekor melingkar di lantai, ujungnya ke depan kaki.
       const a = f * 2.75;
@@ -324,66 +293,47 @@ export async function makeScene(canvas) {
       const cy = .17 + .09*(1-f)**3 + .025 * Math.sin(f * 3);
       const cz = -.59 + .655*(1-Math.cos(a)) + .05 * swing;
       const tip = f*f;
-      const x = lerp(ux, -.12 + f*.21*swing, flat)+flick*tip;
-      const y = lerp(uy, hip+.05 + f*(.78-.4*gait) + tip*.18*swing, flat);
-      const z = lerp(uz, -.56 - f*(1.08+.12*gait) + tip*.14, flat);
+      const x = lerp(ux, -.064 + f*.28*swing, flat)+flick*tip;
+      const y = lerp(uy, hip+.067 + (1.02-.48*gait)*Math.sin(f*1.88) + tip*.206*swing + .15*Math.sin(f*5.9)*f, flat);
+      const z = lerp(uz, -.63 - f*(1.31+.13*gait) + tip*.23 + .18*Math.sin(f*6.28)*f + f**7*.31*(1-gait*.75), flat);
       tailCurve.points[i].set(lerp(x,cx-.084,curl),lerp(y,cy,curl),lerp(z,cz,curl));
     }
-    const frames = tailCurve.computeFrenetFrames(TS, false);
-    const pos = tailGeo.attributes.position.array, nor = tailGeo.attributes.normal.array;
-    const p = new THREE.Vector3(), n = new THREE.Vector3();
-    for (let i = 0; i <= TS; i++) {
-      const f = i / TS;
-      tailCurve.getPointAt(f, p);
-      let r = .145 - .022 * f + .036 * Math.exp(-(((f - .705) / .25) ** 2));
-      r *= Math.sqrt(Math.max(0, 1 - f ** 14));
-      for (let j = 0; j <= TR; j++) {
-        const a = j / TR * Math.PI * 2;
-        n.copy(frames.normals[i]).multiplyScalar(Math.cos(a)).addScaledVector(frames.binormals[i], Math.sin(a));
-        const k = (i * (TR + 1) + j) * 3;
-        pos[k] = p.x + n.x * r; pos[k + 1] = p.y + n.y * r; pos[k + 2] = p.z + n.z * r;
-        nor[k] = n.x; nor[k + 1] = n.y; nor[k + 2] = n.z;
-      }
-    }
-    tailGeo.attributes.position.needsUpdate = true;
-    tailGeo.attributes.normal.needsUpdate = true;
-    tailGeo.computeBoundingSphere();
+    rig.tail(tailCurve);
   }
 
-  // Kepala
-  const head = new THREE.Group();
-  cat.add(head);
-  head.scale.setScalar(.861);
-  const skull = part(shape('Head'), mat.cream, { outline: .014 });
+  const head = joint(cat,'HeadPivot');
+  head.scale.set(.695,.715,.732);
+  const skull = part(shape('Head'), fur('head'), {outline:.011});
   head.add(skull);
-  // Ujung bulu pipi mengikuti lengkung rahang.
-  for (const side of [-1, 1]) {
-    for (let j=0;j<3;j++) {
-      const tuft = part(new THREE.ConeGeometry(.083,.211,12),mat.cream,{outline:.008});
-      tuft.scale.z = 1.55;
-      tuft.position.set(side * (.719 - j * .042), -.104 - j * .084, .02);
-      tuft.rotation.z = -side * (1.62 + j * .201);
+  // Bulu pipi meruncing ke belakang dan membingkai rahang.
+  for (const side of [-1,1]) {
+    for(let j=0;j<3;j++) {
+      const tuft=part(shape('Ruff'),j===0?ginger:mat.chest,{outline:.002});
+      tuft.scale.set(side*(1-j*.12),1-j*.08,1.26);
+      tuft.position.set(side*(.621-.055*j),-.146-.087*j,-.008);
+      tuft.rotation.z=side*(.53-.15*j);
+      tuft.rotation.y=side*.86;
       head.add(tuft);
     }
   }
   const ears = [];
   for (const side of [-1, 1]) {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * .462, .316, -.054);
-    const outer = part(shape('Ear'), mat.cream, { outline: .014 });
+    const pivot = joint(head,side>0?'EarR':'EarL');
+    pivot.position.set(side * .439, .292, -.025);
+    const outer = part(shape('Ear'), ginger, { outline: .011 });
     const innerEar = part(shape('Ear'), mat.inner, { outline: 0, cast: false });
-    innerEar.scale.set(.715,.751,.48);
-    innerEar.position.set(0,.038,.069);
+    innerEar.scale.set(.756,.812,.47);
+    innerEar.position.set(0,.047,.067);
     innerEar.rotation.y = -side * .16;
     outer.add(innerEar);
     for(let j=0;j<3;j++) {
-      const tuft = part(new THREE.ConeGeometry(.044,.15 - j*.02,10),mat.chest,{outline:0});
-      tuft.position.set(side * (.12 - j*.049), .129 - j*.018,.142);
+      const tuft = part(new THREE.ConeGeometry(.051,.191 - j*.017,10),mat.chest,{outline:0});
+      tuft.position.set(side * (.12 - j*.049), .19 - j*.022,.148);
       tuft.rotation.z = side * (.5 + j*.25);
       outer.add(tuft);
     }
     pivot.add(outer);
-    head.add(pivot);
+
     ears.push(pivot);
   }
   const leather = new THREE.Shape();
@@ -392,16 +342,20 @@ export async function makeScene(canvas) {
   leather.quadraticCurveTo(.056,-.007,0,-.05);
   leather.quadraticCurveTo(-.056,-.007,-.063,.019);
   const nose = part(new THREE.ExtrudeGeometry(leather, {depth:.015,bevelSize:.006,bevelThickness:.009,bevelSegments:3}),mat.nose,{outline:.005,cast:false});
-  nose.position.set(0,-.13,.738);
+  nose.position.set(0,-.143,.766);
   head.add(nose);
   const cheekFans = [];
   {
     for (const side of [-1, 1]) {
     const pts = [];
     for (let j = 0; j < 3; j++) {
-      pts.push(new THREE.Vector3(side * .24, -.172 - j * .037, .574), new THREE.Vector3(side * (.986 - j * .04), -.125 - j * .122, .51));
+      const arc=new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(side*.19,-.178-j*.037,.662),
+        new THREE.Vector3(side*.54,-.102-j*.086,.664),
+        new THREE.Vector3(side*(.962-j*.044),-.158-j*.135,.48));
+      for(let k=0;k<10;k++)pts.push(arc.getPoint(k/10),arc.getPoint((k+1)/10));
     }
-    const whiskers = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: C.whisker, transparent: true, opacity: .8 }));
+    const whiskers = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: C.whisker, transparent: true, opacity: .64 }));
     whiskers.geometry.translate(-side * .42, .145, -.45);
     whiskers.position.set(side * .42, -.145, .45);
     cheekFans.push({side, whiskers});
@@ -420,12 +374,12 @@ export async function makeScene(canvas) {
   });
   const bowMat = toon(C.bow, { map: seeds, rim: .4 });
   const bow = new THREE.Group();
-  bow.position.set(.553, .365, .307);
-  bow.scale.setScalar(.76);
+  bow.position.set(.573, .35, .33);
+  bow.scale.setScalar(.805);
   bow.rotation.z = -.25;
   for (const side of [-1, 1]) {
-    const lobe = part(ellipsoid(.2, .14, .1), bowMat, { outline: .012 });
-    lobe.position.set(side * .16, 0, 0);
+    const lobe = part(ellipsoid(.197, .124, .073), bowMat, { outline: .012 });
+    lobe.position.set(side * .16, .019, 0);
     lobe.rotation.z = side * .42;
     bow.add(lobe);
     const ribbon = part(new THREE.BoxGeometry(.07, .2, .03), toon(C.bowDark, { rim: .3 }), { outline: .01 });
@@ -433,7 +387,7 @@ export async function makeScene(canvas) {
     ribbon.rotation.z = side * .35;
     bow.add(ribbon);
   }
-  const knot = part(ellipsoid(.085, .088, .075), toon(C.bowDark, { rim: .4 }), { outline: .012 });
+  const knot = part(ellipsoid(.071, .079, .066), toon(0xffbf43, { rim: .4 }), { outline: .012 });
   knot.position.z = .04;
   const leaf = part(new THREE.ConeGeometry(.06, .12, 5), toon(0x7fbf86, { rim: .3 }), { outline: .008, cast: false });
   leaf.position.set(0, .1, .02);
@@ -479,7 +433,7 @@ export async function makeScene(canvas) {
   face.renderOrder = 2;
   head.add(face);
   const P = (x, y) => [(x / 1.6 + .5) * 768, (.5 - y / 1.36) * 768];
-  let faceKey = '';
+  let faceKey = '', dilation=0, jawOpen=0;
   function drawEye(side, open, gx, gy, happy) {
     const [cx, cy] = P(side * .318, .038);
     const rx = 80, ry = 78;
@@ -494,7 +448,7 @@ export async function makeScene(canvas) {
       return;
     }
     fg.translate(cx, cy);
-    fg.scale(side, open);
+    fg.scale(side*.954, open*1.016);
     fg.rotate(-.062);
     // Siluet almond dengan sudut luar sedikit terangkat.
     fg.beginPath();
@@ -506,47 +460,47 @@ export async function makeScene(canvas) {
     fg.clip();
     const ix = gx * 16 * side, iy = -gy * 10;
     const iris = fg.createLinearGradient(0,-ry,0,ry);
-    iris.addColorStop(0,'#291324'); iris.addColorStop(.36,'#955125');
-    iris.addColorStop(.74,'#f5a638'); iris.addColorStop(1,'#ffed9f');
+    iris.addColorStop(0,'#382238'); iris.addColorStop(.37,'#a25626');
+    iris.addColorStop(.62,'#e59623'); iris.addColorStop(.88,'#ffe352'); iris.addColorStop(1,'#ffffb8');
     fg.fillStyle=iris;
     fg.beginPath();fg.ellipse(ix,iy+1,70,71,0,0,Math.PI*2);fg.fill();
-    fg.fillStyle='#281726';
-    fg.beginPath();fg.ellipse(ix,iy-6,35,55,0,0,Math.PI*2);fg.fill();
+    for(let k=0;k<17;k++){
+      const a=.22+k*.169;
+      fg.strokeStyle='rgba(255,247,166,.55)'; fg.lineWidth=2.4;
+      fg.beginPath();fg.moveTo(ix+Math.cos(a)*49,iy+Math.sin(a)*45);
+      fg.lineTo(ix+Math.cos(a)*63,iy+Math.sin(a)*61);fg.stroke();
+    }
+    fg.fillStyle='#251827';
+    fg.beginPath();fg.ellipse(ix,iy-6,24+12*dilation,57,0,0,Math.PI*2);fg.fill();
     fg.fillStyle='rgba(44,18,42,.4)';
-    fg.fillRect(-rx,-ry,rx*2,ry-22);
+    fg.fillRect(-rx,-ry,rx*2,ry-18);
+    fg.fillStyle='rgba(165,184,230,.32)';
+    fg.beginPath();fg.ellipse(ix,iy-38,51,14,-.12,0,Math.PI*2);fg.fill();
     fg.fillStyle='#fff';
-    fg.beginPath();fg.ellipse(ix-side*28,iy-31,18,20,0,0,Math.PI*2);fg.fill();
-    fg.beginPath();fg.arc(ix+side*35,iy+27,8,0,Math.PI*2);fg.fill();
+    fg.beginPath();fg.ellipse(ix-side*28,iy-29,15,17,0,0,Math.PI*2);fg.fill();
+    fg.beginPath();fg.arc(ix+side*35,iy+23,7,0,Math.PI*2);fg.fill();
+    fg.beginPath();fg.arc(ix-side*6,iy-42,6,0,Math.PI*2);fg.fill();
     fg.restore();
-    fg.save();fg.translate(cx,cy);fg.scale(side,open);fg.rotate(-.062);
-    fg.lineCap='round';fg.strokeStyle='#402031';fg.lineWidth=10;
+    fg.save();fg.translate(cx,cy);fg.scale(side*.954,open*1.016);fg.rotate(-.062);
+    fg.lineCap='round';fg.strokeStyle='#402031';fg.lineWidth=11;
     fg.beginPath();fg.moveTo(-rx,10);fg.bezierCurveTo(-75,-68,0,-100,rx,-34);
     fg.lineTo(rx+11,-44);fg.stroke();
     fg.restore();
   }
   function drawFace(open, gx, gy, happy, mouth) {
-    const key = [Math.round(open * 8), Math.round(gx * 14), Math.round(gy * 10), happy, mouth].join();
+    const key = [Math.round(open * 8), Math.round(gx * 14), Math.round(gy * 10), happy, mouth, Math.round(dilation*5)].join();
     if (key === faceKey) return;
     faceKey = key;
     fg.clearRect(0, 0, 768, 768);
-    // Corak tabby madu pada dahi dan pipi.
     for (const side of [-1, 1]) {
       fg.save(); fg.translate(384,384); fg.scale(side,1);
-      fg.fillStyle='rgba(199,121,60,.38)';
-      for(const [x,y,w] of [[0,-130,22],[67,-163,20],[131,-186,14]]) {
-        fg.beginPath();fg.moveTo(x,y);fg.quadraticCurveTo(x-w,-213,x-w,-340);
-        fg.lineTo(x+w*2,-340);fg.quadraticCurveTo(x+w,-194,x,y);fg.fill();
-      }
-      for(let j=0;j<2;j++){
-        fg.beginPath();fg.moveTo(221+j*7,66+j*39);
-        fg.quadraticCurveTo(308,60+j*32,381,-7+j*52);
-        fg.lineTo(381,44+j*52);fg.quadraticCurveTo(292,87+j*38,221+j*7,66+j*39);fg.fill();
-      }
+      fg.fillStyle='rgba(255,243,209,.91)';
+      fg.beginPath();fg.moveTo(87,-94);fg.quadraticCurveTo(148,-141,214,-106);
+      fg.quadraticCurveTo(148,-109,87,-94);fg.fill();
       const blush = fg.createRadialGradient(207,81,6,207,81,66);
       blush.addColorStop(0,'rgba(247,121,124,.48)');blush.addColorStop(1,'rgba(247,121,124,0)');
       fg.fillStyle=blush; fg.fillRect(135,17,143,130);
-      fg.fillStyle='#fff7eb';
-      fg.beginPath();fg.ellipse(54,132,60,54,.16,0,Math.PI*2);fg.fill();
+      
       fg.fillStyle='#ac6958';
       for(const [x,y] of [[64,110],[80,128],[54,135]]) {
         fg.beginPath();fg.arc(x,y,3,0,Math.PI*2);fg.fill();
@@ -555,7 +509,7 @@ export async function makeScene(canvas) {
       drawEye(side, open, gx, gy, happy);
     }
     const [mx, my] = P(0, -.28);
-    fg.strokeStyle = '#6a3a4e'; fg.lineWidth = 6; fg.lineCap = 'round'; fg.lineJoin = 'round';
+    fg.strokeStyle = '#642b39'; fg.lineWidth = 8; fg.lineCap = 'round'; fg.lineJoin = 'round';
     fg.beginPath();fg.moveTo(mx,my-55);fg.lineTo(mx,my);fg.stroke();
     if (mouth === 'yawn') {
       fg.fillStyle = '#a93f5a';
@@ -908,7 +862,7 @@ export async function makeScene(canvas) {
     const recline = 1.37*lying + 2.49*roll;
     const centre = .64 + .217*stand - .19*down + m.bob - compress - .15*sniff - .06*stretchW;
     const hip = .34 + .475*stand + .042*down - compress*.67 + m.bob + .175*stretchW;
-    const shoulderY=.889-.02*stand-.48*down-.31*stretchW-.25*sniff-compress+m.bob;
+    const shoulderY=.889+.022*stand-.48*down-.31*stretchW-.25*sniff-compress+m.bob;
     const shoulderZ=.224+.24*flat;
     const tilt=1.31*flat + .2*down + .48*stretchW + .18*sniff;
     const swayBody=-(pose.hx*.02+step*.039) - pose.pet*.05 + pose.shift*.045;
@@ -916,8 +870,11 @@ export async function makeScene(canvas) {
     bodyPivot.position.set(.45*Math.sin(recline),.45*(1-Math.cos(recline)),0);
     body.position.set(0,centre,-.06-.056*flat);
     body.rotation.x=tilt;
-    body.scale.set(1-.133*stand+.075*down,1+.08*leap-.11*curl-.075*stalk,1-.16*flat+breath*.4-.12*down);
-    spine(.27*curl+step*.034,.068*gait*Math.sin(4*Math.PI*m.phase)+.086*stalk);
+    body.scale.set(1-.133*stand+.075*down,1+.085*stand+.08*leap-.11*curl-.075*stalk,1-.16*flat+breath*.4-.12*down);
+    rig.spine(.22*curl+step*.045,.054*gait*Math.sin(4*Math.PI*m.phase)+.09*stalk+.075*stretchW,step*.072+.27*m.lead);
+    chest.position.set(.055*curl+step*.015,.026*flat,.012-.063*flat);
+    chest.scale.set(1-.16*flat,1-.27*flat,1-.21*flat);
+    body.boundingSphere=null;
     const shadowAt = (patch,x,y,z) => {
       patch.position.set(s.catX+x*cos+z*sin,.102+height,z*cos-x*sin);
       patch.material.opacity=.53*grounded*Math.exp(-Math.max(0,y-.16)*9)*Math.max(0,1-recline);
@@ -930,25 +887,25 @@ export async function makeScene(canvas) {
       const rearZ = -.14-.4*flat;
       const rearX = side*(.355-.124*stand-.068*down);
       const knee = back.forward*gait;
-      haunch[i].position.set(rearX,hip-.094*stand+beat*.13,rearZ+knee*.42+beat*.245);
+      haunch[i].position.set(rearX,hip-.067*stand+beat*.13,rearZ+knee*.42+beat*.245);
       haunch[i].rotation.x = -.24*stand+knee-.61*beat;
       haunch[i].scale.set(1-.23*stand,1+.11*stand,1-.17*stand);
-      const hindX = rearX+side*.035 +beat*.34;
-      const hindY = .14 + back.lift*gait + .145*leap + beat*(1.395 + Math.sin(t*21)*.087) + .105*roll;
+      const hindX = rearX+side*.035 +beat*.298;
+      const hindY = .111 + back.lift*gait + .145*leap + beat*(1.287 + Math.sin(t*21)*.079) + .105*roll;
       const hindZ = .18-.739*stand-.32*down+knee-.29*leap+.064*roll+.018*beat;
       feet[i].position.set(hindX,hindY,hindZ);
       feet[i].rotation.x = -.44*leap-.65*beat;
       hind[i].visible = flat>.05 || beat>.02;
-      if(hind[i].visible) reach(hind[i],side,hindX,hindY+.01,hindZ-.058,0,0,
-        {x:rearX,y:hip,z:rearZ},true);
+      if(hind[i].visible) stepHind(hind[i],side,hindX,hindY+.01,hindZ-.042,
+        rearX,hip,rearZ,stand*(1-leap));
       shadowAt(rearShade[i],hindX,hindY,hindZ);
       const raise = Math.max(s.cover || 0, side === 1 ? (s.wave || 0) : 0);
-      const pawY = .148 + raise * 1.3 + front.lift*gait + (s.reach || 0)*.235;
+      const pawY = .114 + raise * 1.3 + front.lift*gait + (s.reach || 0)*.235;
       const pawX = side * (.191 + (s.reach || 0) * .06 + (side === 1 ? .446 * (s.wave || 0) : 0));
       const pawZ = .497 + front.forward*gait + (s.bound||0)*.43 + (s.reach || 0)*.65 + raise * .22;
       let px = pawX, py = pawY, pz = pawZ;
       px = lerp(px,side*.211,down);
-      py = lerp(py,.135-.23*roll,down);
+      py = lerp(py,.116-.205*roll,down);
       pz = lerp(pz,1.08,down);
       pz = lerp(pz,.351,Math.min(1,loaf+curl+roll+lying));
       py += .078*loaf;
@@ -966,33 +923,33 @@ export async function makeScene(canvas) {
       paws[i].position.set(px, py, pz);
       // Bantalan menghadap lantai saat duduk, terlihat saat tos.
       const showPads = Math.min(1, Math.max(swipe, raise, side === 1 ? groomW : 0));
-      paws[i].rotation.x = 1.25 * (1 - showPads) - lift * .35;
+      paws[i].rotation.x = 1.51 * (1 - showPads) - lift * .35;
       shadowAt(underFeet[i],px,py,pz);
       reach(legs[i],side,px,py+.036,pz-.035,compress,showPads,
-        {x:side*.231,y:shoulderY,z:shoulderZ});
+        {x:side*(.231-.039*stand),y:shoulderY+.051*side*step,z:shoulderZ+front.forward*gait*.31});
     }
     updateTail(s.tailPhase || t*1.7,gait,down,flat,hip,Math.sin(t*6)*stalk*.31+Math.sin(t*22)*(s.flick||0)*.43,curl);
 
     // Kepala: menoleh, mengangguk, miring manja saat dielus.
     const nod = breath - compress + (-.085 * pose.bite * Math.abs(Math.sin(t * 12)));
     const lick = groomW * Math.sin(t * 9) * .04;
-    const neck=1.515-.269*stand-.65*down-.44*stretchW-.48*sniff-.236*stalk
-      -.352*curl-.28*lying-.23*roll-.1*leap;
+    const neck=1.504-.194*stand-.712*down-.44*stretchW-.48*sniff-.236*stalk
+      -.302*curl-.237*lying-.23*roll-.1*leap;
     const sniffBeat=sniff*Math.sin(t*14);
     head.position.set(.08*pose.hx+.085*pose.rub+.12*(s.nuzzle||0)+groomW*.06
         -.276*curl+.044*lying+.116*scratch+.058*Math.sin(recline),
       neck+nod+.085*pose.liftChin-.06*pose.press+.045*pose.pet+lick+m.bob+.025*sniffBeat+askW*Math.abs(Math.sin(t*3))*.03,
-      .14+.61*flat-.214*curl-.1*loaf+.066*sniff-pose.boop*.14+pose.rub**2*.06);
+      .183+.657*flat-.277*curl-.1*loaf+.066*sniff-pose.boop*.14+pose.rub**2*.06);
     head.rotation.set(
       -pose.hy*.22-pose.liftChin*.29+pose.press*.15-pose.boop*.16+pose.bite*.1+
         sleepW*.226+groomW*.3-yawnW*.35+sniff*.72+.046*sniffBeat+.208*stretchW,
-      pose.hx*.33+.28*(s.nuzzle||0)-groomW*.25-.34*m.yaw-1.01*curl+.18*lying+.28*roll,
+      pose.hx*.33+m.lead+.28*(s.nuzzle||0)-groomW*.25-.34*m.yaw-1.01*curl+.18*lying+.28*roll,
       -(s.nuzzle||0)*.22+pose.pet*.12+pose.lean-pose.rub*.16+Math.sin(t*.9)*.02+
         .29*curl+1.13*lying+recline*.83*roll-groomW*.15-yawnW*.35-scratch*.47+askW*.28,'YXZ');
     bow.rotation.z = -.25 + pose.bow - Math.max(0, pose.fold) * .25;
     mane.visible = Boolean(s.leo);
     if (mane.visible) mane.rotation.z = Math.sin(t * 1.3) * .04;
-    const spread = .259 + pose.pet * .22 + sleepW * .25 - askW * .08;
+    const spread = .322 + pose.pet * .22 + sleepW * .25 - askW * .08;
     ears[0].rotation.z = spread + Math.max(0, -pose.fold) * .38 + pose.left - pose.hx * .08;
     ears[1].rotation.z = -spread - Math.max(0, pose.fold) * .38 - pose.right - pose.hx * .08;
     ears[0].rotation.x = ears[1].rotation.x = -.25 * pose.hunt;
@@ -1001,6 +958,10 @@ export async function makeScene(canvas) {
     const happy = sleepW < .5 && Boolean(pose.pet > .6 || (s.cover || 0) > .5 || s.gesture === 'highfive' || s.motion === 'hug' || groomW > .5);
     const mouth = yawnW > .25 ? 'yawn' : groomW > .5 ? 'tongue'
       : ((s.biting && Math.sin(t * 24) > 0) || (s.mode === 'chat' && t < s.talkUntil && Math.sin(t * 16) > -.25) || s.gesture === 'reveal' || s.motion === 'pounce' || (askW > .5 && Math.sin(t * 3) > .3)) ? 'open' : 'smile';
+    dilation += (Math.max(pose.hunt,pose.pet*.7,.25+.6*pose.paw**2)-dilation)*(1-Math.exp(-9*dt));
+    const targetJaw = mouth === 'yawn' ? 1 : mouth === 'open' ? .45 : 0;
+    jawOpen += (targetJaw-jawOpen)*(1-Math.exp(-19*dt));
+    skull.morphTargetInfluences[0]=face.morphTargetInfluences[0]=skull.children[0].morphTargetInfluences[0]=jawOpen;
     drawFace(blink, pose.gx, pose.gy, happy, mouth);
     if (sleepW > .8 && clock - lastZ > 1.4) { lastZ = clock; snore(s.catX+cos*head.position.x+sin*head.position.z, head.position.y+.67+height); }
 

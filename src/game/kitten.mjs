@@ -33,6 +33,34 @@ function sculpt(rows, slices, shape) {
   return g;
 }
 
+// Bobot antar ruas memakai tinggi lokal, sama untuk GLB dan fallback.
+function chain(name, geo, material, levels, labels) {
+  const indices = [], weights = [], pos = geo.attributes.position;
+  for (let i=0; i<pos.count; i++) {
+    const y = T.MathUtils.clamp(pos.getY(i), levels[0], levels.at(-1));
+    const hi = levels.findIndex((v,j)=> j>0 && v>=y);
+    const t = (y-levels[hi-1])/(levels[hi]-levels[hi-1]);
+    indices.push(hi-1, hi, 0, 0);
+    weights.push(1-t, t, 0, 0);
+  }
+  geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(indices,4));
+  geo.setAttribute('skinWeight', new T.Float32BufferAttribute(weights,4));
+  const mesh = new T.SkinnedMesh(geo,material);
+  mesh.name=name;
+  const bones=levels.map((y,i)=>{
+    const b=new T.Bone();
+    b.name=labels?.[i] ?? name+i;
+    b.position.y=y-(levels[i-1]??0);
+    return b;
+  });
+  bones.forEach((b,i)=>(bones[i-1]??mesh).add(b));
+  mesh.bind(new T.Skeleton(bones));
+  return mesh;
+}
+
+export const spineLevels=[-.64,-.32,.05,.38,.65,.88];
+export const tailLevels=Array.from({length:15},(_,i)=>i/14);
+
 export function kitten() {
   const model = new T.Group();
   const material = new T.MeshStandardMaterial({color:0xffe6ce});
@@ -41,46 +69,76 @@ export function kitten() {
     m.name = name;
     model.add(m);
   }
-  add('Head', sculpt([
-    [-.548,.001,.001,.19],[-.535,.15,.19,.19],[-.49,.317,.34,.16],
-    [-.415,.485,.431,.093],[-.342,.61,.485,.05],[-.28,.688,.501,.032],
-    [-.215,.74,.518,.016],[-.16,.761,.528,.008],[-.1,.767,.534],
-    [-.045,.763,.54],[.02,.754,.547],[.08,.739,.55],[.15,.721,.549],
-    [.22,.695,.539],[.3,.65,.505],[.38,.58,.456],[.46,.474,.375],
+  const face = sculpt([
+    [-.544,.001,.001,.29],[-.523,.163,.204,.296],[-.487,.308,.351,.201],
+    [-.405,.456,.462,.122],[-.342,.563,.502,.08],[-.28,.65,.515,.052],
+    [-.215,.697,.53,.032],[-.16,.719,.538,.015],[-.1,.726,.544],
+    [-.045,.726,.55],[.02,.718,.556],[.08,.708,.56],[.15,.694,.563],
+    [.22,.672,.54],[.3,.65,.505],[.38,.58,.456],[.46,.474,.375],
     [.52,.35,.275],[.56,.218,.17],[.58,.001,.001]
   ], 80, (p, front) => {
     if (front <= 0) return;
     const x = Math.abs(p[0]), y = p[1];
     // Jembatan hidung, dua bantalan kumis dan cekungan mata.
-    p[2] += front * ( .15 * bell(x,.14) * bell(y+.106,.195)
+    p[2] += front * ( .164 * bell(x,.14) * bell(y+.106,.195)
       + .123 * bell(x-.108,.146) * bell(y+.238,.125)
       - .046 * bell(x-.32,.16) * bell(y-.022,.15));
+  });
+  // Rahang terbuka pada sumbu di bawah pipi. Hidung tetap di tempat.
+  const jaw = face.attributes.position.clone();
+  for(let i=0;i<jaw.count;i++){
+    const t = T.MathUtils.smoothstep(-jaw.getY(i),.19,.47)
+      * T.MathUtils.smoothstep(jaw.getZ(i),.06,.49);
+    jaw.setY(i,jaw.getY(i)-t*.094);
+    jaw.setZ(i,jaw.getZ(i)-t*.049);
+  }
+  jaw.name='JawOpen';
+  face.morphAttributes.position=[jaw];
+  add('Head',face);
+  const torso = sculpt([
+    [-.665,.001,.001,-.16],[-.61,.285,.33,-.14],[-.49,.39,.467,-.135],
+    [-.32,.411,.496,-.132],[-.14,.361,.442,-.112],[.07,.337,.42,-.05],
+    [.22,.367,.434,.01],[.38,.369,.401,.063],[.52,.321,.35,.095],
+    [.65,.277,.299,.115],[.79,.237,.23,.123],[.88,.001,.001,.13]
+  ], 48);
+  model.add(chain('Trunk',torso,material,spineLevels,
+    ['Pelvis','Lumbar','Spine','Ribs','Withers','Neck']));
+  const rings=Array.from({length:57},(_,i)=>{
+    const f=i/56, r=(.132-.044*f+.014*bell(f-.65,.17))*Math.sqrt(1-f**25);
+    return [f,Math.max(.001,r),Math.max(.001,r)];
+  });
+  model.add(chain('Tail',sculpt(rings,16),material,tailLevels));
+  add('Foot', sculpt([
+    [-.106,.001,.001,.018],[-.101,.104,.118,.014],[-.076,.135,.177,.02],
+    [-.025,.149,.194,.017],[.04,.134,.18,.007],[.083,.113,.139,-.008],
+    [.117,.093,.099,-.022],[.16,.001,.001,-.035]
+  ],32,(p,front,a)=>{
+    if(front>.5) p[2]-=.011*bell(Math.abs(a)-.32,.091)*bell(p[1],.069);
   }));
-  add('Trunk', sculpt([
-    [-.64,.001,.001,-.16],[-.59,.305,.383,-.14],[-.46,.438,.528,-.135],
-    [-.32,.47,.56,-.132],[-.14,.443,.525,-.112],[.07,.398,.483,-.05],
-    [.22,.409,.439,.01],[.38,.396,.394,.063],[.52,.342,.331,.095],
-    [.65,.311,.304,.115],[.79,.304,.291,.123],[.86,.001,.001,.13]
-  ], 40));
+  add('Ruff',sculpt([
+    [-.15,.001,.001,.04],[-.114,.038,.052,.031],[-.038,.095,.135,.004],
+    [.049,.14,.151,-.013],[.104,.107,.118,-.025],[.14,.001,.001,-.034]
+  ],20,(p)=>{p[0]+=.176*((.14-p[1])/.29)**2;}));
   add('Bib', sculpt([
     [-.06,.001,.001,.435],[.057,.134,.051,.443],[.19,.242,.095,.424],
     [.31,.316,.125,.395],[.43,.355,.147,.347],[.566,.347,.15,.317],
     [.68,.238,.1,.325],[.74,.001,.001,.31]
   ], 32, (p, f, a) => {p[1] += .034 * Math.cos(a * 9) * bell(p[1]-.14,.16);}));
   add('Haunch', sculpt([
-    [-.305,.001,.001],[-.27,.147,.23],[-.186,.222,.31],[-.05,.247,.334],
+    [-.305,.001,.001],[-.27,.123,.195],[-.186,.187,.268],[-.05,.224,.317],
     [.08,.23,.302],[.205,.189,.244,.037],[.298,.129,.165,.067],[.344,.001,.001,.07]
   ], 24));
   add('Ear', sculpt([
-    [-.11,.247,.121],[0,.288,.147],[.105,.267,.128],[.23,.208,.091],
-    [.35,.144,.064],[.471,.084,.043],[.535,.044,.029],[.55,.001,.001]
+    [-.11,.238,.144],[0,.288,.147],[.105,.267,.128],[.23,.208,.091],
+    [.373,.149,.08],[.516,.082,.052],[.595,.039,.03],[.617,.001,.001]
   ], 32, (p, f) => {
-    if(f>0) p[2] -= .09 * f ** 5 * bell(p[1]-.185,.18);
+    p[2]-=.091*p[1];
+    if(f>0) p[2] -= .113 * f ** 5 * bell(p[1]-.185,.18);
   }));
   // Perpaduan bobot tulang membuat siluet siku tetap menyambung ketika tos.
   const leg = sculpt([
-    [-.055,.003,.004],[0,.112,.115],[.09,.122,.124],[.22,.105,.105],
-    [.36,.102,.107],[.49,.11,.114],[.64,.126,.134],[.79,.146,.157],
+    [-.055,.003,.004],[0,.091,.097],[.09,.102,.107],[.22,.087,.091],
+    [.36,.086,.095],[.49,.101,.106],[.64,.126,.134],[.79,.146,.157],
     [.92,.168,.18],[1,.149,.152],[1.08,.001,.001]
   ], 20);
   const joints = [], weights = [];
@@ -102,6 +160,12 @@ export function kitten() {
   bones[0].add(bones[1]); bones[1].add(bones[2]);
   limb.add(bones[0]); limb.bind(new T.Skeleton(bones));
   model.add(limb);
+  // Lutut maju sementara sendi tumit menekuk ke belakang.
+  const rear = sculpt([
+    [0,.083,.088],[.1,.084,.087],[.23,.071,.077],[.31,.078,.085],
+    [.4,.092,.1],[.55,.111,.135],[.72,.143,.149],[.9,.17,.168],[1,.149,.147]
+  ],20);
+  model.add(chain('Hindleg',rear,material,[0,.31,.72,1],['Ankle','Hock','Knee','Hip']));
   return model;
 }
 

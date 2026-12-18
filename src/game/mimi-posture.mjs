@@ -16,7 +16,7 @@ export function stride(phase, side, rear, run) {
 }
 
 export function posture() {
-  let previous, facing=1, phase=0;
+  let previous, facing=1, phase=0, heading=0;
   const w = {};
   return (dt,s,still=false) => {
     const blend = (key,target,speed=7) => {
@@ -59,13 +59,17 @@ export function posture() {
       : chase ? facing*.91
       : low ? restYaw[s.habit]
       : -.77*stretch-.82*sniff-.76*scratch;
-    const yaw=blend('yaw',turn || (s.face||0),moving?9:6);
+    // Kepala mulai berbelok sebelum bahu, pinggul menyusul.
+    const aim=turn || (s.face||0);
+    heading=mix(heading,aim,1-Math.exp(-dt*(moving?15:9)));
+    const yaw=blend('yaw',heading,moving?14:10);
+    const lead=still ? 0 : Math.max(-.28,Math.min(.28,heading-yaw));
     const leap=unit((s.lift||0)/.67+(s.bound||0));
     const seat=blend('seat',perch?curve((t*24-1.53)/.32):0,14);
     const window=blend('window',perch?1:0,4);
     const stalk=(s.crouch||0)*stand;
     const bob=still?0:gait*Math.cos(phase*4*Math.PI)*(.022+.032*run);
     const crouch=.2*stalk+.14*(s.impact||0);
-    return {seat,window,phase,run,gait,flat,stand,curl,loaf,down,side,roll,stretch,sniff,scratch,yaw,leap,stalk,bob,crouch};
+    return {lead,seat,window,phase,run,gait,flat,stand,curl,loaf,down,side,roll,stretch,sniff,scratch,yaw,leap,stalk,bob,crouch};
   };
 }
