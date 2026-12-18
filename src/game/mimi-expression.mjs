@@ -81,7 +81,7 @@ export function expressions(random = Math.random) {
 // Koordinat relatif kepala, termasuk saat Mimi menunduk atau melompat.
 export function contact(x, y) {
   const side = Math.sign(x);
-  if (Math.hypot(x, y + .065) < .125) return { zone:'nose', side:0 };
+  if (Math.hypot(x, y + .13) < .112) return { zone:'nose', side:0 };
   if (y > .42 && y < .9 && Math.abs(Math.abs(x) - .53) < .22) return { zone:'ear', side };
   if ((x/.86)**2 + (y/.7)**2 > 1) return null;
   if (y < -.26 && Math.abs(x) < .4) return { zone:'chin', side:0 };
