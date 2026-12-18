@@ -998,11 +998,11 @@ class _RoomState extends ConsumerState<Room> {
   Widget weekPreview(List<Entry> agenda, DateTime now) {
     const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
     final colors = Theme.of(context).colorScheme;
-    return Row(children: List.generate(7, (offset) {
+    final dates = List.generate(7, (offset) {
       final date = DateTime(now.year, now.month, now.day + offset);
       final pending = agenda.where((e) => !e.done && DateUtils.isSameDay(e.time, date)).toList();
       final label = MaterialLocalizations.of(context).formatFullDate(date);
-      return Expanded(child: Semantics(
+      return Semantics(
         button: true,
         label: '$label, ${pending.length} agenda tersisa',
         child: Material(
@@ -1033,8 +1033,23 @@ class _RoomState extends ConsumerState<Room> {
             )),
           ),
         ),
-      ));
-    }));
+      );
+    });
+    return LayoutBuilder(builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      if (width >= 7 * kMinInteractiveDimension) {
+        return Row(children: [for (final date in dates) Expanded(child: date)]);
+      }
+      // Jaga sasaran sentuh dan tampilkan semua tanggal tanpa geser.
+      final columns = (width / kMinInteractiveDimension).floor().clamp(1, 4);
+      return Wrap(
+        alignment: WrapAlignment.center,
+        runSpacing: 4,
+        children: [
+          for (final date in dates) SizedBox(width: width / columns, child: date),
+        ],
+      );
+    });
   }
 
   Widget nowCard(List<Entry> agenda, DateTime now) {
