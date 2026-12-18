@@ -1,7 +1,7 @@
 import {connectRoom} from './mimi-progress.js';
-import {makeScene} from './mimi-scene.js?v=play2';
+import {makeScene} from './mimi-scene.js?v=ginger2';
 import {yarnGame} from './mimi-yarn.js';
-import {createLife,idleLines,moods} from './mimi-life.js?v=play2';
+import {createLife,idleLines,moods} from './mimi-life.js?v=ginger2';
 import {makeVoice} from './mimi-sound.js';
 const el=id=>document.getElementById(id),canvas=document.querySelector('canvas');
 let room;

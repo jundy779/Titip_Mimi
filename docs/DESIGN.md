@@ -177,6 +177,8 @@ Mimi punya mood yang tampil sebagai label kecil di kanan atas Kamar Mimi. Mood d
 
 Kebiasaan mulai setelah 5–9 detik tanpa sentuhan dan berhenti begitu Iqlima menyentuh layar atau tombol. Kalau Mimi sedang tidur, ia bangun dulu dengan kalimat “Mimi bangun, ngucek mata ♡”. Jalan-jalan hanya terjadi di mode Main agar sasaran makan dan mandi tidak bergeser.
 
+**Mimi V2.** Pertahankan warna krem dan oranye, tanda putih di moncong, mata amber dan pita merah muda. Bentuk rahang dan kaki, ruas tulang belakang, ekor serta bobot kulit berasal dari `src/game/kitten.mjs`. Jalankan `npm run build` untuk memperbarui GLB, skrip dan salinan dist. Adegan merangkai model, menambahkan sendi kepala dan telinga, lalu menggambar corak bulu dari kurva di `mimi-coat.mjs`. File GLB hanya berisi komponen model. Gunakan halaman Kamar Mimi untuk menilai hasil akhir dengan material, ekspresi dan animasi.
+
 Di Kamar Mimi dengan WebGL, buka **Main > Ajak Mimi bergerak** untuk memilih gerakan. Jarak tempuh menentukan irama langkah. Kaki belakang menyusul saat berjalan dan bergerak berpasangan diagonal saat lari. Gerakkan kursor cepat di dekat lantai agar Mimi mengikuti ketika sedang santai. Pilih Terjang untuk memancing lompatan ke benang.
 
 Mimi bisa mengendus lantai, menggaruk telinga, tengkurap, melipat kaki seperti roti, berguling atau tidur miring dan melingkar. Pilihan Sofa jendela membuatnya melompat ke dudukan lalu tidur. Saat bangun sendiri ia menguap dan menggeliat. Membuka Makan membuat Mimi mendekati mangkuk. Preferensi pengurangan gerak menonaktifkan jalan spontan, mengikuti kursor, guling dan pendekatan awal ke mangkuk.
