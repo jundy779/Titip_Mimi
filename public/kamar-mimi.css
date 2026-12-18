@@ -101,3 +101,9 @@ header h1 { grid-column:2; }
   .panel nav svg { transition:transform .18s ease-out }
   .panel nav button[aria-pressed=true] svg { transform:translateY(-2px) rotate(-7deg) }
 }
+
+#show-moves { margin-top:.25rem; border-top:1px dashed var(--mimi-outline-variant) }
+#show-moves summary { min-height:44px; padding:.7rem .25rem; color:var(--mimi-primary); cursor:pointer; font-weight:600; font-size:.92rem }
+#show-moves div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr)); gap:.4rem }
+#show-moves button { background:var(--mimi-surface); font-size:.875rem; padding:.4rem }
+#show-moves button:hover { background:var(--mimi-primary-container); color:var(--mimi-on-primary-container) }

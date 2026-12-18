@@ -1,7 +1,7 @@
 import {connectRoom} from './mimi-progress.js';
-import {makeScene} from './mimi-scene.js?v=kitten1';
+import {makeScene} from './mimi-scene.js?v=play2';
 import {yarnGame} from './mimi-yarn.js';
-import {createLife,idleLines,moods} from './mimi-life.js';
+import {createLife,idleLines,moods} from './mimi-life.js?v=play2';
 import {makeVoice} from './mimi-sound.js';
 const el=id=>document.getElementById(id),canvas=document.querySelector('canvas');
 let room;
@@ -18,6 +18,16 @@ let scene;
 try{scene=await makeScene(canvas)}catch(error){console.warn('Kamar Mimi',error)}
 el('fallback').hidden=!!scene;
 const s={gait:0,stridePhase:0,tailPhase:0,impact:0,lookX:0,lookY:0,mode:'feed',catX:0,face:0,ballX:.9,ballY:.32,progress:0,drag:null,running:false,biting:false};
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const moves=el('show-moves');
+const lines={
+ perch:'Mimi mau naik ke sofa.',wander:'Mimi mau jalan-jalan sebentar.',
+ dash:'Kejar Mimi kalau bisa!', sniff:'Hmm… ada bau apa, ya?',
+ scratch:'Sebentar, kuping Mimi gatal.',stretch:'Huaaah… enaknya menggeliat.',
+ prone:'Mimi selonjoran di sini, ya.',loaf:'Kaki Mimi sembunyi semua, hihi.',
+ roll:'Lihat perut Mimi!',sleep:idleLines.sleep,side:'Mimi tidur miring dulu, ya…',
+ sit:'Mimi duduk manis di sini.',ask:idleLines.ask
+};
 const modes={
  feed:['Seret biskuit ikan dari mangkuk ke mulut Mimi.','Suapi Mimi','Mimi mencium aroma ikan…'],
  wash:['Usap gelembung di bulu Mimi sampai bersih.','Usap bulu','Gelembungnya geli, hihi.'],
@@ -79,6 +89,9 @@ let pet={lastMeal:0,bites:0,washed:0};
 try{const old=JSON.parse(storage?.getItem('mimi-care-v1')||'{}');for(const k of Object.keys(pet))if(Number.isFinite(old[k]))pet[k]=old[k]}catch{}
 function savePet(){try{storage?.setItem('mimi-care-v1',JSON.stringify(pet))}catch{}}
 function select(mode){
+ life.poke();
+ moves.hidden=!scene||mode!=='play';
+ moves.open=false;
  gestureState('idle');yarn.reset();activePointer=null;
  Object.assign(s,{mode,catX:0,face:0,progress:0,drag:null,running:false,biting:false,foam:new Set([0,1,2,3,4,5])});
  s.contact=null;lastRub=null;strokeStart=null;petEnd=0;biteEnd=0;
@@ -86,11 +99,15 @@ function select(mode){
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
  if(mode==='chat')talk();
  if(mode==='wash'&&pet.washed&&Date.now()-pet.washed<3600000)say('Bulu Mimi masih wangi. Mau main busa lagi?');
+ if(mode==='feed'&&!s.reduced&&scene){
+   s.catX=-.58;
+   life.force('supper');
+ }
  if(mode==='feed'&&full())say('Perut Mimi masih kenyang. Main benang, yuk?');
 }
 function full(){return Date.now()-pet.lastMeal<1800000&&pet.bites>=3}
 function feed(){
- s.drag=null;if(full()){say('Mimi mengendus sebentar. Perutnya masih kenyang ♡');return}
+ s.drag=null;if(full()){life.force('sniff');say('Mimi mengendus sebentar. Perutnya masih kenyang ♡');return}
  if(Date.now()-pet.lastMeal>=1800000)pet.bites=0;
  pet.lastMeal=Date.now();pet.bites++;savePet();biteEnd=performance.now()+800;
  reward(full()?'Nyam. Perut Mimi sudah kenyang ♡':'Kriuk! Kumis Mimi ikut bergerak.','feed');
@@ -112,6 +129,26 @@ el('action').onclick=()=>{
  if(s.mode==='play')yarn.flick(s.ballX>0?-1:1);
 };
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>select(b.dataset.mode));
+moves.addEventListener('click',event=>{
+ const button=event.target.closest('[data-habit]');
+ if(!button)return;
+ const name=button.dataset.habit;
+ life.poke();
+ gestureState('idle');yarn.reset();
+ s.contact=null;s.face=0;
+ moves.open=false;
+ if(name!=='jump' && s.catX>.48)s.ballX=-.92;
+ moves.querySelector('summary').focus({preventScroll:true});
+ if(name==='jump') {
+   s.ballX=s.catX>0?-.84:.84;
+   yarn.flick(s.ballX>0?-1:1);
+ }
+ else {
+   if(name!=='sit') life.force(name,s.catX>=0?-.95:.95);
+   say(lines[name]);
+ }
+ if(canvas.getBoundingClientRect().top<0)canvas.scrollIntoView({block:'start',behavior:'instant'});
+});
 canvas.onpointerdown=e=>{
  if(!scene||activePointer!==null)return;
  activePointer=e.pointerId;canvas.setPointerCapture(e.pointerId);
@@ -134,6 +171,12 @@ canvas.onpointerdown=e=>{
    if(bubble){lastRub=p;return}
  }
  const touch=scene.touchAt(e);
+ if(touch?.zone==='tail'){
+   s.flick=1;voice.chirp();say('Ekor Mimi geli. Elus pipi aja, yuk.');return;
+ }
+ if(touch?.zone==='paw'){
+   react('offer',2400,'Mau tos sama Mimi?');return;
+ }
  if(touch?.zone==='nose'){
    strokeStart=head;scene.boop();voice.chirp();say('Mrrp! Hidung Mimi geli…');return;
  }
@@ -142,12 +185,24 @@ canvas.onpointerdown=e=>{
    s.contact=touch;
    if(touch){
      stroke(touch.side*.55);
+     if(touch.zone==='belly')say('Prrr… pelan-pelan ya, Iqlima.');
      if(touch.zone==='chin')say('Prrr… di bawah dagu lagi, dong.');
      if(touch.zone==='ear')say('Hehe, telinga Mimi geli!');
    }
  }
 };
+let cursor=null;
 canvas.onpointermove=e=>{
+ if(scene&&e.pointerType==='mouse'&&!e.buttons&&s.mode==='play'&&!reduced.matches&&
+    s.gesture==='idle'&&s.motion==='rest'&&activePointer===null){
+   const p=scene.world(e,.55);
+   const dt=cursor?e.timeStamp-cursor.t:0;
+   if(dt>0 && dt<120 && p.y<1.2 && Math.abs(p.x-s.catX)>.85 &&
+      Math.abs(p.x-cursor.x)>dt*.003) {
+     life.follow(Math.max(-1,Math.min(1,p.x-Math.sign(p.x-s.catX)*.56)));
+   }
+   cursor={x:p.x,t:e.timeStamp};
+ }
  if(e.pointerId!==activePointer)return;
  if(s.mode==='play'){const p=scene.world(e,1);yarn.pull(p.x,p.y,e.timeStamp)}
  if(strokeStart){
@@ -194,10 +249,16 @@ function tick(now){
    const steps=Math.ceil(dt*120);
    for(let i=0;i<steps;i++)yarn.step(dt/steps,now-(steps-1-i)*dt/steps*1000);
  }
+ s.reduced=reduced.matches;
+ s.flick=Math.max(0,(s.flick||0)-dt*1.4);
+ const lastHabit=s.habit,wasDozing=s.doze;
  life.update(dt,s,Date.now());
- if(life.started==='ask'){say(idleLines.ask);voice.meow('ask')}
- if(life.started==='sleep')say(idleLines.sleep);
- voice.purr(Boolean(s.petted||(s.habit==='sleep'&&s.habitT>.05)));
+ if(!wasDozing&&s.doze)say(idleLines.sleep);
+ if(life.started && lines[life.started])say(lines[life.started]);
+ if(lastHabit && lastHabit!==s.habit && (el('speech').textContent===lines[lastHabit]||el('speech').textContent===idleLines.sleep))say(modes[s.mode][2]);
+ if(life.started==='ask')voice.meow('ask');
+
+ voice.purr(Boolean(s.petted||((s.habit==='sleep'||s.habit==='side'||s.doze)&&s.habitT>.05)));
  showMood();
  s.gait+=((s.running?1:0)-s.gait)*(1-Math.exp(-10*dt));
  s.stridePhase+=13*dt;s.tailPhase+=(1.7+2.3*s.gait)*dt;

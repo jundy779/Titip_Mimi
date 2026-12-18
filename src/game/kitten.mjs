@@ -109,14 +109,16 @@ export function kitten() {
 // terbalik ketika pergelangan naik melewati bahu pada gerakan tos.
 const axis = new T.Vector3(), up = new T.Vector3(0,1,0);
 const bend = new T.Vector3(), reverse = new T.Quaternion();
-export function reach(limb, side, x, y, z, compress, raised) {
+export function reach(limb, side, x, y, z, compress, raised, anchor, hind=false) {
   const [shoulder, elbow, wrist] = limb.skeleton.bones;
-  axis.set(side * .231 - x, .889 - compress - y, .224 - z);
+  if (anchor) axis.set(anchor.x-x,anchor.y-y,anchor.z-z);
+  else axis.set(side * .231 - x, .889 - compress - y, .224 - z);
   const length = Math.max(.02, axis.length());
   limb.position.set(x,y,z);
   limb.quaternion.setFromUnitVectors(up,axis.normalize());
   // Tekukan siku tegak lurus sumbu kaki agar sendi tidak melipat ke dalam.
   bend.set(side * (.035 + raised * .12), -.24 * raised, -.159 + raised * .18);
+  if (hind) bend.set(side*.034,.018,.21);
   bend.applyQuaternion(reverse.copy(limb.quaternion).invert());
   shoulder.position.set(0,length,0);
   elbow.position.set(bend.x,-length*.5,bend.z);

@@ -631,3 +631,8 @@ Build Astro dan 75 tes web lulus. Chromium lokal dengan WebGL SwiftShader 390 ×
 - Chromium dengan WebGL SwiftShader pada 480 × 940. Perbandingan depan dengan hp-151, lalu sudut tiga perempat lewat mode debug. Klik mouse di telinga, pipi, hidung dan dagu memicu respons yang sesuai. Saat permintaan GLB sengaja diblokir, kedua kaki dan render 3D tetap tersedia.
 - Pada 400 × 850, langkah animasi dikendalikan untuk memeriksa pose elus, tos dan lompatan benang. Perbaikan orientasi sumbu kaki menghilangkan warna gelap ketika pergelangan melampaui bahu.
 - Belum diukur pada GPU HP fisik atau dipastikan aktif di situs produksi.
+
+### 18 Desember 2026 · Gerak empat kaki dan istirahat Mimi
+- Build Astro dan 92 tes web lulus dengan TZ Asia/Jakarta. Delapan tes gerak mencakup tumpuan kaki, langkah pada simulasi 30, 60 dan 120 fps, pergantian pose, gerak tulang kaki belakang, pergantian arah, naik sofa, tidur, bangun dan interupsi saat makan.
+- Chromium lokal dengan WebGL SwiftShader. Panel Main > Ajak Mimi bergerak memuat 13 pilihan tanpa luapan horizontal di lebar 320, 360, 390, 768 dan 1280 piksel. Mimi berjalan menuju mangkuk, berhenti saat disuapi dan bangun dari tidur miring saat diklik.
+- Periksa visual dari render WebGL dengan langkah waktu 50 ms. Ulangi di perangkat fisik untuk menilai kelancaran, elusan sambil bergerak dan respons sentuh. Rekaman lokal tidak mengukur performa perangkat atau membuktikan deployment produksi.
