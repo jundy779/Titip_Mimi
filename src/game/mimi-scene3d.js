@@ -159,14 +159,49 @@ export function makeScene(canvas) {
   }
   const ellipsoid = (a, b, c, ws = 40, hs = 28) => new THREE.SphereGeometry(1, ws, hs).scale(a, b, c);
 
+  // Serat pendek mengikuti arah UV. Satu tekstur tetap untuk seluruh bulu.
+  const coat = canvasTexture(512, (g, size) => {
+    g.fillStyle = '#fffaf6';
+    g.fillRect(0, 0, size, size);
+    let seed = 149;
+    const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
+    for (let i = 0; i < 12500; i++) {
+      const x = rand() * size, y = rand() * size;
+      const dx = Math.sin(x * Math.PI * 4 / size) * 3 + rand() * 3 - 1.5;
+      g.strokeStyle = i % 3 ? 'rgba(211,145,112,.105)' : 'rgba(255,255,255,.65)';
+      g.lineWidth = .5 + rand();
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + dx * .3, y + 4, x + dx, y + 6 + rand() * 7);
+      g.stroke();
+    }
+  });
   const mat = {
-    cream: toon(C.cream), chest: toon(C.chest, { rim: .4 }), inner: toon(C.inner, { rim: .2 }),
+    cream: toon(C.cream, { map: coat }), chest: toon(C.chest, { map: coat, rim: .4 }), inner: toon(C.inner, { rim: .2 }),
     pad: toon(C.pad, { rim: .2 }), nose: toon(C.nose, { rim: .3 }),
   };
 
   // ---------- Mimi ----------
   const cat = new THREE.Group();
   scene.add(cat);
+  // Bayangan kontak tetap di lantai ketika kaki dan tubuh terangkat.
+  const shade = canvasTexture(128, (g, n) => {
+    const fade = g.createRadialGradient(64,64,0,64,64,64);
+    fade.addColorStop(0,'#51293c');
+    fade.addColorStop(.5,'rgba(81,41,60,.6)');
+    fade.addColorStop(1,'rgba(81,41,60,0)');
+    g.fillStyle = fade;
+    g.fillRect(0,0,n,n);
+  });
+  function shadow(width, depth) {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width,depth),
+      new THREE.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false}));
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.renderOrder = 1;
+    scene.add(mesh);
+    return mesh;
+  }
+  const underBody = shadow(1.95,1.42), underFeet = [shadow(.6,.65),shadow(.6,.65)];
   const bodyPivot = new THREE.Group();
   cat.add(bodyPivot);
   const body = part(ellipsoid(.52, .64, .48), mat.cream, { outline: .018 });
@@ -181,20 +216,21 @@ export function makeScene(canvas) {
     bodyPivot.add(h); haunch.push(h);
     const f = part(ellipsoid(.21, .13, .26), mat.cream);
     f.position.set(side * .39, .14, .18);
-    const toes = part(ellipsoid(.12, .05, .06), mat.pad, { outline: 0, cast: false });
-    toes.position.set(0, -.07, .2);
-    f.add(toes);
     bodyPivot.add(f); feet.push(f);
     const leg = part(new THREE.CapsuleGeometry(.135, .5, 6, 18), mat.cream);
     bodyPivot.add(leg); legs.push(leg);
-    const paw = part(ellipsoid(.155, .14, .17), mat.cream);
+    const paw = part(ellipsoid(.175, .17, .135), mat.chest);
     const bean = part(ellipsoid(.075, .062, .03), mat.pad, { outline: 0, cast: false });
-    bean.position.set(0, -.02, .155);
+    bean.position.set(0, -.02, .119);
     paw.add(bean);
     for (let j = -1; j <= 1; j++) {
       const toe = part(ellipsoid(.034, .03, .016), mat.pad, { outline: 0, cast: false });
-      toe.position.set(j * .055, .065, .145);
+      toe.position.set(j * .055, .065, .116);
       paw.add(toe);
+      // Tiga ujung jari membulat, ikut berputar bersama telapak.
+      const tip = part(ellipsoid(.064,.073,.062,16,12), mat.chest, {outline:0,cast:false});
+      tip.position.set(j * .082, .105 - Math.abs(j) * .018, .042);
+      paw.add(tip);
     }
     bodyPivot.add(paw); paws.push(paw);
   }
@@ -212,6 +248,9 @@ export function makeScene(canvas) {
     }
     tailGeo.setIndex(idx);
   }
+  const tailUv = [];
+  for (let i = 0; i <= TS; i++) for (let j = 0; j <= TR; j++) tailUv.push(j / TR, i / TS);
+  tailGeo.setAttribute('uv', new THREE.Float32BufferAttribute(tailUv, 2));
   const tail = part(tailGeo, mat.cream, { outline: .015 });
   tail.frustumCulled = false;
   tail.children[0].frustumCulled = false;
@@ -231,7 +270,7 @@ export function makeScene(canvas) {
     for (let i = 0; i <= TS; i++) {
       const f = i / TS;
       tailCurve.getPointAt(f, p);
-      let r = .15 - .055 * f + .05 * Math.exp(-(((f - .88) / .09) ** 2));
+      let r = .165 - .04 * f + .065 * Math.exp(-(((f - .88) / .09) ** 2));
       r *= Math.sqrt(Math.max(0, 1 - f ** 10));
       for (let j = 0; j <= TR; j++) {
         const a = j / TR * Math.PI * 2;
@@ -257,8 +296,8 @@ export function makeScene(canvas) {
     cheek.rotation.z = side * .5;
     head.add(cheek);
     for (let j = 0; j < 2; j++) {
-      const tuft = part(new THREE.ConeGeometry(.08, .2, 10), mat.cream, { outline: .012 });
-      tuft.position.set(side * (.82 - j * .02), -.2 - j * .1, .02);
+      const tuft = part(new THREE.ConeGeometry(.108, .26, 16), mat.cream, { outline: .012 });
+      tuft.position.set(side * (.83 - j * .065), -.17 - j * .115, .02);
       tuft.rotation.z = -side * (1.9 + j * .35);
       head.add(tuft);
     }
@@ -725,6 +764,10 @@ export function makeScene(canvas) {
     const base = .11 + (s.lift || 0) + (s.hop || 0) + Math.abs(step) * .036;
     cat.position.set(s.catX, base, 0);
     cat.rotation.y = s.face || 0;
+    underBody.position.set(s.catX,.101,0);
+    const grounded = Math.exp(-Math.max(0, base - .11) * 3);
+    underBody.material.opacity = .42 * grounded;
+    const cos = Math.cos(cat.rotation.y), sin = Math.sin(cat.rotation.y);
     bodyPivot.rotation.z = -(pose.hx * .02 + step * .03) - pose.pet * .05 + pose.shift * .045 + sleepW * .06;
     bodyPivot.rotation.x = stretchW * .28;
     body.position.set(0, .64 - compress, -.06);
@@ -751,7 +794,11 @@ export function makeScene(canvas) {
       py += swipe * .83;
       pz += swipe * .34;
       paws[i].position.set(px, py, pz);
-      paws[i].rotation.x = -lift * .28 - swipe * 1.15 - raise * 1.1 - (side === 1 ? groomW * 1.2 : 0);
+      // Bantalan menghadap lantai saat duduk, terlihat saat tos.
+      const showPads = Math.min(1, Math.max(swipe, raise, side === 1 ? groomW : 0));
+      paws[i].rotation.x = 1.25 * (1 - showPads) - lift * .35;
+      underFeet[i].position.set(s.catX + px * cos + pz * sin, .102, pz * cos - px * sin);
+      underFeet[i].material.opacity = .53 * grounded * Math.exp(-Math.max(0, py - .16) * 9);
       v1.set(side * .26, .72 - compress, .3);
       v2.set(px, py + .04, pz - .03);
       const len = v1.distanceTo(v2);
