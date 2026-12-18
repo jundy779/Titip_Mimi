@@ -14,7 +14,7 @@ final Map<String, String Function(Map)> journalListIds = {
   'mimi-wins-v1': (e) => '${e['at']}|${e['kind'] ?? ''}|${e['ref'] ?? ''}',
   'mimi-lega-v1': (e) => '${e['at']}',
 };
-final _whole = RegExp(r'^(mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$');
+final _whole = RegExp(r'^(mimi-theme-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$');
 bool isJournalKey(String k) => journalListIds.containsKey(k) || _whole.hasMatch(k);
 const journalStateKey = 'mimi-journal-sync-v1';
 

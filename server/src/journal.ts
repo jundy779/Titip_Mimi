@@ -12,7 +12,7 @@ export const LIST_KEYS: Record<string, { cap: number; id: (e: Record<string, unk
   'mimi-wins-v1': { cap: 500, id: e => `${e.at}|${e.kind ?? ''}|${e.ref ?? ''}` },
   'mimi-lega-v1': { cap: 300, id: e => String(e.at) },
 };
-const WHOLE = /^(mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$/;
+const WHOLE = /^(mimi-theme-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$/;
 export const journalKey = (k: unknown): k is string => typeof k === 'string' && (k in LIST_KEYS || WHOLE.test(k));
 const MAX_BYTES = 200_000;
 const MAX_DOCS = 3000;
@@ -59,6 +59,10 @@ export class Journal {
           updatedAt = Math.max(updatedAt, at);
         } else {
           if (!raw.data || typeof raw.data !== 'object' || Array.isArray(raw.data)) throw bad('Catatan ini harus berupa objek.');
+          if (raw.key === 'mimi-theme-v1') {
+            const mode = (raw.data as Record<string, unknown>).mode;
+            if ((mode !== 'light' && mode !== 'dark') || Object.keys(raw.data).length !== 1) throw bad('Tema tidak dikenal.');
+          }
           if (row && row.updated_at > at) { out.push({ key: raw.key, data: JSON.parse(row.data), updatedAt: row.updated_at }); continue; }
           data = raw.data; updatedAt = at;
         }

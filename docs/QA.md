@@ -608,3 +608,11 @@ Build Astro dan 75 tes web lulus. Chromium lokal dengan WebGL SwiftShader 390 ×
 - Aplikasi membuka halaman HTTPS di dalam aplikasi dengan tiket sekali pakai 60 detik. Akses khusus game berlaku dua jam dan mengikuti pencabutan sesi. Buka kembali dari aplikasi untuk memperbaruinya. Koneksi diperlukan saat membuka kamar. Perubahan offline masuk antrean browser per pemilik. Kamar memeriksa pembaruan setiap 20 detik saat terlihat, saat online dan setelah interaksi.
 - Riwayat server berupa peristiwa per akun, tanpa teks obrolan. Panel Hari-hari Mimi menampilkan 20 interaksi terakhir. Tema dan suara khusus kamar. Mood mengikuti progres serta waktu lokal. Progres lama browser digabung atas pilihan pengguna dengan mengambil hati tertinggi dan data perawatan terbaru. Data lama tetap pada browser asal.
 - Uji di Android dan iPhone dengan dua akun uji sebelum distribusi lebih lanjut. Periksa tutup dan buka kembali saat offline, audio, tombol kembali dan penyimpanan WebView. Website produksi belum diverifikasi.
+
+### 18 Desember 2026 · Pekan dan tampilan pribadi
+- Chromium headless lokal, lebar 320, 360, 390, 768 dan 1280 px. Lulus uji navigasi, tujuh tanggal, pratinjau kosong, pencarian dan reset agenda. Uji komponen To-Do, akun dan kalender lulus.
+- Node 24, TZ Asia/Jakarta. 80 tes web dan 116 tes server lulus. Termasuk pergantian tema dua arah dengan penyimpanan simulasi dan validasi API memakai basis data sementara. Build Astro dan TypeScript server lulus.
+- Periksa manual di Android dan iOS dengan akun uji yang sama. Ganti tema di web, sinkronkan HP, ubah kembali dari HP dan periksa web. Coba agenda lintas bulan, font besar dan peralihan cahaya sore di Kamar Mimi.
+- WebGL dinonaktifkan dalam uji browser ini. Perangkat fisik, pemulihan cadangan produksi, akun Google nyata dan rilis toko belum diuji.
+- Uji tambahan dengan WebGL SwiftShader di Chromium 390 × 844, zona waktu UTC. Render siang pukul 12 dan malam pukul 22 memperlihatkan perbedaan cahaya serta latar. Ketukan Elus Mimi sempat melewati batas 5 detik pada perender perangkat lunak. Performa sentuhan perangkat fisik belum terukur.
+- Chromium 320 px dengan agenda simulasi Kelas seni. Pertanyaan ketik “Mimi, ada apa besok?” menampilkan satu agenda pukul 11.00 sesuai pratinjau hari kedua. Pengenalan suara langsung belum diuji.

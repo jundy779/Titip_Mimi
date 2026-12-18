@@ -40,6 +40,23 @@ function addImport(card){
   };
 }
 
+const themeKey='mimi-theme-v1';
+function restoreTheme(){
+  try{
+    const value=JSON.parse(personal.getItem(themeKey))?.mode;
+    if(value)document.dispatchEvent(new CustomEvent('mimi-theme-received',{detail:value}));
+  }catch{}
+}
+restoreTheme();
+document.addEventListener('mimi-journal',event=>{
+  if(event.detail?.includes(themeKey))restoreTheme();
+});
+document.addEventListener('change',event=>{
+  if(!event.target.matches('[data-dark-switch]'))return;
+  try{personal.setItem(themeKey,JSON.stringify({mode:event.target.checked?'dark':'light'}))}
+  catch{el('notice').textContent='Tema hanya berlaku di perangkat ini.'}
+});
+
 const el=id=>document.getElementById(id);
 
 const key='ruang-iqlima-demo-v1';
@@ -251,7 +268,11 @@ function agendaList(target,rows){
     target.append(section);
   }
 }
-function render(){refreshReminder();document.body.dataset.page=tab;const nav=document.querySelector('nav');
+let stopAgendaMic;
+function render(){
+stopAgendaMic?.();
+stopAgendaMic=null;
+refreshReminder();document.body.dataset.page=tab;const nav=document.querySelector('nav');
 for(const button of nav.children){
   const name=button.dataset.section;
   button.onclick=()=>{if(tab!==name){tab=name;el('notice').textContent='';render()}};
@@ -298,7 +319,44 @@ addImport(p.querySelector('[data-calendar-import]'));
 mountCalendars(p.querySelector('[data-calendars]'),p.querySelector('[data-open-sheet="import"]'),{sync,notify:text=>{el('notice').textContent=text}});
 partner.mountAgenda(p.querySelector('[data-together]'));
 p.querySelector('[data-add]').onclick=()=>capture('agenda');
-agendaList(p.querySelector('[data-schedule]'),items.filter(item=>item.time).sort((a,b)=>a.time.localeCompare(b.time)));
+const schedule=p.querySelector('[data-schedule]');
+const rows=items.filter(item=>item.time).sort((a,b)=>a.time.localeCompare(b.time));
+if(rows.length){
+  const search=make('input','');
+  search.type='search';
+  search.placeholder='Cari judul, hari ini, atau besok';
+  search.setAttribute('aria-label','Cari agenda');
+  const field=make('div',''), mic=make('button',''), answer=make('p','');
+  field.className='agenda-query';
+  mic.type='button';
+  mic.className='quiet';
+  mic.setAttribute('aria-label','Dikte pertanyaan agenda');
+  mic.title='Dikte memakai layanan suara browser';
+  mic.append(icon('mic'));
+  field.append(search,mic);
+  answer.setAttribute('role','status');
+  answer.hidden=true;
+  schedule.before(field,answer);
+  stopAgendaMic=mountMic(mic,search,text=>{el('notice').textContent=text});
+  search.oninput=()=>{
+    const query=search.value.trim().toLowerCase().replace(/[?.!]+$/,'');
+    const when=/\b(besok|hari ini|lusa)\b/.exec(query);
+    const key=when?localDay(dateOffset({'hari ini':0,besok:1,lusa:2}[when[0]])):'';
+    const title=when?query.replace(when[0],'').trim()
+      .replace(/^(?:mimi,? *)?(?:ada apa|ada agenda apa|apa saja agenda|apa agenda|jadwal apa|agenda apa|jadwal saya|agendaku|berapa agenda|jam berapa)\b/,'').trim():query;
+    const result=rows.filter(row=>row.time.startsWith(key)&&row.title.toLowerCase().includes(title));
+    const open=result.filter(x=>!x.done);
+    answer.hidden=!when||!result.length;
+    if(!answer.hidden){
+      const first=open[0];
+      answer.textContent=first?open.length+' agenda tersisa. '+first.title+' · '+(first.allDay?'Seharian':first.time.slice(11,16)):'Semua agenda yang cocok sudah selesai.';
+    }
+    schedule.replaceChildren();
+    if(result.length)agendaList(schedule,result);
+    else schedule.append(make('p','Tidak ada agenda yang cocok.'));
+  };
+}
+agendaList(schedule,rows);
 }
 
 function collection(page){
@@ -590,6 +648,38 @@ function home(p){
    progress.querySelector('p').textContent=completed+' dari '+scheduled.length+' selesai';
    const bar=progress.querySelector('progress');
    bar.max=scheduled.length;bar.value=completed;
+ }
+ const strip=make('div',''), preview=make('div','');
+ strip.className='week-preview';
+ strip.setAttribute('role','group');
+ strip.setAttribute('aria-label','Tujuh hari ke depan');
+ preview.className='week-detail';
+ preview.setAttribute('aria-live','polite');
+ progress.before(strip,preview);
+ for(let offset=0;offset<7;offset++){
+   const date=dateOffset(offset,today), key=localDay(date);
+   const rows=items.filter(x=>x.time?.startsWith(key)&&!x.done).sort((a,b)=>a.time.localeCompare(b.time));
+   const label=date.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'});
+   const button=make('button','');
+   button.append(make('small',label.slice(0,3)),make('strong',date.getDate()));
+   button.setAttribute('aria-label',label+', '+rows.length+' agenda tersisa');
+   button.setAttribute('aria-expanded','false');
+   if(!offset)button.setAttribute('aria-current','date');
+   if(rows.length)button.className='busy';
+   button.onclick=()=>{
+     const expand=button.getAttribute('aria-expanded')==='false';
+     for(const sibling of strip.children)sibling.setAttribute('aria-expanded','false');
+     preview.replaceChildren();
+     if(!expand)return;
+     button.setAttribute('aria-expanded','true');
+     preview.append(make('p',label+(rows.length?'':' · Tidak ada agenda tersisa.')));
+     for(const row of rows){
+       const link=make('button',(row.allDay?'Seharian':row.time.slice(11,16))+' · '+row.title);
+       link.onclick=()=>detail(row);
+       preview.append(link);
+     }
+   };
+   strip.append(button);
  }
  const first=scheduled.filter(x=>!x.done).sort((a,b)=>a.time.localeCompare(b.time))[0];
  const next=p.querySelector('.next');
