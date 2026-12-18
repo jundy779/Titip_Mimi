@@ -1,3 +1,4 @@
+import {packGlb} from './pack-glb.mjs';
 import {writeFile} from 'node:fs/promises';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {kitten} from './kitten.mjs';
@@ -9,5 +10,7 @@ globalThis.FileReader ??= class {
     this.onloadend();
   }
 };
-const buffer = await new GLTFExporter().parseAsync(kitten(), {binary:true});
-await writeFile(new URL('../../public/mimi-kitten.glb',import.meta.url),new Uint8Array(buffer));
+const base=process.argv.includes('--base');
+const buffer = await new GLTFExporter().parseAsync(kitten(!base), {binary:true});
+const path=base?'../../design/mimi/base.glb':'../../public/mimi-kitten.glb';
+await writeFile(new URL(path,import.meta.url),base?new Uint8Array(buffer):await packGlb(buffer));

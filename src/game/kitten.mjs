@@ -1,6 +1,7 @@
 // Model orisinal Mimi. Tiap penampang dari bawah ke atas memuat
 // tinggi, setengah lebar, kedalaman dan pergeseran pusat ke depan.
 import * as T from 'three';
+import edits from './mimi-sculpt.json' with {type:'json'};
 
 const bell = (x, r) => Math.exp(-((x / r) ** 2));
 function sculpt(rows, slices, shape) {
@@ -61,7 +62,7 @@ function chain(name, geo, material, levels, labels) {
 export const spineLevels=[-.64,-.32,.05,.38,.65,.88];
 export const tailLevels=Array.from({length:15},(_,i)=>i/14);
 
-export function kitten() {
+export function kitten(refine=true) {
   const model = new T.Group();
   const material = new T.MeshStandardMaterial({color:0xffe6ce});
   function add(name, geometry) {
@@ -166,6 +167,14 @@ export function kitten() {
     [.4,.092,.1],[.55,.111,.135],[.72,.143,.149],[.9,.17,.168],[1,.149,.147]
   ],20);
   model.add(chain('Hindleg',rear,material,[0,.31,.72,1],['Ankle','Hock','Knee','Hip']));
+  if(refine) for(const [name,offset] of Object.entries(edits)){
+    const geo=model.getObjectByName(name).geometry;
+    if(geo.attributes.position.array.length!==offset.length)throw Error('Bake ulang '+name);
+    for(const attr of [geo.attributes.position,...(geo.morphAttributes.position??[])]) {
+      for(let i=0;i<offset.length;i++)attr.array[i]+=offset[i]/10000;
+    }
+    geo.computeVertexNormals();
+  }
   return model;
 }
 
@@ -183,8 +192,14 @@ export function reach(limb, side, x, y, z, compress, raised, anchor, hind=false)
   // Tekukan siku tegak lurus sumbu kaki agar sendi tidak melipat ke dalam.
   bend.set(side * (.035 + raised * .12), -.24 * raised, -.159 + raised * .18);
   if (hind) bend.set(side*.034,.018,.21);
+  // IK dua ruas. Batasi lipatan ekstrem saat Mimi mengangkat telapak.
+  const lower=.40, upper=.43;
+  const along=Math.min(.66*length,Math.max(.34*length,
+    (length*length+lower*lower-upper*upper)/(2*length)));
+  const radius=Math.min(.219,Math.sqrt(Math.max(0,lower*lower-along*along)));
+  bend.addScaledVector(axis,-bend.dot(axis)).setLength(radius);
   bend.applyQuaternion(reverse.copy(limb.quaternion).invert());
   shoulder.position.set(0,length,0);
-  elbow.position.set(bend.x,-length*.5,bend.z);
-  wrist.position.set(-bend.x,-length*.5,-bend.z);
+  elbow.position.set(bend.x,along-length,bend.z);
+  wrist.position.set(-bend.x,-along,-bend.z);
 }

@@ -4,9 +4,12 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build:game": "node src/game/build-kitten.mjs && esbuild src/game/mimi-scene3d.js --bundle --format=esm --minify --target=es2020 --legal-comments=eof --outfile=public/mimi-scene.js",
+    "build:game": "node src/game/build-kitten.mjs && node src/game/bundle.mjs",
     "build": "npm run build:game && astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "sculpt:mimi": "node src/game/build-kitten.mjs --base && blender -b -t 2 --python-exit-code 1 -P design/mimi/sculpt.py && npm run bake:mimi",
+    "bake:mimi": "blender -b design/mimi/Mimi.blend -t 2 --python-exit-code 1 -P design/mimi/bake.py",
+    "test:game": "node tests/browser/mimi.mjs"
   },
   "dependencies": {
     "astro": "6.4.8"
@@ -16,6 +19,10 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
-    "three": "^0.187.0"
+    "gl-matrix": "^3.4.4",
+    "meshoptimizer": "^0.25.0",
+    "playwright": "^1.58.2",
+    "three": "^0.187.0",
+    "vite": "^7.3.8"
   }
 }

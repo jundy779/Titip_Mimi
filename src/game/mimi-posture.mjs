@@ -10,6 +10,7 @@ export function stride(phase, side, rear, run) {
   const span = mix(.72,1.08,run)*stance;
   const swing = unit((t-stance)/(1-stance));
   return {
+    planted:t<stance, swing,
     forward: span*(t<stance ? .5-t/stance : curve(swing)-.5),
     lift: Math.sin(Math.PI*swing)**2 * mix(.145,.23,run)
   };

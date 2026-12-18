@@ -107,7 +107,7 @@ Pada tampilan utama, Mimi menggunakan ilustrasi karakter fantasi transparan dari
 
 Mimi memakai enam pose yang dihubungkan dengan mekanik bermain. Saat santai ia merawat bulu dan mengedip, saat diterkam benang berada di antara kedua kaki depan. Usapan kepala saat santai memicu pose mata tertutup.
 
-Di browser WebGL, karakter utama kembali memakai tubuh 3D dengan gerak mata dan kaki depan terpisah. Perangkat tanpa WebGL memakai pose ilustrasi utuh agar sambungan segitiga tidak tampak. Usapan, cilukba, dan tos tersedia langsung dari teras.
+Di browser dengan WebGPU atau WebGL2, karakter utama kembali memakai tubuh 3D dengan gerak mata dan kaki depan terpisah. Perangkat tanpa keduanya memakai pose ilustrasi utuh agar sambungan segitiga tidak tampak. Usapan, cilukba, dan tos tersedia langsung dari teras.
 
 ### Satu layar per halaman (30 November)
 
@@ -158,9 +158,11 @@ Atas permintaan Jundy, Kamar Mimi memakai gaya 3D anime cel-shaded seperti game 
 | Wajah | Mata almond beriris ambar, hidung segitiga merah muda, pita stroberi di telinga kanan dari sudut pandang pemain, kumis dan mulut “ω”. Ekspresi digambar pada permukaan mesh kepala. Saat dielus, cilukba, tos, atau memeluk benang, mata menjadi lengkung bahagia. |
 | Suasana | Lukisan teras sebagai latar yang sedikit diburamkan, bayangan lembut di lantai, kelopak 3D, kilau, berkas cahaya, bloom lembut, gradasi warna, dan vinyet. Kamera bergeser pelan mengikuti pointer. |
 | Reaksi | Hati beterbangan saat dielus, menangkap benang, makan, tos, dan cilukba. |
-| Aksesibilitas dan performa | Kurangi gerakan mematikan kelopak, kilau, hati, dan gerak kamera. Resolusi turun otomatis dan bloom dimatikan bila frame lambat. Tanpa WebGL2, halaman memakai mode ilustrasi yang sudah ada. |
+| Aksesibilitas dan performa | Kurangi gerakan mematikan kelopak, kilau, hati, dan gerak kamera. Resolusi turun otomatis dan bloom dimatikan bila frame lambat. Tanpa WebGPU maupun WebGL2, halaman memakai mode ilustrasi yang sudah ada. |
 
-Sumber adegan ada di `src/game/mimi-scene3d.js` (Three.js). Ubah penampang dan bobot tulang di `src/game/kitten.mjs`. Jalankan `npm run build:game` untuk membuat ulang `public/mimi-kitten.glb` dan `public/mimi-scene.js`. GLB berisi komponen dasar dan rig kaki depan. Adegan merakit kedua sisi tubuh, ekspresi, material, kumis, pita, ekor, dan gerakan saat berjalan. Jika pengunduhan GLB gagal, bentuk yang sama dibangun secara lokal. Jalankan `npm run build` untuk memperbarui dist.
+Three.js mengatur objek, tulang dan deteksi sentuhan di `src/game/mimi-scene3d.js`. Pada perangkat pendukung, `src/game/mimi-webgpu.js` mengirim perintah langsung ke WebGPU dengan gl-matrix dan shader `src/game/mimi.wgsl`. Jalur WebGL2 memakai Three.js dan pascaproses bloom. Atribut `data-renderer` pada canvas menunjukkan jalur aktif. Tambahkan `?renderer=webgl` untuk membandingkan.
+
+Lihat [alur Blender](../design/mimi/README.md) untuk mengubah bentuk. Ubah penampang dan bobot tulang di `src/game/kitten.mjs`. Jalankan `npm run build:game` untuk membuat ulang `public/mimi-kitten.glb` dan `public/mimi-scene.js`. GLB memakai EXT_meshopt_compression untuk komponen dasar, tulang badan, kaki dan ekor serta bentuk rahang. Adegan merakit kedua sisi tubuh, ekspresi, material, kumis, pita, ekor, dan gerakan saat berjalan. Jika pengunduhan GLB gagal, bentuk yang sama dibangun secara lokal. Jalankan `npm run build` untuk memperbarui dist.
 
 ### Sifat Mimi v1
 
@@ -179,7 +181,7 @@ Kebiasaan mulai setelah 5–9 detik tanpa sentuhan dan berhenti begitu Iqlima me
 
 **Mimi V2.** Pertahankan warna krem dan oranye, tanda putih di moncong, mata amber dan pita merah muda. Bentuk rahang dan kaki, ruas tulang belakang, ekor serta bobot kulit berasal dari `src/game/kitten.mjs`. Jalankan `npm run build` untuk memperbarui GLB, skrip dan salinan dist. Adegan merangkai model, menambahkan sendi kepala dan telinga, lalu menggambar corak bulu dari kurva di `mimi-coat.mjs`. File GLB hanya berisi komponen model. Gunakan halaman Kamar Mimi untuk menilai hasil akhir dengan material, ekspresi dan animasi.
 
-Di Kamar Mimi dengan WebGL, buka **Main > Ajak Mimi bergerak** untuk memilih gerakan. Jarak tempuh menentukan irama langkah. Kaki belakang menyusul saat berjalan dan bergerak berpasangan diagonal saat lari. Gerakkan kursor cepat di dekat lantai agar Mimi mengikuti ketika sedang santai. Pilih Terjang untuk memancing lompatan ke benang.
+Di Kamar Mimi 3D, buka **Main > Ajak Mimi bergerak** untuk memilih gerakan. Jarak tempuh menentukan irama langkah. Kaki belakang menyusul saat berjalan dan bergerak berpasangan diagonal saat lari. Gerakkan kursor cepat di dekat lantai agar Mimi mengikuti ketika sedang santai. Pilih Terjang untuk memancing lompatan ke benang.
 
 Mimi bisa mengendus lantai, menggaruk telinga, tengkurap, melipat kaki seperti roti, berguling atau tidur miring dan melingkar. Pilihan Sofa jendela membuatnya melompat ke dudukan lalu tidur. Saat bangun sendiri ia menguap dan menggeliat. Membuka Makan membuat Mimi mendekati mangkuk. Preferensi pengurangan gerak menonaktifkan jalan spontan, mengikuti kursor, guling dan pendekatan awal ke mangkuk.
 

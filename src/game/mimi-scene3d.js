@@ -1,4 +1,6 @@
-import {articulate, skin, joint, stepHind} from './mimi-rig.mjs';
+import {nativeScene} from './mimi-webgpu.js';
+import {MeshoptDecoder} from 'meshoptimizer/meshopt_decoder.module.js';
+import {articulate, skin, joint, pawPlant, stepHind} from './mimi-rig.mjs';
 import {paintCoat} from './mimi-coat.mjs';
 import {posture, stride} from './mimi-posture.mjs';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -44,9 +46,9 @@ async function loadKitten() {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 4500);
   try {
-    const res = await fetch('./mimi-kitten.glb?v=ginger2', {signal:controller.signal});
+    const res = await fetch('./mimi-kitten.glb?v=studio3', {signal:controller.signal});
     if (!res.ok) throw Error(String(res.status));
-    const {scene} = await new GLTFLoader().parseAsync(await res.arrayBuffer(), '');
+    const {scene} = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await res.arrayBuffer(), '');
     if (!['Foreleg','Hindleg','Trunk','Tail'].every(k=>scene.getObjectByName(k)?.isSkinnedMesh)) throw Error('Rig Mimi');
     return scene;
   } catch {
@@ -58,19 +60,28 @@ async function loadKitten() {
 export async function makeScene(canvas) {
   const model = await loadKitten();
   const shape = name => model.getObjectByName(name).geometry;
-  let renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
-  } catch (error) {
-    console.warn('Kamar Mimi: WebGL2 tidak tersedia', error);
-    return null;
-  }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const coarse = matchMedia('(pointer: coarse)').matches;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NoToneMapping;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  let renderer, composer, bloom, fault;
+  function startGL(surface) {
+    renderer = new THREE.WebGLRenderer({canvas:surface,antialias:false,alpha:false,powerPreference:'high-performance'});
+    renderer.outputColorSpace=THREE.SRGBColorSpace;
+    renderer.toneMapping=THREE.NoToneMapping;
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=THREE.PCFShadowMap;
+    canvas.dataset.renderer='webgl';
+  }
+  let gpu;
+  try {
+    gpu=await nativeScene(canvas,error=>{fault=error;});
+  } catch(error){ console.warn('WebGPU Mimi',error); }
+  if(gpu){
+    renderer=gpu;
+    canvas.dataset.renderer='webgpu';
+  } else {
+    try { startGL(canvas); }
+    catch(error){ console.warn('Kamar Mimi: WebGL2 tidak tersedia',error); return null; }
+  }
   canvas.parentElement?.classList.add('has-3d');
 
   const scene = new THREE.Scene();
@@ -170,6 +181,7 @@ export async function makeScene(canvas) {
         .replace('#include <common>', '#include <common>\nuniform float ow;')
         .replace('#include <begin_vertex>', 'vec3 transformed = position + normal * ow;');
     };
+    m.userData.outline=width;
     outlineCache.set(width, m);
     return m;
   }
@@ -235,6 +247,7 @@ export async function makeScene(canvas) {
   const underBody = shadow(1.95,1.42), underFeet = [shadow(.6,.65),shadow(.6,.65)];
   const bodyPivot = new THREE.Group();
   cat.add(bodyPivot);
+  const plants=Array.from({length:4},pawPlant), toBody=new THREE.Matrix4();
   const body = skin(model.getObjectByName('Trunk'), mantle,outlineMat(.009));
   const chest = part(shape('Bib'), mat.chest, { outline: 0 });
   body.add(chest);
@@ -736,21 +749,47 @@ export async function makeScene(canvas) {
   const lerp = (a, b, w) => a + (b - a) * w;
 
   // ---------- Pascaproses: bloom lembut, gradasi warna, vinyet ----------
-  const target = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 });
-  const composer = new EffectComposer(renderer, target);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .22, .5, .93);
-  composer.addPass(bloom);
-  composer.addPass(new ShaderPass({
-    uniforms: { tDiffuse: { value: null } },
-    vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform sampler2D tDiffuse;varying vec2 vUv;
-      void main(){vec4 c=texture2D(tDiffuse,vUv);vec2 d=(vUv-.5)*vec2(1.,.85);
-      float v=smoothstep(.9,.28,length(d));c.rgb*=mix(.8,1.,v);
-      float l=dot(c.rgb,vec3(.299,.587,.114));c.rgb=mix(vec3(l),c.rgb,1.07);
-      c.rgb*=vec3(1.02,.995,1.01);gl_FragColor=c;}`,
-  }));
-  composer.addPass(new OutputPass());
+  function effects() {
+    const target = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 });
+    composer = new EffectComposer(renderer, target);
+    composer.addPass(new RenderPass(scene, camera));
+    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .22, .5, .93);
+    composer.addPass(bloom);
+    composer.addPass(new ShaderPass({
+      uniforms: { tDiffuse: { value: null } },
+      vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `uniform sampler2D tDiffuse;varying vec2 vUv;
+        void main(){vec4 c=texture2D(tDiffuse,vUv);vec2 d=(vUv-.5)*vec2(1.,.85);
+        float v=smoothstep(.9,.28,length(d));c.rgb*=mix(.8,1.,v);
+        float l=dot(c.rgb,vec3(.299,.587,.114));c.rgb=mix(vec3(l),c.rgb,1.07);
+        c.rgb*=vec3(1.02,.995,1.01);gl_FragColor=c;}`,
+    }));
+    composer.addPass(new OutputPass());
+  
+  }
+  if(!gpu)effects();
+
+  // Canvas yang sudah memakai WebGPU tidak bisa pindah konteks. Pertahankan
+  // lapisan input supaya pointer aktif dan progres tidak hilang.
+  function recover() {
+    console.warn('Kamar Mimi beralih ke WebGL',fault);
+    gpu.dispose();
+    gpu=null;
+    const view=document.createElement('canvas');
+    view.setAttribute('aria-hidden','true');
+    view.style.cssText='position:absolute;inset:0;pointer-events:none';
+    try {
+      startGL(view);
+      effects();
+      canvas.after(view);
+      lastSize='';
+    } catch(error) {
+      console.warn('Kamar Mimi',error);
+      canvas.dataset.renderer='static';
+      document.getElementById('fallback').hidden=false;
+      document.getElementById('show-moves').hidden=true;
+    }
+  }
 
   // ---------- Kamera, ukuran, kualitas adaptif ----------
   let lastSize = '', quality = coarse ? 1.5 : 2, aspect = 1;
@@ -778,9 +817,11 @@ export async function makeScene(canvas) {
     lastSize = key;
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
-    composer.setPixelRatio(ratio);
-    composer.setSize(w, h);
-    bloom.resolution.set(w * ratio / 2, h * ratio / 2);
+    if(!gpu) {
+      composer.setPixelRatio(ratio);
+      composer.setSize(w, h);
+      bloom.resolution.set(w * ratio / 2, h * ratio / 2);
+    }
     aspect = w / h;
     const dist = 6.4, V = Math.max(3.3, 3.8 / aspect);
     camera.fov = 2 * Math.atan(V / 2 / dist) * 180 / Math.PI;
@@ -797,7 +838,7 @@ export async function makeScene(canvas) {
     if (dt > .034) { frames++; if (!slowSince) slowSince = clock; } else if (frames > 0) frames--;
     if (frames > 90 && quality > 1) {
       quality = Math.max(1, quality - .5);
-      if (quality <= 1) { bloom.enabled = false; sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+      if (!gpu && quality <= 1) { bloom.enabled = false; sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; }
       frames = 0; lastSize = '';
     }
   }
@@ -825,6 +866,8 @@ export async function makeScene(canvas) {
   let lastT = 0;
   let lastPhase=0, landed=false,wasJumping=false;
   function render(t, s, voice) {
+    if(gpu&&fault)recover();
+    if(!gpu&&!composer)return;
     const care=s.care;
     const {shake,bodyShake,rub,eatLean,chew,rinse}=care;
     const dt = Math.min(.1, Math.max(0, t - lastT)); lastT = t; clock = t;
@@ -902,6 +945,12 @@ export async function makeScene(canvas) {
     chest.position.set(.055*curl+step*.015,.026*flat,.012-.063*flat);
     chest.scale.set(1-.16*flat,1-.27*flat,1-.21*flat);
     body.boundingSphere=null;
+    const walking=stand>.86 && gait>.45 && down<.08 && !leap && scratch<.01 &&
+      stretchW<.01 && Math.abs(m.lead)<.11 && m.seat<.01 && !(s.hop>0);
+    if(walking) {
+      bodyPivot.updateWorldMatrix(true,false);
+      toBody.copy(bodyPivot.matrixWorld).invert();
+    }
     const shadowAt = (patch,x,y,z) => {
       patch.position.set(s.catX+x*cos+z*sin,.102+height,z*cos-x*sin);
       patch.material.opacity=.53*grounded*Math.exp(-Math.max(0,y-.16)*9)*Math.max(0,1-recline);
@@ -917,10 +966,12 @@ export async function makeScene(canvas) {
       haunch[i].position.set(rearX,hip-.067*stand+beat*.13,rearZ+knee*.42+beat*.245);
       haunch[i].rotation.x = -.24*stand+knee-.61*beat;
       haunch[i].scale.set(1-.23*stand,1+.11*stand,1-.17*stand);
-      const hindX = rearX+side*.035 +beat*.298;
-      const hindY = .111 + back.lift*gait + .145*leap + beat*(1.287 + Math.sin(t*21)*.079) + .105*roll;
-      const hindZ = .18-.739*stand-.32*down+knee-.29*leap+.064*roll+.018*beat;
+      let hindX = rearX+side*.035 +beat*.298;
+      let hindY = .111 + back.lift*gait + .145*leap + beat*(1.287 + Math.sin(t*21)*.079) + .105*roll;
+      let hindZ = .18-.739*stand-.32*down+knee-.29*leap+.064*roll+.018*beat;
       feet[i].position.set(hindX,hindY,hindZ);
+      plants[i+2](feet[i].position,bodyPivot.matrixWorld,toBody,back,walking);
+      ({x:hindX,y:hindY,z:hindZ}=feet[i].position);
       feet[i].rotation.x = -.44*leap-.65*beat;
       hind[i].visible = flat>.05 || beat>.02;
       if(hind[i].visible) stepHind(hind[i],side,hindX,hindY+.01,hindZ-.042,
@@ -948,6 +999,9 @@ export async function makeScene(canvas) {
       py += swipe * .83;
       pz += swipe * .34;
       paws[i].position.set(px, py, pz);
+      plants[i](paws[i].position,bodyPivot.matrixWorld,toBody,front,
+        walking && swipe<.01 && !raise && !s.reach && groomW<.01);
+      ({x:px,y:py,z:pz}=paws[i].position);
       // Bantalan menghadap lantai saat duduk, terlihat saat tos.
       const showPads = Math.min(1, Math.max(swipe, raise, side === 1 ? groomW : 0));
       paws[i].rotation.x = 1.51 * (1 - showPads) - lift * .35;
@@ -1086,7 +1140,10 @@ export async function makeScene(canvas) {
     if (sparkleN) sparkles.material.opacity = .55 + .35 * Math.sin(t * 2.1);
     rays.forEach((r, i) => { r.material.opacity = still ? .09 : .07 + .045 * Math.sin(t * .6 + i * 1.7); });
 
-    composer.render(dt);
+    if(gpu) {
+      try { gpu.render(scene,camera,sun); }
+      catch(error) { fault=error; }
+    } else composer.render(dt);
   }
 
   const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit = new THREE.Vector3();

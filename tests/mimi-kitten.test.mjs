@@ -1,3 +1,4 @@
+import {MeshoptDecoder} from 'meshoptimizer/meshopt_decoder.module.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -7,7 +8,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {kitten, reach} from '../src/game/kitten.mjs';
 
 const file = await readFile(new URL('../public/mimi-kitten.glb',import.meta.url));
-const {scene} = await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength),'');
+const {scene} = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength),'');
 
 test('mesh GLB dan model cadangan memiliki penampang serta bobot tulang yang sama',()=>{
   const fallback = kitten();
