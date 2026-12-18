@@ -625,3 +625,9 @@ Build Astro dan 75 tes web lulus. Chromium lokal dengan WebGL SwiftShader 390 ×
 ### 18 Desember 2026 · Bulu dan tumpuan Mimi
 - Chromium WebGL SwiftShader pada 480 × 940, skala 1,5. Tampilan cadangan tidak aktif. Dibandingkan dengan hp-149, terlihat tekstur bulu, bantalan menghadap lantai saat duduk dan bayangan kontak di bawah kaki.
 - Build Astro dan 82 tes web lulus. Berkas adegan di public dan dist identik. Perbandingan visual lokal belum mengukur FPS perangkat fisik maupun memastikan deployment produksi.
+
+### 18 Desember 2026 · Model anak kucing dan rig kaki depan
+- Build Astro dan 84 tes web lulus (Node 24, TZ Asia/Jakarta). Tes baru membaca GLB, membandingkan geometri dengan model cadangan, lalu memeriksa 21 posisi pada masing-masing kaki dari duduk sampai tos.
+- Chromium dengan WebGL SwiftShader pada 480 × 940. Perbandingan depan dengan hp-151, lalu sudut tiga perempat lewat mode debug. Klik mouse di telinga, pipi, hidung dan dagu memicu respons yang sesuai. Saat permintaan GLB sengaja diblokir, kedua kaki dan render 3D tetap tersedia.
+- Pada 400 × 850, langkah animasi dikendalikan untuk memeriksa pose elus, tos dan lompatan benang. Perbaikan orientasi sumbu kaki menghilangkan warna gelap ketika pergelangan melampaui bahu.
+- Belum diukur pada GPU HP fisik atau dipastikan aktif di situs produksi.

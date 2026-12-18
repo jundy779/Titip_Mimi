@@ -1,5 +1,5 @@
 import {connectRoom} from './mimi-progress.js';
-import {makeScene} from './mimi-scene.js';
+import {makeScene} from './mimi-scene.js?v=kitten1';
 import {yarnGame} from './mimi-yarn.js';
 import {createLife,idleLines,moods} from './mimi-life.js';
 import {makeVoice} from './mimi-sound.js';
@@ -15,7 +15,7 @@ catch {
 let storage=null;
 if(!room){try{storage=globalThis.localStorage;}catch{}}
 let scene;
-try{scene=makeScene(canvas)}catch(error){console.warn('Kamar Mimi',error)}
+try{scene=await makeScene(canvas)}catch(error){console.warn('Kamar Mimi',error)}
 el('fallback').hidden=!!scene;
 const s={gait:0,stridePhase:0,tailPhase:0,impact:0,lookX:0,lookY:0,mode:'feed',catX:0,face:0,ballX:.9,ballY:.32,progress:0,drag:null,running:false,biting:false};
 const modes={

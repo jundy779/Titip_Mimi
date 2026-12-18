@@ -154,13 +154,13 @@ Atas permintaan Jundy, Kamar Mimi memakai gaya 3D anime cel-shaded seperti game 
 
 | Unsur | Aturan |
 |---|---|
-| Mimi | Model 3D prosedural: kepala besar, pipi berbulu, telinga dengan bagian dalam merah muda, dada putih, kaki berbantalan, ekor meruncing dengan ujung mengembang. Shading toon tiga tingkat, outline plum tipis, rim light hangat dari kiri. |
-| Wajah | Digambar di kanvas: mata anime besar beriris plum dengan dua kilau dan bintang kecil, tanda hati di mata kiri dan pita stroberi di telinga kanan dari sudut pandang pemain, pipi merah muda bergaris, mulut “ω”. Saat dielus, cilukba, tos, atau memeluk benang, mata menjadi lengkung bahagia. |
+| Mimi | Anak kucing krem bercorak tabby madu dengan dagu meruncing, moncong menonjol, telinga tegak, dada putih, kaki depan bertulang dan ekor melengkung bergaris. Shading toon tiga tingkat, outline plum tipis, rim light hangat dari kiri. |
+| Wajah | Mata almond beriris ambar, hidung segitiga merah muda, pita stroberi di telinga kanan dari sudut pandang pemain, kumis dan mulut “ω”. Ekspresi digambar pada permukaan mesh kepala. Saat dielus, cilukba, tos, atau memeluk benang, mata menjadi lengkung bahagia. |
 | Suasana | Lukisan teras sebagai latar yang sedikit diburamkan, bayangan lembut di lantai, kelopak 3D, kilau, berkas cahaya, bloom lembut, gradasi warna, dan vinyet. Kamera bergeser pelan mengikuti pointer. |
 | Reaksi | Hati beterbangan saat dielus, menangkap benang, makan, tos, dan cilukba. |
 | Aksesibilitas dan performa | Kurangi gerakan mematikan kelopak, kilau, hati, dan gerak kamera. Resolusi turun otomatis dan bloom dimatikan bila frame lambat. Tanpa WebGL2, halaman memakai mode ilustrasi yang sudah ada. |
 
-Sumber ada di `src/game/mimi-scene3d.js` (Three.js). `npm run build:game` menghasilkan `public/mimi-scene.js` (sekitar 614 KB, 155 KB gzip). Jangan menyunting hasil bundel secara langsung.
+Sumber adegan ada di `src/game/mimi-scene3d.js` (Three.js). Ubah penampang dan bobot tulang di `src/game/kitten.mjs`. Jalankan `npm run build:game` untuk membuat ulang `public/mimi-kitten.glb` dan `public/mimi-scene.js`. GLB berisi komponen dasar dan rig kaki depan. Adegan merakit kedua sisi tubuh, ekspresi, material, kumis, pita, ekor, dan gerakan saat berjalan. Jika pengunduhan GLB gagal, bentuk yang sama dibangun secara lokal. Jalankan `npm run build` untuk memperbarui dist.
 
 ### Sifat Mimi v1
 

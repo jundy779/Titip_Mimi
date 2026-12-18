@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build:game": "esbuild src/game/mimi-scene3d.js --bundle --format=esm --minify --target=es2020 --legal-comments=eof --outfile=public/mimi-scene.js",
+    "build:game": "node src/game/build-kitten.mjs && esbuild src/game/mimi-scene3d.js --bundle --format=esm --minify --target=es2020 --legal-comments=eof --outfile=public/mimi-scene.js",
     "build": "npm run build:game && astro build",
     "preview": "astro preview"
   },
