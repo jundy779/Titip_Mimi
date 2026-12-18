@@ -286,13 +286,19 @@ export function makeScene(canvas) {
   const nose = part(ellipsoid(.055, .038, .035), mat.nose, { outline: .006, cast: false });
   nose.position.set(0, -.065, .565);
   head.add(nose);
+  const cheekFans = [];
   {
+    for (const side of [-1, 1]) {
     const pts = [];
-    for (const side of [-1, 1]) for (let j = 0; j < 3; j++) {
+    for (let j = 0; j < 3; j++) {
       pts.push(new THREE.Vector3(side * .42, -.1 - j * .045, .45), new THREE.Vector3(side * (.92 + j * .02), -.02 - j * .09, .3));
     }
     const whiskers = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: C.whisker, transparent: true, opacity: .8 }));
+    whiskers.geometry.translate(-side * .42, .145, -.45);
+    whiskers.position.set(side * .42, -.145, .45);
+    cheekFans.push({side, whiskers});
     head.add(whiskers);
+    }
   }
 
   // Pita stroberi di telinga kanan (sudut pandang pemain).
@@ -708,13 +714,18 @@ export function makeScene(canvas) {
     const sleepW = habitW.sleep, groomW = habitW.groom, stretchW = habitW.stretch * bell, yawnW = habitW.yawn * bell, askW = habitW.ask;
     // Mimi: posisi, jongkok, lompat, dan napas.
     const pose = expression.frame(t, dt, s, still, sleepW);
+    for (const {side, whiskers} of cheekFans) {
+      const brush = Math.max(0, side * pose.rub);
+      whiskers.rotation.y = side * (brush * .42 - pose.hunt * .25);
+      whiskers.rotation.z = side * (pose.liftChin * .16 - brush * .2);
+    }
     const step = Math.sin(s.stridePhase) * s.gait;
     const breath = Math.sin(t * (2.35 - 1.2 * sleepW)) * (.019 + .018 * sleepW);
     const compress = (s.crouch || 0) * .11 + (s.impact || 0) * .15 + sleepW * .2 + stretchW * .08;
     const base = .11 + (s.lift || 0) + (s.hop || 0) + Math.abs(step) * .036;
     cat.position.set(s.catX, base, 0);
     cat.rotation.y = s.face || 0;
-    bodyPivot.rotation.z = -(pose.hx * .02 + step * .03) - pose.pet * .05 + sleepW * .06;
+    bodyPivot.rotation.z = -(pose.hx * .02 + step * .03) - pose.pet * .05 + pose.shift * .045 + sleepW * .06;
     bodyPivot.rotation.x = stretchW * .28;
     body.position.set(0, .64 - compress, -.06);
     body.scale.set(1 + compress * .4, 1 - compress * .7 + breath * .4, 1 + breath * .3);
@@ -731,11 +742,16 @@ export function makeScene(canvas) {
       py = lerp(py, .13, stretchW); pz = lerp(pz, .9, stretchW);
       if (side === 1) { px = lerp(px, .16, groomW); py = lerp(py, 1.2 + Math.sin(t * 9) * .05, groomW); pz = lerp(pz, .66, groomW); }
       const swipe = Math.max(0, side * pose.paw);
+      const lift = Math.max(0, side * pose.shift);
+      const press = Math.max(0, -side * pose.shift);
+      py += lift * .105 - press * .018;
+      pz += pose.knead * .055 + lift * .055;
+      paws[i].scale.set(1 + press * .07, 1 - press * .09, 1);
       px += side * swipe * .24;
       py += swipe * .83;
       pz += swipe * .34;
       paws[i].position.set(px, py, pz);
-      paws[i].rotation.x = -swipe * 1.15 - raise * 1.1 - (side === 1 ? groomW * 1.2 : 0);
+      paws[i].rotation.x = -lift * .28 - swipe * 1.15 - raise * 1.1 - (side === 1 ? groomW * 1.2 : 0);
       v1.set(side * .26, .72 - compress, .3);
       v2.set(px, py + .04, pz - .03);
       const len = v1.distanceTo(v2);

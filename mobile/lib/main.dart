@@ -1080,8 +1080,9 @@ class _RoomState extends ConsumerState<Room> {
             button: true,
             label: hint,
             excludeSemantics: true,
-            child: Card(
-              margin: const EdgeInsets.symmetric(horizontal: 3),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: onTap,
@@ -1090,11 +1091,11 @@ class _RoomState extends ConsumerState<Room> {
                   child: Column(children: [
                     Container(
                       padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(color: wash, borderRadius: BorderRadius.circular(14)),
+                      decoration: BoxDecoration(color: wash, shape: BoxShape.circle),
                       child: Image.asset('assets/mimi/v1/$pose.webp', width: 42, height: 42, cacheWidth: 126, excludeFromSemantics: true),
                     ),
                     const SizedBox(height: 4),
-                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelLarge),
+                    Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelLarge),
                   ]),
                 ),
               ),
@@ -1389,7 +1390,7 @@ class _RoomState extends ConsumerState<Room> {
                             nowCard(agenda, now),
                             const SizedBox(height: 8),
                             quickActions(),
-                            const SizedBox(height: 12),
+                            const Divider(height: 24, indent: 8, endIndent: 8),
                             dayTiles(),
                           ],
                           if (widget.index == 1) ...[

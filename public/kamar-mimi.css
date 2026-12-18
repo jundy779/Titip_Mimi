@@ -87,3 +87,17 @@ nav button[aria-pressed=true] { color:var(--mimi-on-primary-container); border-c
 .progress-card ol { padding-inline-start:1.5rem; }
 header a[hidden] { display:none; }
 header h1 { grid-column:2; }
+
+/* Penanda aktivitas seperti pembatas buku pada jurnal. */
+.panel nav { padding-bottom:0; gap:0 }
+.panel nav button { position:relative; padding:.55rem .1rem; border:none; border-radius:0; background:none }
+.panel nav button[aria-pressed=true] { color:var(--mimi-primary) }
+.panel nav button[aria-pressed=true]::after { content:""; position:absolute; inset:auto 15% -1px; height:3px; border-radius:3px; background:currentColor }
+.panel .gestures { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.3rem; border-top:1px dashed var(--mimi-outline-variant); padding-top:.4rem }
+.panel .gestures button { border:none; background:transparent; color:var(--mimi-primary); font-weight:550; padding:.35rem .1rem }
+.panel .gestures button:is(:hover,:active,:focus-visible) { background:var(--mimi-primary-container); color:var(--mimi-on-primary-container) }
+@media(min-width:480px) and (max-width:760px) { .panel .gestures { grid-template-columns:repeat(4,minmax(0,1fr)) } }
+@media(prefers-reduced-motion:no-preference) {
+  .panel nav svg { transition:transform .18s ease-out }
+  .panel nav button[aria-pressed=true] svg { transform:translateY(-2px) rotate(-7deg) }
+}

@@ -12,6 +12,7 @@ export function spring() {
 }
 
 export function expressions(random = Math.random) {
+  const settle = spring();
   const chin = spring(), ear = spring(), cheek = spring(), crown = spring();
   let tapped = -10, pawAt = -10, pawSide = 1, lastMove = -10, lastX = 0;
   const gazeX = spring(), gazeY = spring(), neckX = spring(), neckY = spring();
@@ -65,7 +66,14 @@ export function expressions(random = Math.random) {
       const phase = Math.max(0, (t - flickAt) / .4);
       const flick = still ? 0 : Math.sin(phase * Math.PI * 3) * Math.sin(phase * Math.PI) * .15;
       const bow = ribbon(still ? 0 : lean - pet * .13 + s.gait * .07 + (s.impact || 0) * .23, 15, dt);
-      return { liftChin, rub, press, fold, boop, paw, bite: bite(s.biting ? 1 : 0, 24, dt), gx, gy, hx, hy, pet, lean, hunt, lid, bow, left: side < 0 ? flick : 0, right: side > 0 ? flick : 0 };
+      // Remas bergantian setelah Mimi tenang. Lepaskan pose sebelum berlari atau tos.
+      const resting = !still && !(sleep > .08) && !s.drag && !s.biting && !(s.gait > .05) &&
+        (!s.habit || s.habit === 'idle') && (!s.gesture || s.gesture === 'idle' || s.gesture === 'pet') &&
+        (!s.motion || s.motion === 'rest');
+      const strength = settle(resting && s.petted ? 1 : 0, resting ? 6 : 24, dt);
+      const knead = resting ? strength : 0;
+      const shift = Math.sin(t * 7.2) * knead;
+      return { knead, shift, liftChin, rub, press, fold, boop, paw, bite: bite(s.biting ? 1 : 0, 24, dt), gx, gy, hx, hy, pet, lean, hunt, lid, bow, left: side < 0 ? flick : 0, right: side > 0 ? flick : 0 };
     },
   };
 }
