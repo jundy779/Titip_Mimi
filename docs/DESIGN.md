@@ -185,7 +185,9 @@ Mimi bisa mengendus lantai, menggaruk telinga, tengkurap, melipat kaki seperti r
 
 Mimi mengingat kegiatan yang paling sering dilakukan (minimal tiga kali) dan menyebutnya saat Kamar Mimi dibuka, misalnya “Mimi inget, kamu suka nyuapin Mimi ♡”.
 
-**Suara.** Meong, dengkur, kriuk makan, letupan busa, dan cicit tos disintesis dengan Web Audio tanpa file rekaman. Suara baru berbunyi setelah sentuhan pertama dan bisa dimatikan lewat tombol Suara. Pilihan disimpan di `mimi-sound-v1`. Data sifat disimpan di `mimi-life-v1`.
+**Perawatan dan bermain.** Gerak dan bunyi kunyah memakai waktu simulasi yang sama. Satu biskuit dihitung sekali. Selama tiga kunyahan, tombol suap dinonaktifkan. Gerakan mengusap mengikuti sisi gelembung dan usapan terakhir memicu kibasan berurutan dari kepala ke badan. Mode pengurangan gerak menahan kibasan, condong tubuh dan percikan. Setelah menerkam, Mimi menarik benang ke dada, mendarat dan melepaskannya. Benang memakai ulang buffer geometri selama permainan.
+
+**Suara.** Meong, dengkur, langkah, pendaratan, gigitan, usapan, percikan air dan cicit tos disintesis dengan Web Audio tanpa file rekaman. Suara baru berbunyi setelah sentuhan pertama dan bisa dimatikan lewat tombol Suara. Pilihan disimpan di `mimi-sound-v1`. Data sifat disimpan di `mimi-life-v1`.
 
 ### Teman harian untuk Iqlima
 

@@ -579,19 +579,30 @@ export async function makeScene(canvas) {
   const yarn = part(new THREE.SphereGeometry(.2, 36, 24), toon(0xffffff, { map: yarnTex, rim: .5 }), { outline: .012 });
   toys.add(yarn);
   const threadMat = toon(0xe2a9c6, { rim: .2 });
-  let thread = null;
-  function updateThread(x, y, t) {
-    const pts = [new THREE.Vector3(x + .12, y - .12, 1.08)];
-    for (let i = 1; i <= 6; i++) {
-      const f = i / 6;
-      pts.push(new THREE.Vector3(x + .12 + f * .55 + Math.sin(t * 2 + i) * .03, Math.max(.115, y - .12 - f * (y - .1) * 1.4), 1.1 + f * .3 + Math.sin(f * 7) * .06));
+  // Anyam ulang posisi benang pada buffer yang sama tanpa alokasi geometri
+  // dan upload indeks baru pada setiap frame.
+  const threadGeo=new THREE.PlaneGeometry(1,1,28,1);
+  const thread=new THREE.Mesh(threadGeo,threadMat);
+  threadMat.side=THREE.DoubleSide;
+  thread.frustumCulled=false;
+  thread.castShadow=true;
+  toys.add(thread);
+  let trail=1;
+  function updateThread(x,y,t,dt) {
+    const points=threadGeo.attributes.position;
+    trail+=((x>.8?-1:x<-.8?1:trail)-trail)*(1-Math.exp(-dt*9));
+    for(let i=0;i<=28;i++) {
+      const f=i/28;
+      const px=x+trail*(.12+.55*f)+Math.sin(t*2+f*7)*.037;
+      const py=Math.max(.122,y-.12-f*(y-.1)*1.34);
+      const pz=1.08+.33*f+Math.sin(f*7)*.06;
+      points.setXYZ(i,px,py+.011,pz-.014);
+      points.setXYZ(i+29,px,py-.011,pz+.014);
     }
-    thread?.geometry.dispose();
-    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, .014, 6, false);
-    if (!thread) { thread = new THREE.Mesh(geo, threadMat); thread.castShadow = true; toys.add(thread); }
-    else thread.geometry = geo;
+    points.needsUpdate=true;
+    threadGeo.computeVertexNormals();
   }
-  const bowl = new THREE.Group();
+  const bowl = new THREE.Group(), portions=[];
   {
     const profile = [[.0, .0], [.34, .0], [.4, .06], [.42, .2], [.38, .22], [.33, .1], [.0, .1]].map(([x, y]) => new THREE.Vector2(x, y));
     const dish = part(new THREE.LatheGeometry(profile, 40), toon(C.bowl, { rim: .45, side: THREE.DoubleSide }), { outline: .012 });
@@ -602,7 +613,7 @@ export async function makeScene(canvas) {
       const bite = part(ellipsoid(.09, .045, .05), toon(C.fish, { rim: .3 }), { outline: .008, cast: false });
       bite.position.set(-.12 + i * .12, .17, (i % 2) * .08 - .04);
       bite.rotation.y = i;
-      bowl.add(bite);
+      bowl.add(bite);portions.push(bite);
     }
   }
   bowl.position.set(.82, .1, 1.15);
@@ -636,11 +647,18 @@ export async function makeScene(canvas) {
   });
   const bubbleMat = new THREE.SpriteMaterial({ map: bubbleTex, transparent: true, depthWrite: false });
   const bubbles = Array.from({ length: 6 }, () => {
-    const b = new THREE.Sprite(bubbleMat);
+    const b = new THREE.Sprite(bubbleMat.clone());
     b.renderOrder = 3;
     toys.add(b);
     return b;
   });
+
+  const drops=new THREE.InstancedMesh(ellipsoid(.021,.035,.021,8,6),
+    new THREE.MeshBasicMaterial({color:0xb4eaff,transparent:true,opacity:.82,depthWrite:false}),48);
+  drops.frustumCulled=false;
+  toys.add(drops);
+  const droplet=new THREE.Object3D();
+  const muzzle=new THREE.Vector3();
 
   // ---------- Suasana: kelopak 3D, kilau, berkas cahaya, hati ----------
   const petalCount = reduced.matches ? 0 : coarse ? 40 : 70;
@@ -805,7 +823,10 @@ export async function makeScene(canvas) {
     sun.intensity = 2.05 - .65 * THREE.MathUtils.smoothstep(distance, 5, 8);
   }
   let lastT = 0;
-  function render(t, s) {
+  let lastPhase=0, landed=false,wasJumping=false;
+  function render(t, s, voice) {
+    const care=s.care;
+    const {shake,bodyShake,rub,eatLean,chew,rinse}=care;
     const dt = Math.min(.1, Math.max(0, t - lastT)); lastT = t; clock = t;
     resize();
     adapt(dt);
@@ -818,6 +839,12 @@ export async function makeScene(canvas) {
     sway.y += ((still ? 0 : -pointer.y * .14 + Math.sin(t * .31) * .03) - sway.y) * ease;
     camera.position.set(sway.x, 1.82 + sway.y, 6.6);
     const m = motion(dt,s,still);
+    const jumping=s.bound>.01||s.lift>.01;
+    if((wasJumping&&!jumping)||(s.impact>.44&&!landed&&!wasJumping))voice?.land();
+    else if(m.gait>.5&&!jumping&&Math.floor(m.phase*2)!==Math.floor(lastPhase*2))voice?.step(m.run);
+    wasJumping=jumping;
+    landed=s.impact>.44;
+    lastPhase=m.phase;
     const follow = s.catX*.8;
     camera.position.x += follow;
     lookTarget.x=follow;
@@ -866,7 +893,7 @@ export async function makeScene(canvas) {
     const shoulderZ=.224+.24*flat;
     const tilt=1.31*flat + .2*down + .48*stretchW + .18*sniff;
     const swayBody=-(pose.hx*.02+step*.039) - pose.pet*.05 + pose.shift*.045;
-    bodyPivot.rotation.z = swayBody + recline;
+    bodyPivot.rotation.z = swayBody + recline + .092*bodyShake - .047*rub;
     bodyPivot.position.set(.45*Math.sin(recline),.45*(1-Math.cos(recline)),0);
     body.position.set(0,centre,-.06-.056*flat);
     body.rotation.x=tilt;
@@ -931,35 +958,37 @@ export async function makeScene(canvas) {
     updateTail(s.tailPhase || t*1.7,gait,down,flat,hip,Math.sin(t*6)*stalk*.31+Math.sin(t*22)*(s.flick||0)*.43,curl);
 
     // Kepala: menoleh, mengangguk, miring manja saat dielus.
-    const nod = breath - compress + (-.085 * pose.bite * Math.abs(Math.sin(t * 12)));
+    const nod = breath - compress - .169*eatLean - .032*chew - .074*rinse;
     const lick = groomW * Math.sin(t * 9) * .04;
     const neck=1.504-.194*stand-.712*down-.44*stretchW-.48*sniff-.236*stalk
       -.302*curl-.237*lying-.23*roll-.1*leap;
     const sniffBeat=sniff*Math.sin(t*14);
     head.position.set(.08*pose.hx+.085*pose.rub+.12*(s.nuzzle||0)+groomW*.06
-        -.276*curl+.044*lying+.116*scratch+.058*Math.sin(recline),
+        -.276*curl+.044*lying+.116*scratch+.058*Math.sin(recline)+.053*shake+.068*rub,
       neck+nod+.085*pose.liftChin-.06*pose.press+.045*pose.pet+lick+m.bob+.025*sniffBeat+askW*Math.abs(Math.sin(t*3))*.03,
-      .183+.657*flat-.277*curl-.1*loaf+.066*sniff-pose.boop*.14+pose.rub**2*.06);
+      .183+.092*eatLean+.657*flat-.277*curl-.1*loaf+.066*sniff-pose.boop*.14+pose.rub**2*.06);
     head.rotation.set(
-      -pose.hy*.22-pose.liftChin*.29+pose.press*.15-pose.boop*.16+pose.bite*.1+
+      .212*eatLean-.068*chew-pose.hy*.22-pose.liftChin*.29+pose.press*.15-pose.boop*.16+pose.bite*.1+
         sleepW*.226+groomW*.3-yawnW*.35+sniff*.72+.046*sniffBeat+.208*stretchW,
-      pose.hx*.33+m.lead+.28*(s.nuzzle||0)-groomW*.25-.34*m.yaw-1.01*curl+.18*lying+.28*roll,
-      -(s.nuzzle||0)*.22+pose.pet*.12+pose.lean-pose.rub*.16+Math.sin(t*.9)*.02+
+      .32*shake+.09*rub+pose.hx*.33+m.lead+.28*(s.nuzzle||0)-groomW*.25-.34*m.yaw-1.01*curl+.18*lying+.28*roll,
+      .21*shake-.18*rub-(s.nuzzle||0)*.22+pose.pet*.12+pose.lean-pose.rub*.16+Math.sin(t*.9)*.02+
         .29*curl+1.13*lying+recline*.83*roll-groomW*.15-yawnW*.35-scratch*.47+askW*.28,'YXZ');
     bow.rotation.z = -.25 + pose.bow - Math.max(0, pose.fold) * .25;
     mane.visible = Boolean(s.leo);
     if (mane.visible) mane.rotation.z = Math.sin(t * 1.3) * .04;
-    const spread = .322 + pose.pet * .22 + sleepW * .25 - askW * .08;
+    const spread = .19*rinse+.124*Math.abs(rub)+.322 + pose.pet * .22 + sleepW * .25 - askW * .08;
     ears[0].rotation.z = spread + Math.max(0, -pose.fold) * .38 + pose.left - pose.hx * .08;
     ears[1].rotation.z = -spread - Math.max(0, pose.fold) * .38 - pose.right - pose.hx * .08;
-    ears[0].rotation.x = ears[1].rotation.x = -.25 * pose.hunt;
+    ears[0].rotation.x = ears[1].rotation.x = -.25*pose.hunt+.29*rinse-.18*bodyShake;
+    bow.rotation.z+=bodyShake*.15;
 
-    const blink = (1 - Math.min(1, pose.boop * 1.8)) * pose.lid * (1 - Math.min(1, Math.max(sleepW * 1.4, stretchW * 2, yawnW * 2, pose.pet * 1.3)));
+
+    const blink = (1-.95*rinse-.5*Math.abs(rub)-.22*chew)*(1 - Math.min(1, pose.boop * 1.8)) * pose.lid * (1 - Math.min(1, Math.max(sleepW * 1.4, stretchW * 2, yawnW * 2, pose.pet * 1.3)));
     const happy = sleepW < .5 && Boolean(pose.pet > .6 || (s.cover || 0) > .5 || s.gesture === 'highfive' || s.motion === 'hug' || groomW > .5);
-    const mouth = yawnW > .25 ? 'yawn' : groomW > .5 ? 'tongue'
-      : ((s.biting && Math.sin(t * 24) > 0) || (s.mode === 'chat' && t < s.talkUntil && Math.sin(t * 16) > -.25) || s.gesture === 'reveal' || s.motion === 'pounce' || (askW > .5 && Math.sin(t * 3) > .3)) ? 'open' : 'smile';
+    const mouth = care.lick ? 'tongue' : yawnW > .25 ? 'yawn' : groomW > .5 ? 'tongue'
+      : ((s.biting && chew>.32) || (s.mode === 'chat' && t < s.talkUntil && Math.sin(t * 16) > -.25) || s.gesture === 'reveal' || s.motion === 'pounce' || (askW > .5 && Math.sin(t * 3) > .3)) ? 'open' : 'smile';
     dilation += (Math.max(pose.hunt,pose.pet*.7,.25+.6*pose.paw**2)-dilation)*(1-Math.exp(-9*dt));
-    const targetJaw = mouth === 'yawn' ? 1 : mouth === 'open' ? .45 : 0;
+    const targetJaw = s.biting ? .72*chew : mouth === 'yawn' ? 1 : mouth === 'open' ? .45 : 0;
     jawOpen += (targetJaw-jawOpen)*(1-Math.exp(-19*dt));
     skull.morphTargetInfluences[0]=face.morphTargetInfluences[0]=skull.children[0].morphTargetInfluences[0]=jawOpen;
     drawFace(blink, pose.gx, pose.gy, happy, mouth);
@@ -967,29 +996,61 @@ export async function makeScene(canvas) {
 
     // Mainan sesuai mode.
     yarn.visible = s.mode === 'play' && m.window<.05;
-    if (thread) thread.visible = yarn.visible;
+    thread.visible = yarn.visible;
     if (yarn.visible) {
       yarn.position.set(s.ballX, s.ballY, 1);
       yarn.rotation.z -= dt * (s.ballX - (yarn.userData.px ?? s.ballX)) / Math.max(dt, .001) * 2.5;
       yarn.userData.px = s.ballX;
-      updateThread(s.ballX, s.ballY, t);
+      updateThread(s.ballX, s.ballY, t,dt);
     }
     bowl.visible = fish.visible = s.mode === 'feed';
     if (fish.visible) {
-      const x = s.drag?.x ?? .82, y = s.drag?.y ?? .44;
-      fish.position.set(x, y, 1.21);
-      fish.rotation.z = Math.sin(t * 3) * .12;
+      const item=care.eating?care.origin:s.drag;
+      const size=care.eating?care.biteSize+care.refill:1;
+      const journey=care.eating&&care.age<1 ? care.travel : 0;
+      const origin=journey>0||s.drag?item:null;
+      // Gerakan suapan mengikuti titik mulut aktual setelah gerak leher.
+      head.localToWorld(muzzle.set(0,-.285,.79));
+      fish.position.set(origin?.x??.82,origin?.y??.44,1.21).lerp(muzzle,journey);
+      fish.position.y+=.107*Math.sin(journey*Math.PI);
+      fish.rotation.z=Math.sin(t*3)*.07+.25*journey;
+      fish.scale.setScalar(size);
+      fish.visible=size>.005;
+      portions.forEach((item,i)=>{item.visible=i>=s.served;});
     }
-    const foam = s.mode === 'wash' && s.foam ? [...s.foam] : [];
-    bubbles.forEach((b, i) => {
-      const id = foam[i];
-      b.visible = id !== undefined;
-      if (!b.visible) return;
-      const a = id * 2.4;
-      b.position.set(s.catX + Math.cos(a) * .61, 1.3 + Math.sin(a) * .39 + Math.sin(t * 2 + id) * .02, .64);
-      b.scale.setScalar(.27 * (1 + Math.sin(t * 3 + id) * .05));
-      b.material.rotation = Math.sin(t + id) * .3;
+    let count=0;
+    function water(x,y,age,seed,speed) {
+      if(still||age<0||age>.49)return;
+      const angle=seed*2.39996;
+      const k=1-age/.49;
+      droplet.position.set(x+age*Math.cos(angle)*speed,
+        y+age*(1.16+Math.sin(angle)*speed*.68)-5.4*age*age,.83+.16*Math.cos(seed)+age*.73);
+      droplet.rotation.z=-Math.cos(angle)*1.25;
+      droplet.scale.setScalar(k*(.75+.37*Math.cos(seed*17)));
+      droplet.updateMatrix();
+      drops.setMatrixAt(count++,droplet.matrix);
+    }
+    bubbles.forEach((b,id)=>{
+      const age=t-care.foamAt[id];
+      const intact=s.mode==='wash'&&s.foam.has(id);
+      b.visible=intact||age<.16;
+      const a=id*2.4;
+      const x=s.catX+Math.cos(a)*.61, y=1.3+Math.sin(a)*.39+Math.sin(t*2+id)*.02;
+      if(b.visible) {
+        b.position.set(x,y,.64);
+        const pop=intact?0:age/.16;
+        b.scale.setScalar(.28*(1+Math.sin(t*3+id)*.063+.61*pop));
+        b.material.opacity=1-pop;
+        b.material.rotation=Math.sin(t+id)*.3;
+      }
+      if(!intact&&age<.49)for(let j=0;j<4;j++)water(x,y,age,id*4+j,.94);
     });
+    if(care.shakeAge<1.28)for(let i=0;i<24;i++) {
+      water(s.catX+.36*Math.sin(i*8),1.57+.22*Math.cos(i),care.shakeAge-.23-i*.021,i,2.12);
+    }
+    drops.count=count;
+    drops.visible=count>0;
+    if(count)drops.instanceMatrix.needsUpdate=true;
 
     // Hati beterbangan saat dielus, menangkap benang, atau makan.
     const highfive = s.gesture === 'highfive', reveal = s.gesture === 'reveal';

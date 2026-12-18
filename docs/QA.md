@@ -641,3 +641,8 @@ Build Astro dan 75 tes web lulus. Chromium lokal dengan WebGL SwiftShader 390 ×
 - Build Astro dan 97 tes web lulus dengan Node 24, TZ Asia/Jakarta. Tes mencakup model GLB dan cadangannya, pergerakan rahang, bobot kulit, ruas ekor, posisi leher serta lutut dan tumit belakang. Saat menggaruk telinga, sumbu tulang mengikuti arah telapak supaya bagian dalam kaki tidak terlihat.
 - Pemeriksaan visual lokal memakai Chromium dan WebGL SwiftShader. Bandingkan model dari hp-155 dengan bentuk baru saat duduk dan berjalan. Periksa juga telapak yang terangkat saat garuk telinga. Waktu render dikendalikan untuk melihat perubahan pose, bukan tolok ukur FPS perangkat.
 - Saat publikasi, perbarui HTML, skrip dan GLB bersama-sama. Uji lagi kelancaran WebView serta area sentuh pada HP fisik.
+
+### 18 Desember 2026 · Gerak dan suara Kamar Mimi
+- Build Astro dan 103 tes web lulus. Cakupan baru meliputi tiga ketukan kunyah pada beberapa laju frame simulasi, penolakan suapan ganda, transisi dari mengendus, kibasan setelah busa terakhir, tombol senyap dan tangkapan benang.
+- Chromium lokal dengan WebGL SwiftShader. Seret ikan ke mulut, periksa tombol saat mengunyah, lalu ganti mode dan usap gelembung. Uji tombol untuk tiga suapan, enam usapan, lempar benang, elus dan tos. Web Audio juga diuji dengan konteks audio luring pada 44,1 kHz.
+- Ulangi di HP dengan speaker dan headset. Pastikan suara berhenti saat Kamar Mimi disembunyikan. Ukur kelancaran di perangkat asli dengan mode hemat baterai.

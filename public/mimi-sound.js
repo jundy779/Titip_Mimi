@@ -8,8 +8,9 @@ export function makeVoice(storage = globalThis.localStorage) {
   let ctx = null, master = null, purrNode = null, lastMeow = -Infinity;
   const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
 
+  let unlocked=false, paused=false;
   function audio() {
-    if (!enabled || !AC) return null;
+    if (!enabled || !AC || paused || !unlocked) return null;
     try {
       if (!ctx) {
         ctx = new AC();
@@ -17,7 +18,7 @@ export function makeVoice(storage = globalThis.localStorage) {
         master.gain.value = .55;
         master.connect(ctx.destination);
       }
-      if (ctx.state === 'suspended') ctx.resume();
+      if (ctx.state === 'suspended') ctx.resume().catch(()=>{});
       return ctx;
     } catch { return null; }
   }
@@ -43,14 +44,19 @@ export function makeVoice(storage = globalThis.localStorage) {
       soft: [560, 820, 520, .5, .1], happy: [680, 1050, 760, .38, .13],
       sleepy: [460, 600, 380, .85, .08], ask: [600, 900, 700, .55, .11],
     }[kind] || [560, 820, 520, .5, .1];
-    const [f0, peak, end, len, vol] = shape;
+    const [low, high, finish, duration, vol] = shape;
+    const pitch=.76+Math.random()*.105;
+    const f0=low*pitch, peak=high*pitch, end=finish*pitch;
+    const len=duration*(1.04+Math.random()*.19);
     const osc = a.createOscillator();
-    osc.type = 'sawtooth';
+    // Timbre vokal lembut. Nada dasar dan harmonik turun bertahap.
+    osc.setPeriodicWave(a.createPeriodicWave(new Float32Array(9),
+      Float32Array.of(0,1,.55,.34,.19,.14,.085,.046,.021)));
     osc.frequency.setValueAtTime(f0, now);
     osc.frequency.exponentialRampToValueAtTime(peak, now + len * .3);
     osc.frequency.exponentialRampToValueAtTime(end, now + len);
     const vib = a.createOscillator(), vibGain = a.createGain();
-    vib.frequency.value = 7; vibGain.gain.value = 12;
+    vib.frequency.value = 6+Math.random()*2; vibGain.gain.value = 8;
     vib.connect(vibGain).connect(osc.frequency);
     const env = a.createGain();
     env.gain.setValueAtTime(0, now);
@@ -58,11 +64,12 @@ export function makeVoice(storage = globalThis.localStorage) {
     env.gain.setValueAtTime(vol, now + len * .6);
     env.gain.exponentialRampToValueAtTime(.0005, now + len);
     const out = a.createGain(); out.gain.value = 1;
-    for (const [f, q, g] of [[1100, 5, 1], [2600, 7, .6], [4200, 9, .25]]) {
+    for (const [f, q, g] of [[930, 2.2, 1.2], [1850, 3.4, .83], [3150, 5, .36]]) {
       const bp = a.createBiquadFilter();
       bp.type = 'bandpass'; bp.Q.value = q;
       bp.frequency.setValueAtTime(f * .8, now);
-      bp.frequency.linearRampToValueAtTime(f, now + len * .35);
+      bp.frequency.linearRampToValueAtTime(f*1.16, now + len * .35);
+      bp.frequency.exponentialRampToValueAtTime(f*.63, now+len);
       const gain = a.createGain(); gain.gain.value = g;
       osc.connect(bp).connect(gain).connect(env);
     }
@@ -84,16 +91,19 @@ export function makeVoice(storage = globalThis.localStorage) {
       const lfo = a.createOscillator(), depth = a.createGain();
       lfo.frequency.value = 25; depth.gain.value = .5;
       lfo.connect(depth).connect(pulse.gain);
-      const vol = a.createGain(); vol.gain.setValueAtTime(0, now); vol.gain.linearRampToValueAtTime(.32, now + .35);
-      src.connect(lp).connect(pulse).connect(vol).connect(master);
+      const breath=a.createOscillator(), depthBreath=a.createGain(), air=a.createGain();
+      air.gain.value=.78; breath.frequency.value=.39; depthBreath.gain.value=.21;
+      breath.connect(depthBreath).connect(air.gain); breath.start(now);
+      const vol = a.createGain(); vol.gain.setValueAtTime(0, now); vol.gain.linearRampToValueAtTime(.36, now + .35);
+      src.connect(lp).connect(pulse).connect(air).connect(vol).connect(master);
       src.start(now); lfo.start(now);
-      purrNode = { src, lfo, vol };
+      purrNode = { src, lfo, breath, vol };
     } else if (!on && purrNode) {
       const node = purrNode; purrNode = null;
       node.vol.gain.cancelScheduledValues(now);
       node.vol.gain.setValueAtTime(node.vol.gain.value, now);
       node.vol.gain.linearRampToValueAtTime(0, now + .4);
-      node.src.stop(now + .45); node.lfo.stop(now + .45);
+      node.src.stop(now + .45); node.lfo.stop(now + .45); node.breath.stop(now+.45);
     }
   }
 
@@ -122,14 +132,36 @@ export function makeVoice(storage = globalThis.localStorage) {
 
   return {
     get enabled() { return enabled; },
+    unlock() { unlocked=true; audio(); },
+    pause(value) {
+      paused=value;
+      if(value)purr(false);
+      master?.gain.setTargetAtTime(enabled && !paused ? .55 : 0,ctx.currentTime,.015);
+    },
     setEnabled(on) {
       enabled = Boolean(on);
       try { storage?.setItem(soundKey, enabled ? 'on' : 'off'); } catch {}
       if (!enabled) purr(false);
       else audio();
+      master?.gain.setTargetAtTime(enabled && !paused ? .55 : 0,ctx.currentTime,.012);
     },
     meow, purr,
-    crunch: () => burstNoise([0, .12, .24], 2400, .22, .06),
+    crunch(i=0) {
+      burstNoise([0,.027],1720+Math.random()*880,.18-i*.033,.049);
+      burstNoise([.018],570,.105,.093);
+    },
+    wash(id) {
+      burstNoise([0,.046],850+Math.random()*780,.09,.16);
+      tone(410+id*32,870+Math.random()*320,.084,.041,'sine',.035);
+    },
+    shake() {
+      for(let i=0;i<6;i++) {
+        burstNoise([.21+i*.091],700+Math.random()*1250,.088,.124);
+        tone(790+Math.random()*340,1460,.062,.024,'sine',.32+i*.089);
+      }
+    },
+    step(run) { burstNoise([0],310+Math.random()*90,.036+run*.026,.064); },
+    land() { burstNoise([0,.053],260,.13,.12); burstNoise([.018],730,.054,.081); },
     pop: () => tone(900, 240, .09, .12),
     chirp: () => { tone(1300, 1900, .1, .08, 'triangle'); tone(1500, 2200, .1, .07, 'triangle', .13); },
     sparkle: () => { tone(1800, 2600, .18, .05); tone(2400, 3200, .2, .04, 'sine', .08); },

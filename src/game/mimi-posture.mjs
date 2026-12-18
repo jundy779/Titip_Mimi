@@ -40,9 +40,11 @@ export function posture() {
     const supper=s.habit==='supper';
     const low=s.doze||['sleep','side','loaf','prone','roll'].includes(s.habit);
     const t=s.habitT||0;
-    const stretch=s.habit==='stretch'?Math.sin(Math.PI*t)**2:0;
-    const sniff=supper?curve((t-.32)*4)*(1-curve((t-.86)*7)):s.habit==='sniff'?Math.sin(Math.PI*t)**.5:0;
-    const scratch=s.habit==='scratch'?curve(t*5)*curve((1-t)*5):0;
+    const stretch=blend('stretch',s.habit==='stretch'?Math.sin(Math.PI*t)**2:0,17);
+    const nose=supper?curve((t-.32)*4)*(1-curve((t-.86)*7))
+      :s.habit==='sniff'?Math.sin(Math.PI*t)**.5:0;
+    const sniff=blend('sniff',nose,13);
+    const scratch=blend('scratch',s.habit==='scratch'?curve(t*5)*curve((1-t)*5):0,18);
     const chase=playing && s.motion!=='hug';
     const active=moving||chase||airborne;
     const stand=blend('stand',active?1:Math.max(stretch,sniff),active?10:6);
