@@ -85,14 +85,14 @@ export function greetingOf(life, mood) {
 
 // Bobot kebiasaan per mood. Jalan-jalan hanya saat mode main.
 const habits = {
-  ngantuk: { sleep: 6, yawn: 2.5, groom: 1.5 },
-  manja: { ask: 3.5, look: 2, groom: 2, stretch: 1 },
-  semangat: { wander: 4.5, stretch: 2, look: 2, groom: 1.5 },
-  kenyang: { groom: 4, yawn: 2, sleep: 1.5, look: 2 },
-  ceria: { groom: 3, look: 3, wander: 2.5, stretch: 1.5, yawn: 1 },
-  kangen: { ask: 3, look: 2, wander: 2 },
+  ngantuk: { sleep: 6, perch: 2, side: 3, loaf: 1, yawn: 2.5, groom: 1.5 },
+  manja: { roll: 2, prone: 2, scratch: 1, ask: 3.5, look: 2, groom: 2, stretch: 1 },
+  semangat: { wander: 4.5, dash: 3, sniff: 2, roll: 1, stretch: 2, look: 2, groom: 1.5 },
+  kenyang: { groom: 4, perch: 2, loaf: 4, side: 2, yawn: 2, sleep: 1.5, look: 2 },
+  ceria: { prone: 2, sniff: 2, scratch: 1.5, groom: 3, look: 3, wander: 2.5, stretch: 1.5, yawn: 1 },
+  kangen: { sniff: 1, roll: 1, ask: 3, look: 2, wander: 2 },
 };
-export const durations = { groom: 3.4, stretch: 2.4, yawn: 1.7, look: 3.2, ask: 2.6, sleep: 45, wander: 6 };
+export const durations = { groom: 3.4, stretch: 2.4, yawn: 1.7, look: 3.2, ask: 2.6, sleep: 45, wander: 6, dash: 4, follow: 3, roll: 4.8, prone: 13, loaf: 17, side: 32, scratch: 3, sniff: 4, perch: 24, supper: 3.6 };
 export const idleLines = {
   ask: 'Mimi ndusel… elus dong ♡',
   sleep: 'Mimi ketiduran… zzz',
@@ -100,7 +100,7 @@ export const idleLines = {
 };
 
 export function pickHabit(mood, { canWander = false, random = Math.random } = {}) {
-  const entries = Object.entries(habits[mood] || habits.ceria).filter(([k]) => canWander || k !== 'wander');
+  const entries = Object.entries(habits[mood] || habits.ceria).filter(([k]) => canWander || (k !== 'wander' && k !== 'dash' && k !== 'perch'));
   const total = entries.reduce((sum, [, w]) => sum + w, 0);
   let r = random() * total;
   for (const [k, w] of entries) { if ((r -= w) <= 0) return k; }
@@ -123,6 +123,12 @@ export function createLife(storage = globalThis.localStorage, now = Date.now(), 
   let welcomeUntil = welcome ? now + 20000 : 0;
   let full = false, lastInput = now, idleAt = 5 + random() * 4, idle = 0;
   let habit = null, habitT = 0, habitDur = 0, wanderTo = 0, lastAsk = -Infinity, lastSaved = now;
+  let legsLeft = 0, lastWalk = false, fromX = 0;
+  function start(name,target=1) {
+    habit = name; habitT = 0; habitDur = durations[name]; idle=0;
+    wanderTo = target;
+    legsLeft = name==='dash'?2:0;
+  }
   writeLife(storage, life);
   const save = (t) => { life.lastSeen = t; writeLife(storage, life); lastSaved = t; };
 
@@ -142,26 +148,38 @@ export function createLife(storage = globalThis.localStorage, now = Date.now(), 
       save(t);
     },
     // Untuk uji dan pratinjau: mulai satu kebiasaan sekarang.
-    force(name) { habit = name; habitT = 0; habitDur = durations[name]; idle = 0; if (name === 'wander') wanderTo = 1; },
+    force(name,target) { if(Object.hasOwn(durations,name)) start(name,target); },
+    follow(x) {
+      if (habit && habit!=='follow') return;
+      if (habit!=='follow') start('follow',x);
+      else wanderTo = x;
+    },
     // Sentuhan apa pun menghentikan kebiasaan. Mengembalikan 'wake' bila Mimi dibangunkan.
     poke(t = Date.now()) {
       lastInput = t; idle = 0; idleAt = 5 + random() * 4;
       const was = habit;
       habit = null; habitT = 0;
-      return was === 'sleep' ? 'wake' : was;
+      return was === 'sleep' || was === 'side' || was === 'perch' ? 'wake' : was;
     },
     // Dipanggil tiap frame. Mengisi s.habit, s.habitT, s.lookAt, dan menggerakkan Mimi saat jalan-jalan.
     update(dt, s, t = Date.now()) {
-      const busy = s.drag || s.gesture !== 'idle' || (s.mode === 'play' && s.motion !== 'rest');
+      if (lastWalk && s.motion==='rest') s.running=false;
+      lastWalk=false;
+      s.direction=0;
+      s.approach=false;
+      s.bound=0;
+      s.doze=false;
+      const busy = s.biting || s.drag || s.gesture !== 'idle' || (s.mode === 'play' && s.motion !== 'rest');
       if (busy) { if (habit) this.poke(t); }
       else idle += dt;
       if (!habit && !busy && idle > idleAt) {
         const m = mood(t);
-        const canWander = s.mode === 'play';
+        const canWander = s.mode === 'play' && !s.reduced;
         habit = pickHabit(m, { canWander, random });
+        if (s.reduced && habit==='roll') habit='loaf';
         if (habit === 'ask' && t - lastAsk < 45000) habit = 'look';
-        habitT = 0; habitDur = durations[habit];
-        if (habit === 'wander') {
+        start(habit);
+        if (habit === 'wander' || habit === 'dash') {
           const options = [-1, -.45, .45, 1].filter(x => Math.abs(x - s.catX) > .5 && Math.abs(x - (s.ballX ?? 9)) > .5);
           wanderTo = options[Math.floor(random() * options.length)] ?? 0;
         }
@@ -170,20 +188,44 @@ export function createLife(storage = globalThis.localStorage, now = Date.now(), 
       } else this.started = null;
       s.lookAt = null;
       if (habit) {
+        if (!habitT) fromX=s.catX;
         habitT += dt;
+        if(habit==='perch'){
+          const launch=fromX>0 ? .84 : -.84;
+          const u=clamp((habitT-.18)/1.15,0,1);
+          const f=clamp((habitT-1.5)/.67,0,1);
+          s.approach=habitT<2.23;
+          s.direction=habitT<1.28 ? Math.sign(launch-fromX) : -Math.sign(launch);
+          s.catX=fromX+(launch-fromX)*u-launch*f;
+          s.bound=4*f*(1-f);
+          s.doze=habitT>4.3;
+        }
+        if(habit==='supper'){
+          const u=clamp((habitT-.17)/1.13,0,1);
+          s.catX=fromX+(.09-fromX)*u;
+          s.approach=true;
+          s.direction=1;
+        }
         if (habit === 'look') { s.lookAt = Math.sin(habitT / habitDur * Math.PI * 2) * .85; }
         if (habit === 'ask') { s.lookAt = 0; }
-        if (habit === 'wander') {
+        if (habit==='wander' || habit==='dash' || habit==='follow') {
           const gap = wanderTo - s.catX;
-          s.running = Math.abs(gap) > .04;
-          if (s.running) { s.catX += Math.sign(gap) * Math.min(Math.abs(gap), dt * .55); s.face += (Math.sign(gap) * .55 - s.face) * Math.min(1, 6 * dt); }
-          else s.face += (0 - s.face) * Math.min(1, 4 * dt);
-          if (!s.running && habitT > 1) habitT = Math.max(habitT, habitDur);
+          lastWalk=true;
+          s.direction=Math.sign(gap);
+          s.running=Math.abs(gap)>.025;
+          const speed=habit==='dash'?2.65:habit==='follow'?1.08:.62;
+          // Beri waktu untuk bangkit sebelum langkah pertama.
+          const ease=clamp((habitT-.18)*5,0,1);
+          if(s.running) s.catX+=s.direction*Math.min(Math.abs(gap),dt*speed*ease);
+          else if (legsLeft>0) { wanderTo=s.catX>0?-.95:.95;legsLeft--; }
+          else if (habitT>.5) habitT=habitDur;
         }
         if (habitT >= habitDur) {
           const ended = habit;
           habit = null; idle = 0; idleAt = 6 + random() * 6; s.running = false;
-          if (ended === 'sleep') { habit = 'yawn'; habitT = 0; habitDur = durations.yawn; }
+          if (ended === 'sleep' || ended === 'side' || ended === 'perch') start('yawn');
+          else if (ended==='yawn' && !s.reduced) start('stretch');
+          else if (ended==='wander' && random()<.48) start('sniff');
         }
       } else if (s.mode === 'play' && s.motion === 'rest' && !s.drag) {
         s.face += (0 - s.face) * Math.min(1, 3 * dt);

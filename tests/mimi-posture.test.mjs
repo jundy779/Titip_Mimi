@@ -1,0 +1,116 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {posture,stride} from '../src/game/mimi-posture.mjs';
+import {createLife,pickHabit} from '../public/mimi-life.js';
+import {kitten,reach} from '../src/game/kitten.mjs';
+import {Vector3} from 'three';
+
+const state=()=>({gesture:'idle',motion:'rest',catX:0,face:0,mode:'play',ballX:.84});
+const daytime = new Date(2026,11,18,12).getTime();
+test('langkah menahan telapak di titik tumpu, kaki belakang menyusul dan lari diagonal',()=>{
+  const a=stride(.03,1,false,0), b=stride(.24,1,false,0);
+  assert.equal(a.lift+b.lift,0);
+  assert.ok(Math.abs(a.forward-b.forward-.21*.72)<1e-8);
+  assert.notEqual(stride(.52,1,true,0).lift,stride(.52,1,false,0).lift);
+  for(const t of [.05,.22,.57,.87]){
+    assert.deepEqual(stride(t,-1,false,1),stride(t,1,true,1));
+  }
+});
+test('fase jalan mengikuti jarak pada 30, 60, 120 fps dan berhenti saat melompat',()=>{
+  for(const fps of [30,60,120]){
+    const frame=posture(), s=state();
+    s.habit='wander';s.direction=1;
+    let p=frame(0,s);
+    for(let i=1;i<=fps;i++){s.catX=.6*i/fps;p=frame(1/fps,s)}
+    assert.ok(Math.abs(p.phase-.6/.72)<1e-7);
+    assert.ok(p.flat>.99 && p.yaw>1);
+    Object.assign(s,{habit:null,motion:'pounce',lift:.67,catX:.71});
+    const jump=frame(1/fps,s);
+    assert.equal(jump.phase,p.phase);
+    assert.equal(jump.leap,1);
+  }
+});
+test('tengkurap, roti, dua posisi tidur dan guling dapat dibatalkan tanpa lompatan pose',()=>{
+  for(const [name,key] of [['prone','down'],['loaf','loaf'],['roll','roll'],['sleep','curl'],['side','side']]){
+    const frame=posture(), s={...state(),habit:name,habitT:.5};
+    let pose;
+    for(let i=0;i<90;i++)pose=frame(1/60,s);
+    assert.ok(pose[key]>.95);
+    s.habit=null;
+    assert.ok(frame(1/60,s)[key]>.7);
+    for(let i=0;i<90;i++)pose=frame(1/60,s);
+    assert.ok(pose.down<.005 && pose[key]<.005);
+  }
+  assert.equal(posture()(.1,{...state(),habit:'roll',habitT:.53},true).roll,0);
+});
+test('lari berbalik arah, diam saat disentuh dan tidak dimulai di mode perawatan',()=>{
+  const life=createLife(null,daytime),s=state();
+  life.force('dash');
+  let left=false,right=false;
+  for(let i=0;i<65;i++){
+    life.update(.02,s,daytime);
+    left ||= s.direction<0;right ||= s.direction>0;
+    assert.ok(Math.abs(s.catX)<=1);
+  }
+  assert.ok(left && right);
+  life.poke(daytime);
+  life.update(.02,s,daytime);
+  assert.equal(s.running,false);
+  for(let i=0;i<100;i++){
+    assert.ok(!['dash','wander'].includes(pickHabit('semangat',{random:()=>i/100})));
+  }
+});
+test('tidur miring bisa dibangunkan dan bangun alami diikuti menguap dan menggeliat',()=>{
+  const s=state(),life=createLife(null,daytime);
+  life.force('side');
+  assert.equal(life.poke(daytime),'wake');
+  life.force('side');
+  const seen=new Set();
+  for(let i=0;i<380;i++){life.update(.1,s,daytime);seen.add(s.habit)}
+  assert.ok(seen.has('yawn') && seen.has('stretch'));
+});
+test('tulang kaki belakang mengikuti pinggul dan telapak tanpa terlepas',()=>{
+  const leg=kitten().getObjectByName('Foreleg');
+  const root={x:.28,y:.74,z:-.48};
+  for(let i=0;i<=50;i++){
+    const f=stride(i/50,1,true,1);
+    reach(leg,1,.24,.15+f.lift,-.5+f.forward,0,0,root,true);
+    leg.updateMatrixWorld(true);
+    const origin=leg.skeleton.bones[0].getWorldPosition(new Vector3());
+    assert.ok(origin.distanceTo(new Vector3(root.x,root.y,root.z))<1e-6);
+  }
+});
+
+test('naik sofa, mendarat, tertidur dan turun saat terbangun',()=>{
+  const s=state(), life=createLife(null,daytime), frame=posture();
+  life.force('perch');
+  let height=0, pose;
+  for(let k=0;k<360;k++){
+    life.update(1/60,s,daytime);
+    pose=frame(1/60,s);
+    height=Math.max(height,s.bound);
+    assert.ok(Object.values(pose).every(Number.isFinite));
+  }
+  assert.ok(height>.99 && pose.seat>.99 && pose.curl>.99);
+  assert.equal(s.catX,0);
+  assert.equal(life.poke(daytime),'wake');
+  for(let k=0;k<100;k++){
+    life.update(1/60,s,daytime);
+    pose=frame(1/60,s);
+  }
+  assert.ok(!s.doze && pose.seat<.001 && pose.curl<.01);
+});
+
+test('mengikuti kursor berhenti saat makan dan tidak mengganggu tidur',()=>{
+  const life=createLife(null,daytime), s=state();
+  life.follow(.9);
+  for(let i=0;i<10;i++)life.update(.05,s,daytime);
+  assert.ok(s.catX>0 && s.running);
+  s.biting=true;
+  life.update(.05,s,daytime);
+  assert.equal(s.habit,null);
+  assert.ok(!s.running);
+  life.force('sleep');
+  life.follow(-.9);
+  assert.equal(life.habit,'sleep');
+});
