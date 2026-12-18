@@ -12,6 +12,7 @@ import 'device_reminders.dart';
 import 'daily_list.dart';
 import 'editor.dart';
 import 'journal.dart';
+import 'jurnal.dart' show journalRevision;
 import 'mimi_manja.dart';
 import 'iqlima.dart';
 import 'server.dart';
@@ -30,7 +31,17 @@ final prefsProvider = Provider<SharedPreferences>(
   (ref) => throw StateError('Penyimpanan belum siap'),
 );
 final themeProvider = StateProvider<ThemeMode>((ref) {
-  final key = ref.watch(prefsProvider).getString('theme');
+  final prefs = ref.watch(prefsProvider);
+  void refresh() => ref.invalidateSelf();
+  journalRevision.addListener(refresh);
+  ref.onDispose(() => journalRevision.removeListener(refresh));
+  var key = prefs.getString('theme');
+  try {
+    final saved = jsonDecode(prefs.getString('mimi-theme-v1') ?? 'null');
+    if (saved is Map && (saved['mode'] == 'light' || saved['mode'] == 'dark')) key = saved['mode'] as String;
+  } on FormatException {
+    // Pertahankan pilihan lokal pada perangkat lama.
+  }
   return key == 'dark' ? ThemeMode.dark : ThemeMode.light;
 });
 final manjaProvider = StateProvider<bool>(
@@ -277,6 +288,7 @@ class _RoomState extends ConsumerState<Room> {
   Timer? timer, bubbleTimer;
   MimiSaid? bubble;
   final searchField = TextEditingController();
+  String agendaQuery = '';
   String query = '', filter = 'Semua';
   AppLifecycleListener? lifecycle;
   @override
@@ -918,8 +930,9 @@ class _RoomState extends ConsumerState<Room> {
                   value: r.watch(themeProvider) == ThemeMode.dark,
                   onChanged: (enabled) async {
                     final mode = enabled ? ThemeMode.dark : ThemeMode.light;
-                    if (await r.read(prefsProvider).setString('theme', mode.name) && mounted) {
-                      r.read(themeProvider.notifier).state = mode;
+                    final prefs = r.read(prefsProvider);
+                    if (await prefs.setString('mimi-theme-v1', jsonEncode({'mode': mode.name})) && mounted) {
+                      ref.read(themeProvider.notifier).state = mode;
                     }
                   },
                 ),
@@ -982,7 +995,50 @@ class _RoomState extends ConsumerState<Room> {
       );
 
   // Kartu Sekarang: agenda terdekat hari ini dan kemajuannya.
-  Widget nowCard(List<Entry> today) {
+  Widget weekPreview(List<Entry> agenda, DateTime now) {
+    const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+    final colors = Theme.of(context).colorScheme;
+    return Row(children: List.generate(7, (offset) {
+      final date = DateTime(now.year, now.month, now.day + offset);
+      final pending = agenda.where((e) => !e.done && DateUtils.isSameDay(e.time, date)).toList();
+      final label = MaterialLocalizations.of(context).formatFullDate(date);
+      return Expanded(child: Semantics(
+        button: true,
+        label: '$label, ${pending.length} agenda tersisa',
+        child: Material(
+          color: offset == 0 ? colors.primaryContainer : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => openSheet(() => Column(children: [
+              Text(label, style: Theme.of(context).textTheme.titleMedium),
+              if (pending.isEmpty) const Text('Tidak ada agenda tersisa.'),
+              for (final entry in pending)
+                ListTile(
+                  title: Text(entry.title),
+                  subtitle: Text(stamp(context, entry.time!)),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    detail(entry);
+                  },
+                ),
+            ])),
+            child: ExcludeSemantics(child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Column(children: [
+                FittedBox(child: Text(days[date.weekday - 1], style: Theme.of(context).textTheme.labelSmall)),
+                FittedBox(child: Text('${date.day}', style: Theme.of(context).textTheme.titleMedium)),
+                Icon(Icons.circle, size: 5, color: pending.isEmpty ? Colors.transparent : colors.primary),
+              ]),
+            )),
+          ),
+        ),
+      ));
+    }));
+  }
+
+  Widget nowCard(List<Entry> agenda, DateTime now) {
+    final today = agenda.where((e) => DateUtils.isSameDay(e.time, now)).toList();
     final open = today.where((e) => !e.done).toList();
     final done = today.length - open.length;
     final text = Theme.of(context).textTheme;
@@ -1004,6 +1060,7 @@ class _RoomState extends ConsumerState<Room> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => detail(open.first),
             ),
+          weekPreview(agenda, now),
           if (today.isNotEmpty) ...[
             const SizedBox(height: 4),
             LinearProgressIndicator(value: done / today.length, borderRadius: BorderRadius.circular(4)),
@@ -1052,8 +1109,9 @@ class _RoomState extends ConsumerState<Room> {
     ]);
   }
 
-  Widget tile(Widget icon, String label, VoidCallback onTap) => Card(
-        margin: EdgeInsets.zero,
+  Widget tile(Widget icon, String label, VoidCallback onTap) => Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -1120,6 +1178,11 @@ class _RoomState extends ConsumerState<Room> {
       ..sort((a, b) => a.due!.compareTo(b.due!));
     final agenda = entries.where((e) => e.time != null).toList()
       ..sort((a, b) => a.time!.compareTo(b.time!));
+    final phrase = agendaQuery.toLowerCase().trim();
+    final when = RegExp(r'\b(besok|hari ini|lusa)\b').firstMatch(phrase)?.group(0);
+    final offset = const {'hari ini': 0, 'besok': 1, 'lusa': 2}[when];
+    final date = offset == null ? null : DateTime(now.year, now.month, now.day + offset);
+    final term = when == null ? phrase : phrase.replaceFirst(when, '').trim();
     final rows = switch (widget.index) {
       0 => const <Entry>[],
       1 => entries.where(
@@ -1134,7 +1197,7 @@ class _RoomState extends ConsumerState<Room> {
               for (final a in e.attachments) '${a['text'] ?? ''}',
             ].join(' ').toLowerCase().contains(query.trim().toLowerCase()),
       ),
-      _ => agenda,
+      _ => agenda.where((e) => (date == null || DateUtils.isSameDay(e.time, date)) && e.title.toLowerCase().contains(term)),
     };
     final width = MediaQuery.sizeOf(context).width;
     final hinge = verticalHinge(context);
@@ -1322,7 +1385,7 @@ class _RoomState extends ConsumerState<Room> {
                           profile()
                         else ...[
                           if (widget.index == 0) ...[
-                            nowCard(agenda.where((e) => DateUtils.isSameDay(e.time, now)).toList()),
+                            nowCard(agenda, now),
                             const SizedBox(height: 8),
                             quickActions(),
                             const SizedBox(height: 12),
@@ -1387,6 +1450,16 @@ class _RoomState extends ConsumerState<Room> {
                               height: 96,
                               excludeFromSemantics: true,
                             ),
+                          if (widget.index == 2 && agenda.isNotEmpty)
+                            TextFormField(
+                              initialValue: agendaQuery,
+                              decoration: const InputDecoration(
+                                labelText: 'Cari agenda',
+                                hintText: 'Cari judul, hari ini, atau besok',
+                                prefixIcon: Icon(Icons.search),
+                              ),
+                              onChanged: (value) => setState(() => agendaQuery = value),
+                            ),
                           if (widget.index == 2)
                             Align(
                               alignment: Alignment.centerLeft,
@@ -1404,7 +1477,7 @@ class _RoomState extends ConsumerState<Room> {
                                     ? entries.isEmpty
                                           ? 'Koleksimu masih kosong. Mau titip sesuatu?'
                                           : 'Belum ketemu. Coba kata lain atau pilih Semua.'
-                                    : 'Belum ada agenda di sini ♡',
+                                    : agenda.isEmpty ? 'Belum ada agenda di sini ♡' : 'Tidak ada agenda yang cocok.',
                               ),
                             ),
                           if (widget.index == 2)

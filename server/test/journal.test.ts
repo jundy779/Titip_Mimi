@@ -88,3 +88,10 @@ test('Mimi: tiket sekali pakai, replay offline, isolasi akun dan pencabutan sesi
   await http.post('/v1/auth/logout').set(as(a)).send({}).expect(204);
   await push().expect(401);
 });
+
+test('tema hanya menerima mode terang atau gelap', async () => {
+  const token = await login('cred-a');
+  const save = (mode: string) => push(token, [{key:'mimi-theme-v1', data:{mode}, updatedAt:1}]);
+  assert.equal((await save('dark')).body.docs[0].data.mode, 'dark');
+  assert.equal((await save('invalid')).status, 400);
+});

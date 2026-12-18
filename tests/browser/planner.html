@@ -69,6 +69,11 @@ async function checkWidth(width) {
   click('[data-dark-switch]');
   click('[data-section="Hari Ini"]');
   const heading = frame.contentWindow.getComputedStyle(one('#page h1')).fontSize;
+  assert(one('.week-preview').children.length === 7, 'Tujuh tanggal tersedia');
+  click('.week-preview button:nth-child(2)');
+  assert(one('.week-detail').textContent.includes('Tidak ada agenda tersisa'), 'Pratinjau hari kosong');
+  click('.week-preview button:nth-child(2)');
+  assert(!one('.week-detail').textContent, 'Tutup pratinjau');
   click('[data-capture-kind="agenda"]');
   one('#judul').value = 'Uji ambil pesanan';
   one('#waktu').value = '2020-01-02T10:00';
@@ -89,6 +94,12 @@ async function checkWidth(width) {
   await openPage();
   click('[data-section="Agenda"]');
   assert(stored()[0].done && one('details.agenda-group summary').textContent === 'Selesai (1)' && one('#reminder').hidden, 'Status selesai setelah muat ulang');
+  const filter = one('.timeline input[type=search]');
+  for (const [value, found] of [['besok',false],['PESANAN',true],['',true]]) {
+    filter.value = value;
+    filter.dispatchEvent(new Event('input',{bubbles:true}));
+    assert(one('[data-schedule]').textContent.includes('Uji ambil pesanan') === found, 'Filter agenda '+value);
+  }
   report.textContent += width + ' px lulus; ukuran judul beranda ' + heading + '\n';
 }
 start.onclick = async () => {

@@ -18,6 +18,11 @@
       apply(field.checked ? 'dark' : 'light');
       try { localStorage.setItem(key, mode); } catch {}
     });
+    document.addEventListener('mimi-theme-received', event => {
+      if (!['light','dark'].includes(event.detail)) return;
+      apply(event.detail);
+      try { localStorage.setItem(key, mode); } catch {}
+    });
     document.addEventListener('mimi-theme-mounted', () => apply(mode));
     document.addEventListener('DOMContentLoaded', () => apply(mode));
   })();

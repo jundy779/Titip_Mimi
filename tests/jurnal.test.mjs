@@ -86,3 +86,16 @@ test('tidak ada perubahan berarti tidak ada kiriman; ganti akun mulai dari nol',
   assert.equal(posts, 2, 'akun lain belum pernah menerima, jadi dikirim lagi');
   assert.deepEqual(mergeDoc({ a: ['x'], b: '' }, { a: ['y'], b: 'isi' }), { a: ['x', 'y'], b: 'isi' });
 });
+
+test('tema pilihan web diterima HP dan dapat diganti dari HP', async () => {
+  const server = fakeServer(), hp = new Store(), web = new Store();
+  const key = 'mimi-theme-v1';
+  web.setItem(key, JSON.stringify({mode:'dark'}));
+  await syncJournal(server.call,web,'iqlima',1000);
+  await syncJournal(server.call,hp,'iqlima',2000);
+  assert.equal(JSON.parse(hp.getItem(key)).mode,'dark');
+  hp.setItem(key, JSON.stringify({mode:'light'}));
+  await syncJournal(server.call,hp,'iqlima',3000);
+  await syncJournal(server.call,web,'iqlima',4000);
+  assert.equal(JSON.parse(web.getItem(key)).mode,'light');
+});

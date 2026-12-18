@@ -1081,3 +1081,45 @@ html[data-locked] .web-lock[hidden] { display: grid; }
 .web-lock-card .primary { min-width: 10rem; min-height: 48px; }
 .web-lock-note:empty { display: none; }
 .web-lock-out { margin-top: 1rem; font-size: .9rem; }
+
+/* Buku harian Iqlima. Sisakan garis kertas untuk pemisah bab. */
+body { background-image:none }
+body .page-frame .journal-heading {
+  background:none; border:0; border-bottom:1px solid var(--line);
+  border-radius:0; padding:0 0 .85rem; box-shadow:none
+}
+.page-frame .heading-label h1 { font-size:clamp(1.4rem,3vw,2rem); letter-spacing:-.035em }
+body .page-frame .sheet, body .journal .sheet { box-shadow:none; border-radius:14px }
+body .journal .now-card { background:var(--mimi-surface); border:0; border-block:1px solid var(--line); border-radius:0; padding:.8rem .25rem }
+.journal .now-card h2 { color:var(--mimi-primary) }
+.journal .next p { margin:.25rem 0 }
+.journal .daily-tiles { gap:.25rem; border-top:1px dashed var(--line); padding-top:.55rem }
+body .journal .daily-tiles :is(button,a),body .journal .journal-actions button {
+  background:transparent; border:0; box-shadow:none; border-radius:12px
+}
+body .journal .daily-tiles img { width:3rem; height:3rem; object-fit:contain }
+body .journal .journal-actions img { border-radius:50% }
+.journal .greeting h1 { font-size:clamp(1.45rem,4vw,2.7rem); line-height:1.12; letter-spacing:-.035em }
+.journal .greeting .date { font-size:.82rem; font-weight:550 }
+.journal .intro { border:0; box-shadow:none }
+.week-preview { margin-top:.55rem; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px }
+.week-preview button {
+  padding:.3rem 0; min-width:0; min-height:48px; display:grid; justify-items:center;
+  border:none; background:none; border-radius:12px; color:var(--ink); font:inherit; font-size:.92rem
+}
+.week-preview small { font-size:.71rem }
+.week-preview button::after { content:""; width:4px; height:4px; border-radius:50%; margin-top:2px }
+.week-preview .busy::after { background:currentColor }
+.week-preview button[aria-current] { background:var(--mimi-primary-container); color:var(--mimi-on-primary-container) }
+.week-preview button[aria-expanded=true] { background:var(--mimi-primary); color:var(--mimi-on-primary) }
+.week-detail button { display:block; text-align:left; color:var(--mimi-primary); overflow-wrap:anywhere; min-height:44px }
+.week-detail p { margin:.65rem 0 0 }
+.timeline input[type=search] { width:100%; box-sizing:border-box; margin-bottom:.65rem }
+@media(hover:hover){
+  body .journal :is(.daily-tiles,.journal-actions) :is(button,a):hover {background:var(--mimi-surface-container)}
+  .week-preview button:hover { outline:1px solid var(--mimi-primary) }
+}
+@media(prefers-reduced-motion:no-preference){
+  .journal :is(.daily-tiles,.journal-actions) img {transition:transform .18s ease-out}
+  .journal :is(.daily-tiles,.journal-actions) :is(button,a):is(:hover,:focus-visible) img {transform:translateY(-3px) rotate(-4deg)}
+}

@@ -645,11 +645,26 @@ export function makeScene(canvas) {
   // ---------- Animasi per frame ----------
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   let prev = { petted: false, motion: 'rest', biting: false, highfive: false, reveal: false };
+  // Warna cahaya mengikuti waktu lokal, termasuk setelah kembali dari latar belakang.
+  let lightMinute = -1;
+  const dawn = new THREE.Color(0xffc69c), noon = new THREE.Color(0xfff3e4);
+  const moon = new THREE.Color(0xb4caff);
+  function daylight() {
+    const minute = Math.floor(Date.now() / 60000);
+    if (minute === lightMinute) return;
+    lightMinute = minute;
+    const now = new Date();
+    const distance = Math.abs(now.getHours() + now.getMinutes() / 60 - 12);
+    sun.color.copy(noon).lerp(dawn, THREE.MathUtils.smoothstep(distance, 3, 6))
+      .lerp(moon, THREE.MathUtils.smoothstep(distance, 6, 8));
+    sun.intensity = 2.05 - .65 * THREE.MathUtils.smoothstep(distance, 5, 8);
+  }
   let lastT = 0;
   function render(t, s) {
     const dt = Math.min(.1, Math.max(0, t - lastT)); lastT = t; clock = t;
     resize();
     adapt(dt);
+    daylight();
     const still = reduced.matches;
 
     // Kamera bergeser pelan mengikuti pointer: kesan parallax 3D.
