@@ -59,3 +59,20 @@ test('sentuh hidung lalu usap dagu dan lepaskan', () => {
   assert.ok(p.boop<.001 && p.liftChin>.4);
   assert.ok(e.frame(.6,.1,idle,false,0).liftChin<p.liftChin);
 });
+
+test('Mimi meremas bergantian saat dielus dan berhenti ketika bergerak', () => {
+  const rig = expressions(() => .5);
+  const pet = {...idle, petted:true, gesture:'pet'};
+  const samples = Array.from({length:120}, (_,i)=>rig.frame(i/60,1/60,pet,false,0).shift);
+  assert.ok(Math.max(...samples)>.8 && Math.min(...samples)<-.8);
+  for (const override of [{gait:1},{gesture:'highfive'},{biting:true},{habit:'sleep'}])
+    assert.equal(rig.frame(2,1/60,{...pet,...override},false,0).knead,0);
+  assert.equal(rig.frame(2,1/60,pet,true,0).knead,0);
+});
+
+test('sisa transisi lari dan tidur tidak menghalangi elusan', () => {
+  const rig = expressions();
+  const state = {...idle, gait:.001, petted:true, gesture:'pet'};
+  for(let i=0;i<60;i++) rig.frame(i/60,1/60,state,false,.002);
+  assert.ok(rig.frame(1,1/60,state,false,.002).knead>.9);
+});

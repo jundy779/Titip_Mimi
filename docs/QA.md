@@ -616,3 +616,8 @@ Build Astro dan 75 tes web lulus. Chromium lokal dengan WebGL SwiftShader 390 ×
 - WebGL dinonaktifkan dalam uji browser ini. Perangkat fisik, pemulihan cadangan produksi, akun Google nyata dan rilis toko belum diuji.
 - Uji tambahan dengan WebGL SwiftShader di Chromium 390 × 844, zona waktu UTC. Render siang pukul 12 dan malam pukul 22 memperlihatkan perbedaan cahaya serta latar. Ketukan Elus Mimi sempat melewati batas 5 detik pada perender perangkat lunak. Performa sentuhan perangkat fisik belum terukur.
 - Chromium 320 px dengan agenda simulasi Kelas seni. Pertanyaan ketik “Mimi, ada apa besok?” menampilkan satu agenda pukul 11.00 sesuai pratinjau hari kedua. Pengenalan suara langsung belum diuji.
+
+### 18 Desember 2026 · Elusan di Kamar Mimi
+- Node 24, TZ Asia/Jakarta, 82 tes web lulus. Termasuk pergantian tumpuan kaki, gerakan dikurangi dan elusan setelah tidur atau berlari.
+- Chromium WebGL SwiftShader, 390 × 844, tombol Elus Mimi dipicu berulang. Sampel posisi Y kedua kaki beralih dari 0,215 dan 0,151 ke 0,143 dan 0,256. WebGL aktif tanpa tampilan cadangan.
+- Lebar 320, 360, 390, 768 dan 1280 px. Tidak ada luapan horizontal pada halaman atau empat tombol kegiatan. Belum mengukur latensi sentuhan di HP fisik atau memeriksa tampilan produksi.
