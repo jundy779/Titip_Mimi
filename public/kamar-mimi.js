@@ -1,8 +1,9 @@
+import {careMotion} from './mimi-care.js?v=care1';
 import {connectRoom} from './mimi-progress.js';
-import {makeScene} from './mimi-scene.js?v=ginger2';
-import {yarnGame} from './mimi-yarn.js';
-import {createLife,idleLines,moods} from './mimi-life.js?v=ginger2';
-import {makeVoice} from './mimi-sound.js';
+import {makeScene} from './mimi-scene.js?v=care1';
+import {yarnGame} from './mimi-yarn.js?v=care1';
+import {createLife,idleLines,moods} from './mimi-life.js?v=care1';
+import {makeVoice} from './mimi-sound.js?v=care1';
 const el=id=>document.getElementById(id),canvas=document.querySelector('canvas');
 let room;
 try { room=await connectRoom(); }
@@ -58,7 +59,8 @@ function options(items){el('choices').replaceChildren();for(const [label,go] of 
 function talk(){s.talkUntil=clock+.8;options(stories.map(([label,reply,next,end])=>[label,()=>{s.talkUntil=clock+1.35;el('speech').textContent=reply;options([[next,()=>{s.talkUntil=clock+.65;reward(end,'chat');voice.meow('soft');options([]);el('action').hidden=false;el('action').focus()}]]);el('choices').firstChild.focus()}]));el('action').hidden=true}
 const say=words=>el('speech').textContent=words;
 const yarn=yarnGame(s,say,()=>{reward('Kena! Mimi mendekap benangnya ♡','play');voice.meow('happy')});
-let biteEnd=0,lastRub=null,activePointer=null,strokeStart=null,petEnd=0;
+const care=careMotion();
+let lastRub=null,activePointer=null,strokeStart=null,petEnd=0;
 let gesture='idle',gestureEnd=0,petSide=0;
 function gestureState(next,duration=0){
  gesture=next;gestureEnd=duration?performance.now()+duration:0;
@@ -94,8 +96,8 @@ function select(mode){
  moves.open=false;
  gestureState('idle');yarn.reset();activePointer=null;
  Object.assign(s,{mode,catX:0,face:0,progress:0,drag:null,running:false,biting:false,foam:new Set([0,1,2,3,4,5])});
- s.contact=null;lastRub=null;strokeStart=null;petEnd=0;biteEnd=0;
- const [hint,act,words]=modes[mode];el('hint').textContent=hint;el('action').textContent=act;el('action').hidden=false;say(words);options([]);
+ s.contact=null;lastRub=null;strokeStart=null;petEnd=0;care.reset();s.care=null;
+ const [hint,act,words]=modes[mode];el('hint').textContent=hint;el('action').textContent=act;el('action').hidden=false;el('action').disabled=false;say(words);options([]);
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
  if(mode==='chat')talk();
  if(mode==='wash'&&pet.washed&&Date.now()-pet.washed<3600000)say('Bulu Mimi masih wangi. Mau main busa lagi?');
@@ -107,16 +109,21 @@ function select(mode){
 }
 function full(){return Date.now()-pet.lastMeal<1800000&&pet.bites>=3}
 function feed(){
- s.drag=null;if(full()){life.force('sniff');say('Mimi mengendus sebentar. Perutnya masih kenyang ♡');return}
+ const item=s.drag;s.drag=null;
+ if(s.biting)return;
+ if(full()){life.force('sniff');say('Mimi mengendus sebentar. Perutnya masih kenyang ♡');return}
+ if(!care.offer(clock,item))return;
+ s.biting=true;
  if(Date.now()-pet.lastMeal>=1800000)pet.bites=0;
- pet.lastMeal=Date.now();pet.bites++;savePet();biteEnd=performance.now()+800;
+ pet.lastMeal=Date.now();pet.bites++;savePet();
  reward(full()?'Nyam. Perut Mimi sudah kenyang ♡':'Kriuk! Kumis Mimi ikut bergerak.','feed');
- voice.crunch();life.setFull(full());if(full())voice.meow('soft');
+ life.setFull(full());
 }
 function rub(id){
  if(!s.foam.delete(id))return;
- voice.pop();
- if(!s.foam.size){pet.washed=Date.now();savePet();reward('Bersih! Mimi menggoyangkan telinganya.','wash');voice.sparkle();voice.meow('happy');el('action').textContent='Main busa lagi'}
+ care.wash(clock,id,!s.foam.size);
+ voice.wash(id);
+ if(!s.foam.size){pet.washed=Date.now();savePet();reward('Bersih! Mimi menggoyangkan telinganya.','wash');voice.shake();el('action').textContent='Main busa lagi'}
  else say('Prrr… sisa '+s.foam.size+' gelembung.');
 }
 function washAt(p){
@@ -162,6 +169,7 @@ canvas.onpointerdown=e=>{
    if(s.motion!=='rest')return;
  }
  if(s.mode==='feed'){
+   if(s.biting)return;
    const p=scene.world(e,1.21);
    if(Math.hypot(p.x-.82,p.y-.42)<.52){s.drag=p;return}
  }
@@ -232,11 +240,18 @@ canvas.onkeydown=e=>{
  e.preventDefault();yarn.flick(e.key==='ArrowLeft'?-1:1);
 };
 let lastFrame=null,clock=0;
-document.addEventListener('visibilitychange',()=>{lastFrame=null});
+document.addEventListener('visibilitychange',()=>{lastFrame=null;voice.pause(document.hidden)});
+document.addEventListener('pointerdown',voice.unlock,true);
+document.addEventListener('keydown',voice.unlock,true);
 function tick(now){
  requestAnimationFrame(tick);if(document.hidden)return;
  const dt=lastFrame===null?0:Math.min((now-lastFrame)/1000,.1);
- lastFrame=now;clock+=dt;s.biting=now<biteEnd;
+ lastFrame=now;clock+=dt;
+ s.care=care.frame(clock,reduced.matches,voice);
+ if(s.biting&&!s.care.eating&&full())voice.meow('soft');
+ s.biting=s.care.eating;
+ s.served=Date.now()-pet.lastMeal<1800000?pet.bites:0;
+ if(s.mode==='feed'&&el('action').disabled!==s.biting)el('action').disabled=s.biting;
  if(s.contact&&gesture==='pet')gestureEnd=petEnd=now+600;
  if(gestureEnd&&now>=gestureEnd)gestureState('idle');
  s.gesture=gesture;s.petted=gesture==='pet'&&now<petEnd;
@@ -263,13 +278,13 @@ function tick(now){
  s.gait+=((s.running?1:0)-s.gait)*(1-Math.exp(-10*dt));
  s.stridePhase+=13*dt;s.tailPhase+=(1.7+2.3*s.gait)*dt;
  if(s.drag)s.face+=(Math.max(-.4,Math.min(.4,s.drag.x*.55))-s.face)*(1-Math.exp(-13*dt));
- const focus=s.drag||(s.mode==='play'?{x:s.ballX,y:s.ballY}:null);
+ const focus=s.drag||(s.biting?{x:s.catX,y:1.05}:null)||(s.mode==='play'?{x:s.ballX,y:s.ballY}:null);
  const aimX=s.lookAt!=null?s.lookAt:focus?Math.tanh((focus.x-s.catX)*1.5):Math.sin(now*.0007)*.18;
  const aimY=s.habit==='ask'?.25:s.lookAt!=null?.05:focus?Math.tanh(focus.y-1.35):.05;
  const follow=1-Math.exp(-10*dt);
  s.lookX+=(aimX-s.lookX)*follow;s.lookY+=(aimY-s.lookY)*follow;
  s.impact*=Math.exp(-9*dt);
- scene?.render(clock,s);
+ scene?.render(clock,s,voice);
 }
 // Sentuhan apa pun menghentikan kebiasaan Mimi; kalau sedang tidur, Mimi bangun dulu.
 function poke(){if(life.poke()==='wake'){say(idleLines.wake);voice.meow('sleepy')}}

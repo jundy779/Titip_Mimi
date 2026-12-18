@@ -2,6 +2,7 @@
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 export function yarnGame(s,announce,caught){
   let held=false,awake=false,vx=0,vy=0,phase='watch',clock=0,launch=0,lastMove=0;
+  let catchX=0,catchY=0,catchLift=0,reachAt=0,settleTime=0;
   function reset(){
     held=awake=false;vx=vy=clock=0;phase='watch';
     Object.assign(s,{motion:'rest',ballX:.84,ballY:.32,lift:0,crouch:0,reach:0,running:false});
@@ -32,20 +33,29 @@ export function yarnGame(s,announce,caught){
     }
     const gap=s.ballX-s.catX;
     if(phase==='settle'){
-      s.lift=Math.max(0,s.lift-dt*(1.4+7*clock));
-      s.ballX=s.catX;s.ballY=.52+s.lift;
+      const f=Math.min(1,clock/settleTime), pull=Math.min(1,clock/.15);
+      s.lift=catchLift*(1-f*f);
+      s.reach=reachAt+(.35-reachAt)*pull;
+      s.ballX=catchX+(s.catX-catchX)*pull;
+      s.ballY=catchY+(.52+s.lift-catchY)*pull;
       if(!s.lift){s.impact=1;phase='hold';clock=0}
       return;
     }
     if(phase==='hold'){
-      if(clock>.95){reset();s.ballX=clamp(s.catX+(s.catX>0?-.72:.72),-1.3,1.3);announce('Mimi melepaskan benangnya. Giliranmu lagi.')}
+      const f=clamp((clock-.56)/.57,0,1);
+      s.ballX=s.catX+(s.catX>0?-.72:.72)*f*f*(3-2*f);
+      s.ballY=.32+.2*(1-Math.min(1,f*2))**2;
+      s.reach=.35*(1-f);
+      if(f>=1){const x=s.ballX;reset();s.ballX=x;announce('Mimi melepaskan benangnya. Giliranmu lagi.')}
       return;
     }
     if(phase==='jump'){
-      const f=Math.min(1,clock/.48);s.lift=Math.sin(Math.PI*f)*.67;s.reach=Math.sin(Math.PI*f);
+      const f=Math.min(1,clock/.48);s.lift=4*f*(1-f)*.67;s.reach=Math.sin(Math.PI*f);
       s.catX=clamp(s.catX+launch*dt,-1.32,1.32);
       if(clock>.12 && Math.abs(s.ballX-s.catX)<.34 && Math.abs(s.ballY-(.55+s.lift))<.44){
-        s.motion='hug';phase='settle';clock=0;held=false;s.crouch=0;s.reach=.35;s.ballX=s.catX;s.ballY=.52+s.lift;caught();return;
+        s.motion='hug';phase='settle';clock=0;held=false;s.crouch=0;catchX=s.ballX;catchY=s.ballY;catchLift=s.lift;reachAt=s.reach;
+        settleTime=Math.max(.15,Math.sqrt(catchLift/8.4));
+        caught();return;
       }
       if(f===1){s.motion='stalk';s.impact=1;phase='watch';clock=0;s.reach=0;announce('Hampir! Tadi lolos dari cakar Mimi.')}
       return;
@@ -54,7 +64,7 @@ export function yarnGame(s,announce,caught){
     const speed=held&&time-lastMove>100?0:Math.hypot(vx,vy);
     s.running=Math.abs(gap)>.58;
     if(s.running)s.catX+=Math.sign(gap)*Math.min(Math.abs(gap)-.55,dt*(speed>1?1.65:.66));
-    s.crouch=Math.min(1,clock*1.5);
+    s.crouch=Math.min(1,clock*(speed>1?2.9:1.5));
     if(Math.abs(gap)<.94&&clock>(speed>1?.34:.85)&&s.ballY<1.91){
       s.motion='pounce';phase='jump';launch=clamp((s.ballX+vx*.12-s.catX)/.34,-2.65,2.65);clock=0;
       s.running=false;s.crouch=0;announce('Hup!');
