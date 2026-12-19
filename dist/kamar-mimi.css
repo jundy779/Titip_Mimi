@@ -115,10 +115,10 @@ nav.with-garden { grid-template-columns:repeat(5,minmax(0,1fr)) }
 }
 
 #locations:not([hidden]) {
-  display:grid; grid-template-columns:1fr 1fr; padding:.2rem;
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:.2rem;
   margin-top:.8rem; border-radius:.95rem; background:var(--mimi-surface);
 }
-#locations button { background:none; border:0; font-size:.92rem; }
+#locations button { background:none; border:0; font-size:clamp(.74rem,3.25vw,.92rem); padding:.4rem .1rem; min-height:44px; }
 #locations button[aria-pressed=true] {
   background:var(--mimi-primary-container); color:var(--mimi-on-primary-container); font-weight:650;
 }

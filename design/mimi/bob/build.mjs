@@ -13,9 +13,12 @@ import {packGlb} from '../../../src/game/pack-glb.mjs';
 const tool=process.argv[2]||'bob';
 const bin=tool==='bob'?process.env.BOB||'bob':tool==='sculta'?process.env.SCULTA||'sculta':null;
 if(!bin)throw Error('Pilih bob atau sculta');
+const id=process.argv[3]||'reading';
+const labels={reading:'Sudut baca',bedroom:'Kamar tidur',kitchen:'Dapur',bath:'Kamar mandi',sakura:'Taman sakura'};
+if(!Object.hasOwn(labels,id))throw Error('Lokasi tidak dikenal');
 const dir=await mkdtemp(join(tmpdir(),'mimi-room-'));
-const dest=fileURLToPath(new URL('../../../public/mimi-reading.glb',import.meta.url));
-const source=fileURLToPath(new URL('./reading.pipe',import.meta.url));
+const dest=fileURLToPath(new URL(`../../../public/mimi-${id}.glb`,import.meta.url));
+const source=fileURLToPath(new URL(`./${id}.pipe`,import.meta.url));
 const raw=join(dir,'room.glb');
 try {
   const report=JSON.parse(execFileSync(bin,['eval','--scene','--json','--out',raw,source],{encoding:'utf8',timeout:60000}));
@@ -45,27 +48,29 @@ try {
     const tint=node.material.color.clone();
     if(tool==='sculta')tint.convertLinearToSRGB();
     const color=tint.getHex();
-    if(!colors.has(color))colors.set(color,[]);
-    colors.get(color).push(g);
+    const key=(node.name.startsWith('tub_')?'tub_':'palette_')+color.toString(16);
+    if(!colors.has(key))colors.set(key,[]);
+    colors.get(key).push(g);
     count++;
     triangles+=g.index.count/3;
   });
-  if(count!==names.size || triangles>20000 || colors.size>20)throw Error('Periksa jumlah bagian, segitiga dan warna');
+  if(count!==names.size || triangles>20000 || colors.size>24)throw Error('Periksa jumlah bagian, segitiga dan warna');
   const room=new Group();
-  room.name='Sudut baca';
-  for(const [color,parts] of colors){
+  room.name=labels[id];
+  for(const [key,parts] of colors){
+    const color=parseInt(key.split('_')[1],16);
     const mesh=new Mesh(mergeGeometries(parts),new MeshStandardMaterial({color}));
-    mesh.name='palette_'+color.toString(16);
+    mesh.name=key;
     room.add(mesh);
   }
   globalThis.FileReader??=class {
     async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend()}
   };
   const packed=await packGlb(await new GLTFExporter().parseAsync(room,{binary:true}));
-  if(packed.length>192*1024)throw Error('GLB melebihi 192 KiB');
+  if(packed.length>240*1024)throw Error('GLB melebihi 240 KiB');
   await writeFile(dest+'.tmp',packed);
   await rename(dest+'.tmp',dest);
-  console.log({tool,count,triangles,meshes:colors.size,raw:data.length,packed:packed.length});
+  console.log({id,tool,count,triangles,meshes:colors.size,raw:data.length,packed:packed.length});
 }finally{
   await rm(dir,{recursive:true,force:true});
 }

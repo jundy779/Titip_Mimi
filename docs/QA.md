@@ -666,3 +666,11 @@ Build Astro dan 75 tes web lulus. Chromium lokal dengan WebGL SwiftShader 390 ×
 - Di **Main**, pilih **Terjang** lalu segera pilih **Makan** atau **Mandi** saat kaki Mimi terangkat. Ulangi sesudah benang tertangkap. Pastikan Mimi menyelesaikan lintasannya, menekuk kaki dan kembali tegak. Mengganti menu dua kali tidak boleh mengulangi hadiah.
 - Pada **Jelajah**, ketuk lantai di depan dan di belakang Mimi. Ubah tujuan di tengah jalan. Fokuskan kanvas lalu uji keempat panah. Tekan **Ajak berkeliling** tiga kali, setiap kali setelah tiba. Periksa reaksi di mawar, kupu-kupu dekat lentera, dan karpet. Elus Mimi untuk menghentikan perjalanan. Saat kembali ke **Main** dari tepi teras, langsung lempar benang dan periksa posisi awal.
 - Setelah `npm run build`, jalankan `npm run test:game`. Pengujian peramban memeriksa pendaratan lintas menu, tur, panah dan ketukan layar di WebGPU dan WebGL2. Menu Jelajah hanya tersedia dalam mode 3D.
+
+### Rumah Mimi
+
+- Jalankan `node --test tests/mimi-house.test.mjs` untuk memeriksa aset, urutan tur dan pembatalan lompatan pada 30, 60 dan 120 langkah simulasi per detik. Ulangi `npm run test:game` setelah build.
+- Buka **Jelajah**, pilih **Kamar tidur**, lalu ketuk menara dan kasur bergantian. Coba juga tombol di bawah petunjuk. Pindah ke dapur saat Mimi berada di udara. Periksa kedua pijakan, pendaratan dan kamera.
+- Pilih **Suapi Mimi** dari dapur dan **Mandikan Mimi** dari kamar mandi. Periksa bahwa suapan atau busa yang sudah hilang tetap tercatat saat model terlambat dimuat. Putuskan akses ke salah satu GLB dan coba lagi setelah tersambung.
+- Di **Taman sakura**, ketuk lantai, ikuti kupu-kupu dan arahkan Mimi ke jembatan. Biarkan Mimi di lantai tanpa masukan selama sekitar 21 detik. Tur spontan menunggu sampai aktivitas selesai dan tidak aktif saat opsi kurangi gerakan menyala.
+- Bandingkan waktu buka dan kinerja di Chromium dengan `node tests/browser/mimi-rooms.mjs`. Di perangkat fisik, buka **Uji kelancaran animasi**, lalu **Mulai pengukuran**. Gerakkan Mimi selama 15 detik tanpa menyembunyikan tab. Catat model perangkat, mode hemat daya, peramban atau WebView, renderer, FPS dan persentil ke-95 durasi frame. Angka ini mengukur interval callback animasi yang terlihat, bukan waktu GPU murni.

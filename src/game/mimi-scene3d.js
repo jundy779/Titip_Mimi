@@ -245,50 +245,72 @@ export async function makeScene(canvas) {
     scene.add(mesh);
     return mesh;
   }
-  let gardenView,readingView,loadingReading,windowLight;
-  async function loadReading(){
-    if(readingView)return;
-    if(loadingReading)return loadingReading;
+  let gardenView,windowLight,tub;
+  const rooms=new Map(),loading=new Map();
+  const patches={
+    reading:[[-2.57,-2.62,3.32,1.74],[2.51,-2.54,4.2,2.3],[-4.38,-2.57,1.32,1],[4.38,-2.57,1.32,1]],
+    bedroom:[[-1.67,-1.93,3.62,2.9],[1.82,-2.15,3.53,2.22]],
+    kitchen:[[-3.06,-2.3,2.1,2.2],[0,-2.72,4.6,1.9],[2.71,-1.79,3.6,3.21]],
+    bath:[[-3,-2.56,2.2,2.1],[3,-2.56,2.2,2.1]],
+    sakura:[[-3.3,-2.35,4.95,3.14],[3.52,-2.35,4.8,3.14],[0,-2.19,4.5,2.41]]
+  };
+  async function loadRoom(id,title){
+    if(rooms.has(id))return;
+    if(loading.has(id))return loading.get(id);
     const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),8000);
-    loadingReading=(async()=>{
-      const res=await fetch('./mimi-reading.glb?v=baca1',{signal:controller.signal});
+    const timer=setTimeout(()=>controller.abort(),12000);
+    const task=(async()=>{
+      const res=await fetch(`./mimi-${id}.glb?v=rumah1`,{signal:controller.signal});
       if(!res.ok)throw Error('HTTP '+res.status);
       const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
       const {scene:room}=await loader.parseAsync(await res.arrayBuffer(),'');
-      if(!room.getObjectByName('Sudut_baca') || !room.getObjectByProperty('isMesh',true))
-        throw Error('Model sudut baca tidak lengkap');
-      room.name='Sudut baca';
+      if(!room.getObjectByName(title.replaceAll(' ','_')) || !room.getObjectByProperty('isMesh',true))
+        throw Error('Model tidak lengkap');
+      room.name=title;
       room.visible=false;
+      const movable=[];
       room.traverse(o=>{
         if(!o.isMesh)return;
         const old=o.material;
         o.material=toon(old.color,{rim:.065});
         o.castShadow=true;
         old.dispose();
+        if(o.name.startsWith('tub_'))movable.push(o);
       });
-      for(const [x,z,w,d] of [[-2.57,-2.62,3.32,1.74],[2.51,-2.54,4.2,2.3],[-4.38,-2.57,1.32,1],[4.38,-2.57,1.32,1],[0,-3.29,20,1.32]]){
+      if(id==='bath'){
+        if(!movable.length)throw Error('Bak mandi tidak ditemukan');
+        tub=new THREE.Group();
+        room.add(tub);
+        for(const mesh of movable)tub.attach(mesh);
+        const patch=shadow(3.9,2.31);
+        patch.position.set(0,.101,-2.157);
+        tub.add(patch);
+      }
+      for(const [x,z,w,d] of [...patches[id],[0,-3.29,20,1.32]]){
         const patch=shadow(w,d);
         patch.position.set(x,.101,z);
         patch.material.opacity=.52;
         room.add(patch);
       }
-      // Kisi jendela tampak pada cahaya yang jatuh ke lantai.
-      const light=canvasTexture(256,(g,n)=>{
-        g.fillStyle='#fff2bc';
-        g.beginPath();g.arc(n/2,n/2,121,0,Math.PI*2);g.fill();
-        for(const x of [45,207])g.clearRect(x,0,5,n);
-        for(const y of [74,178])g.clearRect(0,y,n,5);
-      });
-      windowLight=new THREE.Mesh(new THREE.PlaneGeometry(3.62,4.65),
-        new THREE.MeshBasicMaterial({map:light,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-      windowLight.rotation.set(-Math.PI/2,0,-.27);
-      windowLight.position.set(.52,.096,-.33);
-      room.add(windowLight);
-      readingView=room;
+      if((id==='reading'||id==='bedroom')&&!windowLight){
+        // Kisi jendela tampak pada cahaya yang jatuh ke lantai.
+        const light=canvasTexture(256,(g,n)=>{
+          g.fillStyle='#fff2bc';
+          g.beginPath();g.arc(n/2,n/2,121,0,Math.PI*2);g.fill();
+          for(const x of [45,207])g.clearRect(x,0,5,n);
+          for(const y of [74,178])g.clearRect(0,y,n,5);
+        });
+        windowLight=new THREE.Mesh(new THREE.PlaneGeometry(3.62,4.65),
+          new THREE.MeshBasicMaterial({map:light,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+        windowLight.rotation.set(-Math.PI/2,0,-.27);
+        windowLight.position.set(.52,.096,-.33);
+      }
+      if(id==='reading'||id==='bedroom')room.add(windowLight.clone());
+      rooms.set(id,room);
       scene.add(room);
     })();
-    try{await loadingReading}finally{clearTimeout(timer);loadingReading=null}
+    loading.set(id,task);
+    try{await task}finally{clearTimeout(timer);loading.delete(id)}
   }
   const sunset=shadow(2.31,1.32);
   const underBody = shadow(1.95,1.42), underFeet = [shadow(.6,.65),shadow(.6,.65)];
@@ -956,24 +978,28 @@ export async function makeScene(canvas) {
     camera.position.set(sway.x, 1.82 + sway.y, 6.6);
     const m = motion(dt,s,still);
     const exploring=s.mode==='garden';
-    if(exploring && !gardenView)gardenView=terrace(scene,toon,canvasTexture,shade);
+    const id=s.location??'terrace';
+    const outdoors=id==='terrace'||id==='sakura';
+    const inRoom=exploring||rooms.has(id);
+    if(inRoom && !gardenView)gardenView=terrace(scene,toon,canvasTexture,shade);
     gardenView?.(s,t,still);
-    const reading=exploring && s.reading;
-    if(readingView){
-      readingView.visible=!!reading;
-      windowLight.material.opacity=.035+.12*lightWarmth;
-    }
-    petals.visible=!reading;
-    if(exploring && !reading && s.habit==='look'){
+    for(const [key,room] of rooms)room.visible=key===id;
+    if(windowLight)windowLight.material.opacity=.035+.12*lightWarmth;
+    const washing=id==='bath'&&s.mode==='wash';
+    if(tub)tub.position.set(washing?s.bathX:0,0,washing?2.157:0);
+    petals.visible=outdoors;
+    if(exploring && outdoors && s.habit==='look'){
       s.lookX=.64+.27*Math.sin(still?0:t*2);
       s.lookY=.78+.15*Math.sin(still?0:t*3);
     }
-    const wide=still?Number(exploring):zoomOut(Number(exploring),10,dt);
-    const roomFocus=(still?Number(!!reading):indoor(Number(!!reading),8,dt))*THREE.MathUtils.smoothstep(aspect,.85,1.3);
+    const targetWidth=exploring?1:inRoom?.41:0;
+    const wide=still?targetWidth:zoomOut(targetWidth,10,dt);
+    const roomFocus=(still?Number(!outdoors):indoor(Number(!outdoors),8,dt))*THREE.MathUtils.smoothstep(aspect,.85,1.3);
+    const platform=s.platform||0;
     const depth=s.catZ||0;
-    camera.position.y+=wide*3.57;
+    camera.position.y+=wide*3.57+.77*platform;
     camera.position.z+=wide*(Math.max(2.26,4.3-1.55*aspect))+.44*depth+.45*roomFocus;
-    const jumping=s.bound>.01||s.lift>.01;
+    const jumping=s.arc>.01||s.bound>.01||s.lift>.01;
     if((wasJumping&&!jumping)||(s.impact>.44&&!landed&&!wasJumping))voice?.land();
     else if(m.gait>.5&&!jumping&&Math.floor(m.phase*2)!==Math.floor(lastPhase*2))voice?.step(m.run);
     wasJumping=jumping;
@@ -983,7 +1009,7 @@ export async function makeScene(canvas) {
     camera.position.x += follow*(1-.36*wide);
     lookTarget.x=follow*(1-.36*wide);
     lookTarget.z=.2+depth*.49-.39*wide;
-    lookTarget.y=1.15-.34*wide+.32*roomFocus+trackY(-.21*m.down-.06*m.stand+.21*m.seat,10,dt);
+    lookTarget.y=1.15+.75*platform-.34*wide+.32*roomFocus+trackY(-.21*m.down-.06*m.stand+.21*m.seat,10,dt);
     camera.lookAt(lookTarget);
     if (bgTex) {
       const rx = bgTex.repeat.x;
@@ -1007,8 +1033,9 @@ export async function makeScene(canvas) {
     const step = Math.sin(m.phase*2*Math.PI)*gait;
     const breath = m.breath;
     const compress = m.crouch;
-    const height=.424*m.seat;
-    const jump=(s.bound||0)*.51;
+    const height=.424*m.seat+platform+(washing?.14:0);
+    const jump=(s.bound||0)*.51+(s.arc||0);
+    const reachAmount=(s.reach||0)+(s.arc||0)*.74;
     seat.visible=m.seat>.01;
     seat.position.y=.1;
     seat.scale.y=Math.max(.01,m.seat);
@@ -1086,9 +1113,9 @@ export async function makeScene(canvas) {
         rearX,hip,rearZ,stand*(1-leap));
       shadowAt(rearShade[i],hindX,hindY,hindZ);
       const raise = Math.max(s.cover || 0, side === 1 ? (s.wave || 0) : 0);
-      const pawY = .114 + pivotFront + raise * 1.3 + front.lift*gait + (s.reach || 0)*.235;
-      const pawX = side * (.191 + (s.reach || 0) * .06 + (side === 1 ? .446 * (s.wave || 0) : 0));
-      const pawZ = .497 + front.forward*gait + (s.bound||0)*.43 + (s.reach || 0)*.65 + raise * .22;
+      const pawY = .114 + pivotFront + raise * 1.3 + front.lift*gait + reachAmount*.235;
+      const pawX = side * (.191 + reachAmount * .06 + (side === 1 ? .446 * (s.wave || 0) : 0));
+      const pawZ = .497 + front.forward*gait + (s.bound||0)*.43 + reachAmount*.65 + raise * .22;
       let px = pawX, py = pawY, pz = pawZ;
       px = lerp(px,side*.211,down);
       py = lerp(py,.116-.205*roll,down);
@@ -1241,7 +1268,7 @@ export async function makeScene(canvas) {
     }
 
     // Kelopak berguguran, kilau, dan berkas cahaya bernapas.
-    if (petalCount) {
+    if (petalCount && petals.visible) {
       const {matrix:m,position:p,rotation:e,scale:sc,quaternion:q}=petalTransform;
       for (const seed of petalSeeds) {
         seed.y -= seed.v * dt;
@@ -1297,8 +1324,16 @@ export async function makeScene(canvas) {
   const deck=new THREE.Plane(new THREE.Vector3(0,1,0),-.1);
   function destination(event){
     world(event);
+    const bedroom=rooms.get('bedroom');
+    if(bedroom?.visible){
+      const p=raycaster.intersectObject(bedroom,true)[0]?.point;
+      if(p&&p.y>.17&&p.z>-3.1){
+        if(p.x>.23&&p.x<3.32)return {visit:0};
+        if(p.x<-.25&&p.x>-3.21)return {visit:1};
+      }
+    }
     if(!raycaster.ray.intersectPlane(deck,hit))return null;
     return {x:hit.x,z:hit.z};
   }
-  return { render, loadReading, world, destination, touchAt, boop: () => expression.boop(clock) };
+  return { render, loadRoom, world, destination, touchAt, boop: () => expression.boop(clock) };
 }
