@@ -26,7 +26,8 @@ export async function nativeScene(canvas,fail) {
   const layout=gpu.createPipelineLayout({bindGroupLayouts:[frameLayout,materialLayout]});
   const pipelines=new Map(), samples=4;
   function pipeline(cullMode,transparent,add,lines) {
-    const key=[cullMode,transparent,add,lines].join();
+    const key=(cullMode==='none'?0:cullMode==='front'?1:2) |
+      (transparent?4:0) | (add?8:0) | (lines?16:0);
     if(pipelines.has(key))return pipelines.get(key);
     const blend=transparent?{
       color:{srcFactor:'src-alpha',dstFactor:add?'one':'one-minus-src-alpha'},
@@ -99,7 +100,7 @@ export async function nativeScene(canvas,fail) {
   const sky=new Mesh(new PlaneGeometry(2,2),new MeshBasicMaterial());
   const quad=new PlaneGeometry(1,1);
   const local=new Matrix4(), matrix=new Matrix4(), tmp=mat4.create();
-  const draws=[],rigs=new Map();
+  const draws=[],commands=new WeakMap(),rigs=new Map();
   let offset=0,joint=0,depth,color,ratio=1;
   function draw(node,camera) {
     const m=node.material;
@@ -136,20 +137,38 @@ export async function nativeScene(canvas,fail) {
         matrix.multiply(local);
         local.makeScale(size,node.isPoints?size:node.scale.y,1);
         matrix.multiply(local);
-        if(node.isPoints)matrix.setPosition(...node.geometry.attributes.position.array.subarray(i*3,i*3+3));
+        if(node.isPoints){
+          const a=node.geometry.attributes.position.array;
+          matrix.setPosition(a[i*3],a[i*3+1],a[i*3+2]);
+        }
         else matrix.copyPosition(node.matrixWorld);
       }
       items.set(matrix.elements,k);
       mat4.invert(tmp,matrix.elements);
       mat4.transpose(tmp,tmp);
       items.set(tmp,k+16);
-      items.set([m.color.r,m.color.g,m.color.b,m.opacity*(node.isPoints ? .28 : 1),base,node.morphTargetInfluences?.[0]||0,
-        m.userData.outline||0,bg?2:m.isMeshToonMaterial?1:0],k+32);
-      if(bg)items.set([m.map.repeat.x,m.map.repeat.y,m.map.offset.x,m.map.offset.y],k+40);
-      else items.set([1,1,0,0],k+40);
+      m.color.toArray(items,k+32);
+      items[k+35]=m.opacity*(node.isPoints ? .28 : 1);
+      items[k+36]=base;
+      items[k+37]=node.morphTargetInfluences?.[0]||0;
+      items[k+38]=m.userData.outline||0;
+      items[k+39]=bg?2:m.isMeshToonMaterial?1:0;
+      items[k+40]=bg?m.map.repeat.x:1;
+      items[k+41]=bg?m.map.repeat.y:1;
+      items[k+42]=bg?m.map.offset.x:0;
+      items[k+43]=bg?m.map.offset.y:0;
     }
-    draws.push({geo,first,count,order:bg?-1:m.transparent?1+(node.renderOrder||0):0,
-      paint:texture(m.map),program:pipeline(cull,m.transparent,m.blending===AdditiveBlending,!!node.isLineSegments)});
+    // Daur ulang deskripsi gambar per objek agar tidak membuat ratusan
+    // objek sementara setiap frame. Perbarui material dan urutan dinamis.
+    let command=commands.get(node);
+    if(!command){command={};commands.set(node,command);}
+    command.geo=geo;
+    command.first=first;
+    command.count=count;
+    command.order=bg?-1:m.transparent?1+(node.renderOrder||0):0;
+    command.paint=texture(m.map);
+    command.program=pipeline(cull,m.transparent,m.blending===AdditiveBlending,!!node.isLineSegments);
+    draws.push(command);
   }
   function render(scene,camera,sun) {
     scene.updateMatrixWorld();
@@ -159,8 +178,9 @@ export async function nativeScene(canvas,fail) {
     scene.traverseVisible(o=>draw(o,camera));
     mat4.multiply(tmp,camera.projectionMatrix.elements,camera.matrixWorldInverse.elements);
     frame.set(tmp);
-    frame.set(camera.position.toArray(),16);
-    frame.set([...sun.color.toArray(),sun.intensity],20);
+    camera.position.toArray(frame,16);
+    sun.color.toArray(frame,20);
+    frame[23]=sun.intensity;
     gpu.queue.writeBuffer(globals,0,frame);
     gpu.queue.writeBuffer(objects,0,items,0,offset*stride);
     if(joint)gpu.queue.writeBuffer(bones,0,palette,0,joint*16);
@@ -172,9 +192,10 @@ export async function nativeScene(canvas,fail) {
     });
     pass.setBindGroup(0,sceneGroup);
     draws.sort((a,b)=>a.order-b.order);
+    let boundProgram, boundPaint;
     for(const {geo,first,count,paint,program} of draws){
-      pass.setPipeline(program);
-      pass.setBindGroup(1,paint);
+      if(program!==boundProgram){pass.setPipeline(program);boundProgram=program;}
+      if(paint!==boundPaint){pass.setBindGroup(1,paint);boundPaint=paint;}
       pass.setVertexBuffer(0,geo.vb);
       pass.setIndexBuffer(geo.ib,'uint32');
       pass.drawIndexed(geo.count,count,0,0,first);

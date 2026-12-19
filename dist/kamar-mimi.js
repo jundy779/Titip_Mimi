@@ -1,9 +1,9 @@
-import {careMotion} from './mimi-care.js?v=studio3';
+import {careMotion} from './mimi-care.js?v=motion4';
 import {connectRoom} from './mimi-progress.js';
-import {makeScene} from './mimi-scene.js?v=studio3';
-import {yarnGame} from './mimi-yarn.js?v=studio3';
-import {createLife,idleLines,moods} from './mimi-life.js?v=studio3';
-import {makeVoice} from './mimi-sound.js?v=studio3';
+import {makeScene} from './mimi-scene.js?v=motion4';
+import {yarnGame} from './mimi-yarn.js?v=motion4';
+import {createLife,idleLines,moods} from './mimi-life.js?v=motion4';
+import {makeVoice} from './mimi-sound.js?v=motion4';
 const el=id=>document.getElementById(id),canvas=document.querySelector('canvas');
 let room;
 try { room=await connectRoom(); }
@@ -95,16 +95,16 @@ function select(mode){
  moves.hidden=!scene||mode!=='play';
  moves.open=false;
  gestureState('idle');yarn.reset();activePointer=null;
- Object.assign(s,{mode,catX:0,face:0,progress:0,drag:null,running:false,biting:false,foam:new Set([0,1,2,3,4,5])});
+ Object.assign(s,{mode,face:0,progress:0,drag:null,running:false,biting:false,foam:new Set([0,1,2,3,4,5])});
  s.contact=null;lastRub=null;strokeStart=null;petEnd=0;care.reset();s.care=null;
  const [hint,act,words]=modes[mode];el('hint').textContent=hint;el('action').textContent=act;el('action').hidden=false;el('action').disabled=false;say(words);options([]);
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
  if(mode==='chat')talk();
  if(mode==='wash'&&pet.washed&&Date.now()-pet.washed<3600000)say('Bulu Mimi masih wangi. Mau main busa lagi?');
- if(mode==='feed'&&!s.reduced&&scene){
-   s.catX=-.58;
-   life.force('supper');
- }
+ // Pindah menu dari posisi terakhir tanpa memindahkan Mimi seketika.
+ if(reduced.matches||!scene)s.catX=0;
+ else if(mode==='feed')life.force('supper');
+ else if(Math.abs(s.catX)>.02)life.force('center');
  if(mode==='feed'&&full())say('Perut Mimi masih kenyang. Main benang, yuk?');
 }
 function full(){return Date.now()-pet.lastMeal<1800000&&pet.bites>=3}

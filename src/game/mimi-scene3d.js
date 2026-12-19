@@ -6,7 +6,7 @@ import {posture, stride} from './mimi-posture.mjs';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { kitten, reach } from './kitten.mjs';
-import { expressions, contact } from './mimi-expression.mjs';
+import { expressions, contact, spring } from './mimi-expression.mjs';
 // Kamar Mimi 3D · gaya anime cel-shaded (toon + outline + rim light + bloom).
 // Kontrak sama dengan versi lama: await makeScene(canvas) -> {render(t, s), world(event, z)}.
 // Satuan ruang: x kanan, y atas (lantai ~0.1, kepala Mimi ~1.45), z ke arah pemain.
@@ -294,7 +294,8 @@ export async function makeScene(canvas) {
   cat.add(tail);
   const rig=articulate(body,tail);
   const tailCurve = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, () => new THREE.Vector3()));
-  function updateTail(phase, gait, curl, flat, hip, flick, tuck) {
+  tailCurve.arcLengthDivisions=64;
+  function updateTail(phase, gait, curl, flat, hip, flick, tuck, trail) {
     for (let i = 0; i < 9; i++) {
       const f = i / 8, swing = Math.sin(phase - f * 1.6) * (1 + gait * .4) * (1 - curl * .8);
       const ux = -.189 - .97*Math.sin(f*2.37) + .15*f*swing;
@@ -306,7 +307,7 @@ export async function makeScene(canvas) {
       const cy = .17 + .09*(1-f)**3 + .025 * Math.sin(f * 3);
       const cz = -.59 + .655*(1-Math.cos(a)) + .05 * swing;
       const tip = f*f;
-      const x = lerp(ux, -.064 + f*.28*swing, flat)+flick*tip;
+      const x = lerp(ux, -.064 + f*.28*swing, flat)+flick*tip+.52*trail*tip;
       const y = lerp(uy, hip+.067 + (1.02-.48*gait)*Math.sin(f*1.88) + tip*.206*swing + .15*Math.sin(f*5.9)*f, flat);
       const z = lerp(uz, -.63 - f*(1.31+.13*gait) + tip*.23 + .18*Math.sin(f*6.28)*f + f**7*.31*(1-gait*.75), flat);
       tailCurve.points[i].set(lerp(x,cx-.084,curl),lerp(y,cy,curl),lerp(z,cz,curl));
@@ -750,7 +751,7 @@ export async function makeScene(canvas) {
 
   // ---------- Pascaproses: bloom lembut, gradasi warna, vinyet ----------
   function effects() {
-    const target = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 });
+    const target = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: coarse ? 0 : 4 });
     composer = new EffectComposer(renderer, target);
     composer.addPass(new RenderPass(scene, camera));
     bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .22, .5, .93);
@@ -833,19 +834,30 @@ export async function makeScene(canvas) {
       bgTex.offset.set((1 - rx * .94) / 2, (1 - ry * .94) / 2 - .02);
     }
   }
-  let frames = 0, slowSince = 0, clock = 0;
+  let elapsed=0, frames=0, clock=0;
   function adapt(dt) {
-    if (dt > .034) { frames++; if (!slowSince) slowSince = clock; } else if (frames > 0) frames--;
-    if (frames > 90 && quality > 1) {
-      quality = Math.max(1, quality - .5);
-      if (!gpu && quality <= 1) { bloom.enabled = false; sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; }
-      frames = 0; lastSize = '';
+    // Nilai jendela waktu alih-alih menunggu 90 frame lambat berturut-turut.
+    if(dt<=0 || quality<=1)return;
+    elapsed+=dt; frames++;
+    if(elapsed<1.2)return;
+    if(frames/elapsed<43){
+      quality=Math.max(1,Math.min(quality,devicePixelRatio||1)-.5);
+      if(!gpu){
+        bloom.enabled=false;
+        if(sun.shadow.mapSize.x>1024){
+          sun.shadow.mapSize.set(1024,1024);
+          sun.shadow.map?.dispose(); sun.shadow.map=null;
+        }
+      }
     }
+    elapsed=frames=0;
   }
 
   // ---------- Animasi per frame ----------
 
   const motion = posture();
+  const trackX=spring(), trackY=spring(), turnTail=spring();
+  const petalTransform = new THREE.Object3D();
   let prev = { petted: false, motion: 'rest', biting: false, highfive: false, reveal: false };
   // Warna cahaya mengikuti waktu lokal, termasuk setelah kembali dari latar belakang.
   let lightMinute = -1;
@@ -888,10 +900,10 @@ export async function makeScene(canvas) {
     wasJumping=jumping;
     landed=s.impact>.44;
     lastPhase=m.phase;
-    const follow = s.catX*.8;
+    const follow = still ? s.catX*.8 : s.catX*.52+trackX(s.catX*.26,13,dt);
     camera.position.x += follow;
     lookTarget.x=follow;
-    lookTarget.y=1.15 - .21*m.down - .06*m.stand + .21*m.seat;
+    lookTarget.y=1.15+trackY(-.21*m.down-.06*m.stand+.21*m.seat,10,dt);
     camera.lookAt(lookTarget);
     if (bgTex) {
       const rx = bgTex.repeat.x;
@@ -911,7 +923,7 @@ export async function makeScene(canvas) {
     }
     const {flat,stand,down,loaf,side:lying,roll,leap,curl,stalk,sniff,scratch,gait} = m;
     const step = Math.sin(m.phase*2*Math.PI)*gait;
-    const breath = Math.sin(t * (2.35 - 1.2 * sleepW)) * (.019 + .018 * sleepW);
+    const breath = m.breath;
     const compress = m.crouch;
     const height=.424*m.seat;
     const jump=(s.bound||0)*.51;
@@ -931,22 +943,27 @@ export async function makeScene(canvas) {
     underBody.material.opacity = (.42+.12*down) * grounded;
     const recline = 1.37*lying + 2.49*roll;
     const centre = .64 + .217*stand - .19*down + m.bob - compress - .15*sniff - .06*stretchW;
-    const hip = .34 + .475*stand + .042*down - compress*.67 + m.bob + .175*stretchW;
+    const hip = .34 + .475*m.loft + .042*down - compress*.67 + m.pelvis + .175*stretchW;
     const shoulderY=.889+.022*stand-.48*down-.31*stretchW-.25*sniff-compress+m.bob;
     const shoulderZ=.224+.24*flat;
     const tilt=1.31*flat + .2*down + .48*stretchW + .18*sniff;
-    const swayBody=-(pose.hx*.02+step*.039) - pose.pet*.05 + pose.shift*.045;
+    const swayBody=-(pose.hx*.02+step*.037+.085*m.bank) - pose.pet*.05 + pose.shift*.045;
     bodyPivot.rotation.z = swayBody + recline + .092*bodyShake - .047*rub;
     bodyPivot.position.set(.45*Math.sin(recline),.45*(1-Math.cos(recline)),0);
-    body.position.set(0,centre,-.06-.056*flat);
+    body.position.set(.029*m.spine,centre+.22*(m.pelvis-m.bob),-.06-.056*flat);
+    body.rotation.y=.041*m.spine+.065*m.bank;
     body.rotation.x=tilt;
     body.scale.set(1-.133*stand+.075*down,1+.085*stand+.08*leap-.11*curl-.075*stalk,1-.16*flat+breath*.4-.12*down);
-    rig.spine(.22*curl+step*.045,.054*gait*Math.sin(4*Math.PI*m.phase)+.09*stalk+.075*stretchW,step*.072+.27*m.lead);
+    rig.spine(.22*curl+m.spine*.051+.092*m.bank,
+      (.032+.054*m.run)*gait*Math.sin(4*Math.PI*m.phase-.65)+.09*stalk+.075*stretchW,
+      step*.093+.29*m.lead);
     chest.position.set(.055*curl+step*.015,.026*flat,.012-.063*flat);
-    chest.scale.set(1-.16*flat,1-.27*flat,1-.21*flat);
+    chest.scale.set(1-.16*flat+breath*.68,1-.27*flat+breath*.55,1-.21*flat+breath*.91);
     body.boundingSphere=null;
-    const walking=stand>.86 && gait>.45 && down<.08 && !leap && scratch<.01 &&
-      stretchW<.01 && Math.abs(m.lead)<.11 && m.seat<.01 && !(s.hop>0);
+    const walking=stand>.75 && gait>.1 && down<.08 && !leap && scratch<.01 &&
+      stretchW<.01 && m.seat<.01 && !(s.hop>0);
+    const support=walking ? THREE.MathUtils.smoothstep(gait,.1,.81)*
+      (1-THREE.MathUtils.smoothstep(Math.abs(m.bank),.06,.48)) : 0;
     if(walking) {
       bodyPivot.updateWorldMatrix(true,false);
       toBody.copy(bodyPivot.matrixWorld).invert();
@@ -959,26 +976,31 @@ export async function makeScene(canvas) {
       const side=i ? 1:-1;
       const front=stride(m.phase,side,false,m.run);
       const back=stride(m.phase,side,true,m.run);
+      // Petakan dua langkah kecil ke sudut putar, bukan ke waktu layar.
+      const turnPhase=(1.23+m.yaw)*Math.PI/1.23;
+      const pivotStep=m.pivot*Math.sin(turnPhase)**2;
+      const inner=Math.max(0,side*Math.sin(turnPhase));
+      const pivotFront=.132*pivotStep*inner, pivotBack=.104*pivotStep*(1-inner);
       const beat = scratch * (side===1 ? 1 : 0);
       const rearZ = -.14-.4*flat;
-      const rearX = side*(.355-.124*stand-.068*down);
+      const rearX = side*(.355-.124*stand-.068*down)-.037*m.spine-.047*m.bank;
       const knee = back.forward*gait;
       haunch[i].position.set(rearX,hip-.067*stand+beat*.13,rearZ+knee*.42+beat*.245);
       haunch[i].rotation.x = -.24*stand+knee-.61*beat;
       haunch[i].scale.set(1-.23*stand,1+.11*stand,1-.17*stand);
       let hindX = rearX+side*.035 +beat*.298;
-      let hindY = .111 + back.lift*gait + .145*leap + beat*(1.287 + Math.sin(t*21)*.079) + .105*roll;
+      let hindY = .111 + pivotBack + back.lift*gait + .145*leap + beat*(1.287 + Math.sin(t*21)*.079) + .105*roll;
       let hindZ = .18-.739*stand-.32*down+knee-.29*leap+.064*roll+.018*beat;
       feet[i].position.set(hindX,hindY,hindZ);
-      plants[i+2](feet[i].position,bodyPivot.matrixWorld,toBody,back,walking);
+      plants[i+2](feet[i].position,bodyPivot.matrixWorld,toBody,back,support);
       ({x:hindX,y:hindY,z:hindZ}=feet[i].position);
-      feet[i].rotation.x = -.44*leap-.65*beat;
+      feet[i].rotation.x = -.44*leap-.65*beat+back.roll*gait+.98*pivotBack;
       hind[i].visible = flat>.05 || beat>.02;
       if(hind[i].visible) stepHind(hind[i],side,hindX,hindY+.01,hindZ-.042,
         rearX,hip,rearZ,stand*(1-leap));
       shadowAt(rearShade[i],hindX,hindY,hindZ);
       const raise = Math.max(s.cover || 0, side === 1 ? (s.wave || 0) : 0);
-      const pawY = .114 + raise * 1.3 + front.lift*gait + (s.reach || 0)*.235;
+      const pawY = .114 + pivotFront + raise * 1.3 + front.lift*gait + (s.reach || 0)*.235;
       const pawX = side * (.191 + (s.reach || 0) * .06 + (side === 1 ? .446 * (s.wave || 0) : 0));
       const pawZ = .497 + front.forward*gait + (s.bound||0)*.43 + (s.reach || 0)*.65 + raise * .22;
       let px = pawX, py = pawY, pz = pawZ;
@@ -1000,16 +1022,16 @@ export async function makeScene(canvas) {
       pz += swipe * .34;
       paws[i].position.set(px, py, pz);
       plants[i](paws[i].position,bodyPivot.matrixWorld,toBody,front,
-        walking && swipe<.01 && !raise && !s.reach && groomW<.01);
+        swipe<.01 && !raise && !s.reach && groomW<.01 ? support : 0);
       ({x:px,y:py,z:pz}=paws[i].position);
       // Bantalan menghadap lantai saat duduk, terlihat saat tos.
       const showPads = Math.min(1, Math.max(swipe, raise, side === 1 ? groomW : 0));
-      paws[i].rotation.x = 1.51 * (1 - showPads) - lift * .35;
+      paws[i].rotation.x = 1.51 * (1 - showPads) - lift * .35 + front.roll*gait + pivotFront;
       shadowAt(underFeet[i],px,py,pz);
       reach(legs[i],side,px,py+.036,pz-.035,compress,showPads,
-        {x:side*(.231-.039*stand),y:shoulderY+.051*side*step,z:shoulderZ+front.forward*gait*.31});
+        {x:side*(.231-.039*stand),y:shoulderY+.038*side*step+front.lift*gait*.17,z:shoulderZ+front.forward*gait*.44});
     }
-    updateTail(s.tailPhase || t*1.7,gait,down,flat,hip,Math.sin(t*6)*stalk*.31+Math.sin(t*22)*(s.flick||0)*.43,curl);
+    updateTail(s.tailPhase || t*1.7,gait,down,flat,hip,Math.sin(t*6)*stalk*.31+Math.sin(t*22)*(s.flick||0)*.43,curl,turnTail(m.trail,12,dt));
 
     // Kepala: menoleh, mengangguk, miring manja saat dielus.
     const nod = breath - compress - .169*eatLean - .032*chew - .074*rinse;
@@ -1018,15 +1040,15 @@ export async function makeScene(canvas) {
       -.302*curl-.237*lying-.23*roll-.1*leap;
     const sniffBeat=sniff*Math.sin(t*14);
     head.position.set(.08*pose.hx+.085*pose.rub+.12*(s.nuzzle||0)+groomW*.06
-        -.276*curl+.044*lying+.116*scratch+.058*Math.sin(recline)+.053*shake+.068*rub,
-      neck+nod+.085*pose.liftChin-.06*pose.press+.045*pose.pet+lick+m.bob+.025*sniffBeat+askW*Math.abs(Math.sin(t*3))*.03,
+        +.034*m.spine+.065*m.bank-.276*curl+.044*lying+.116*scratch+.058*Math.sin(recline)+.053*shake+.068*rub,
+      neck+nod+.085*pose.liftChin-.06*pose.press+.045*pose.pet+lick+m.chin+.025*sniffBeat+askW*Math.abs(Math.sin(t*3))*.03,
       .183+.092*eatLean+.657*flat-.277*curl-.1*loaf+.066*sniff-pose.boop*.14+pose.rub**2*.06);
     head.rotation.set(
       .212*eatLean-.068*chew-pose.hy*.22-pose.liftChin*.29+pose.press*.15-pose.boop*.16+pose.bite*.1+
-        sleepW*.226+groomW*.3-yawnW*.35+sniff*.72+.046*sniffBeat+.208*stretchW,
+        sleepW*.226+.024*step+.31*(m.bob-m.chin)+groomW*.3-yawnW*.35+sniff*.72+.046*sniffBeat+.208*stretchW,
       .32*shake+.09*rub+pose.hx*.33+m.lead+.28*(s.nuzzle||0)-groomW*.25-.34*m.yaw-1.01*curl+.18*lying+.28*roll,
       .21*shake-.18*rub-(s.nuzzle||0)*.22+pose.pet*.12+pose.lean-pose.rub*.16+Math.sin(t*.9)*.02+
-        .29*curl+1.13*lying+recline*.83*roll-groomW*.15-yawnW*.35-scratch*.47+askW*.28,'YXZ');
+        .29*curl-.071*m.bank-.018*m.spine+1.13*lying+recline*.83*roll-groomW*.15-yawnW*.35-scratch*.47+askW*.28,'YXZ');
     bow.rotation.z = -.25 + pose.bow - Math.max(0, pose.fold) * .25;
     mane.visible = Boolean(s.leo);
     if (mane.visible) mane.rotation.z = Math.sin(t * 1.3) * .04;
@@ -1034,7 +1056,9 @@ export async function makeScene(canvas) {
     ears[0].rotation.z = spread + Math.max(0, -pose.fold) * .38 + pose.left - pose.hx * .08;
     ears[1].rotation.z = -spread - Math.max(0, pose.fold) * .38 - pose.right - pose.hx * .08;
     ears[0].rotation.x = ears[1].rotation.x = -.25*pose.hunt+.29*rinse-.18*bodyShake;
-    bow.rotation.z+=bodyShake*.15;
+    bow.rotation.z+=bodyShake*.15+.083*(m.bank-m.trail)+.042*step;
+    ears[0].rotation.x+=.067*(m.bank-m.trail)+.036*step;
+    ears[1].rotation.x-=.067*(m.bank-m.trail)+.036*step;
 
 
     const blink = (1-.95*rinse-.5*Math.abs(rub)-.22*chew)*(1 - Math.min(1, pose.boop * 1.8)) * pose.lid * (1 - Math.min(1, Math.max(sleepW * 1.4, stretchW * 2, yawnW * 2, pose.pet * 1.3)));
@@ -1125,13 +1149,12 @@ export async function makeScene(canvas) {
 
     // Kelopak berguguran, kilau, dan berkas cahaya bernapas.
     if (petalCount) {
-      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+      const {matrix:m,position:p,rotation:e,scale:sc,quaternion:q}=petalTransform;
       for (const seed of petalSeeds) {
         seed.y -= seed.v * dt;
         if (seed.y < 0) { seed.y = 4.3 + Math.random() * .6; seed.x = (Math.random() - .5) * 7; }
         p.set(seed.x + Math.sin(t * .8 + seed.p) * .35 - (4.3 - seed.y) * .12, seed.y, seed.z);
         e.set(t * 1.3 + seed.p, t * .9 + seed.p * 2, t * .7);
-        q.setFromEuler(e);
         sc.setScalar(seed.s);
         petals.setMatrixAt(seed.i, m.compose(p, q, sc));
       }

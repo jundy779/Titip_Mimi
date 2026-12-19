@@ -653,3 +653,9 @@ Build Astro dan 75 tes web lulus. Chromium lokal dengan WebGL SwiftShader 390 ×
 - Pasang Chromium dengan `npx playwright install chromium` atau arahkan `CHROMIUM_PATH` ke Chromium yang tersedia. Jalankan `npm run test:game` di perangkat dengan WebGPU. Untuk simulasi perangkat lunak di Linux gunakan `MIMI_SWIFTSHADER=1 npm run test:game`.
 - Periksa mode tidur, bangun lewat sentuhan, suapan dan busa. Simulasikan kehilangan perangkat GPU ketika masih ada lima gelembung, lalu pastikan WebGL2 tetap bisa melanjutkan. Ulangi dengan WebGL2 sejak awal dan unduhan GLB diblokir.
 - Di HP fisik, buka Kamar Mimi dari aplikasi dan browser. Periksa respons jari, perpindahan orientasi dan kelancaran ketika aktif kembali. Hasil SwiftShader tidak mengukur FPS atau suhu HP.
+
+### Transisi gerak Mimi
+
+- Jalankan `node --test tests/mimi-posture.test.mjs tests/mimi-ik.test.mjs` untuk memeriksa akselerasi, kecepatan putar, telapak saat menyentuh lantai, napas dan perpindahan pose pada beberapa laju frame.
+- Di Kamar Mimi, buka **Main > Ajak Mimi bergerak**. Pilih Jalan, Lari, Duduk, Menggeliat, Tengkurap dan Tidur melingkar. Periksa pengereman di dua ujung, jeda antara arah pandang dan arah badan, serta posisi wajah di tepi layar. Saat berlari, beralihlah ke makan lalu mandi untuk melihat apakah Mimi berjalan dari posisi sebelumnya.
+- Jalankan juga dengan `?renderer=webgl` dan dengan opsi kurangi gerakan. Rekaman dengan waktu simulasi tetap membantu membandingkan animasi, tetapi tidak mengukur kemampuan GPU pada perangkat fisik.

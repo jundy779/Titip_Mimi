@@ -114,3 +114,83 @@ test('mengikuti kursor berhenti saat makan dan tidak mengganggu tidur',()=>{
   life.follow(-.9);
   assert.equal(life.habit,'sleep');
 });
+
+test('lari mengerem sebelum dua putaran dan tiba di tujuan pada 30, 60 dan 120 fps',()=>{
+  for(const fps of [30,60,120]){
+    const life=createLife(null,daytime,()=>.8), s=state(), frame=posture();
+    let x=0,velocity=0,peak=0,yaw=0,turns=0,last=1,banked=false;
+    life.force('dash',.95);
+    for(let i=0;i<4*fps;i++){
+      life.update(1/fps,s,daytime);
+      const m=frame(1/fps,s);
+      const v=(s.catX-x)*fps;
+      assert.ok(Math.abs(v-velocity)*fps<17,'akselerasi saat mengerem');
+      assert.ok(Math.abs(m.yaw-yaw)*fps<8.25,'kecepatan putar');
+      if(Math.abs(v)>.03 && Math.sign(v)!==last){
+        assert.ok(Math.abs(velocity)<.15);
+        last=Math.sign(v);turns++;
+      }
+      banked ||= Math.abs(m.bank)>.5 && m.pivot>.5;
+      peak=Math.max(peak,Math.abs(v));
+      velocity=v; x=s.catX; yaw=m.yaw;
+    }
+    assert.equal(turns,2);
+    assert.ok(banked && peak>2.63);
+    assert.equal(x,.95);
+    assert.equal(s.habit,null);
+  }
+});
+
+test('telapak menggulung lalu menapak dengan kecepatan yang kontinu',()=>{
+  for(const run of [0,.5,1]){
+    const at=t=>stride(t,1,false,run);
+    const h=1e-6;
+    for(const t of [.61-.18*run,1]){
+      const before=at(t-h),now=at(t),after=at(t+h);
+      for(const key of ['forward','lift','roll']){
+        const acceleration=(after[key]-2*now[key]+before[key])/(h*h);
+        assert.ok(Math.abs(acceleration)<200,key);
+      }
+    }
+    const swing=at(.77);
+    assert.ok(swing.lift>0 && swing.roll!==0);
+  }
+});
+
+test('kepala mendahului pinggul, napas lanjut saat berganti pose',()=>{
+  const s=state(),frame=posture(),dt=1/60;
+  for(let i=0;i<900;i++)frame(dt,s);
+  s.habit='wander';s.direction=1;
+  const start=frame(dt,s);
+  assert.ok(start.lead>0 && start.loft<start.stand);
+  let prev=start;
+  for(const habit of ['sleep','sit','dash','side',null]){
+    s.habit=habit;
+    for(let i=0;i<66;i++){
+      const m=frame(dt,s);
+      assert.ok(Math.abs(m.breath-prev.breath)<.0022);
+      assert.ok(Math.abs(m.down-prev.down)<.08);
+      assert.ok(Object.values(m).every(Number.isFinite));
+      prev=m;
+    }
+  }
+});
+
+test('berganti mode mendekati tujuan dari posisi terakhir dan bisa dibatalkan',()=>{
+  for(const habit of ['supper','center']){
+    const life=createLife(null,daytime,()=>.5),s={...state(),catX:.93};
+    life.force(habit);
+    life.update(1/60,s,daytime);
+    assert.equal(s.catX,.93);
+    assert.equal(s.direction,-1);
+    for(let i=0;i<30;i++)life.update(1/60,s,daytime);
+    const x=s.catX;
+    assert.ok(x<.93 && x>.09);
+    life.poke(daytime);
+    life.update(1/60,s,daytime);
+    assert.equal(s.catX,x);
+    life.force(habit);
+    for(let i=0;i<100;i++)life.update(1/60,s,daytime);
+    assert.ok(Math.abs(s.catX-(habit==='supper' ? .09 : 0))<1e-6);
+  }
+});
