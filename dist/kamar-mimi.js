@@ -1,9 +1,10 @@
-import {careMotion} from './mimi-care.js?v=motion4';
+import {gardenWalk} from './mimi-garden.js?v=mawar5';
+import {careMotion} from './mimi-care.js?v=mawar5';
 import {connectRoom} from './mimi-progress.js';
-import {makeScene} from './mimi-scene.js?v=motion4';
-import {yarnGame} from './mimi-yarn.js?v=motion4';
-import {createLife,idleLines,moods} from './mimi-life.js?v=motion4';
-import {makeVoice} from './mimi-sound.js?v=motion4';
+import {makeScene} from './mimi-scene.js?v=mawar5';
+import {yarnGame} from './mimi-yarn.js?v=mawar5';
+import {createLife,idleLines,moods} from './mimi-life.js?v=mawar5';
+import {makeVoice} from './mimi-sound.js?v=mawar5';
 const el=id=>document.getElementById(id),canvas=document.querySelector('canvas');
 let room;
 try { room=await connectRoom(); }
@@ -30,6 +31,7 @@ const lines={
  sit:'Mimi duduk manis di sini.',ask:idleLines.ask
 };
 const modes={
+ garden:['Ketuk lantai atau gunakan tombol panah. Coba dekati mawar, lentera, dan karpet.','Ajak berkeliling','Mau ke mana dulu?'],
  feed:['Seret biskuit ikan dari mangkuk ke mulut Mimi.','Suapi Mimi','Mimi mencium aroma ikan…'],
  wash:['Usap gelembung di bulu Mimi sampai bersih.','Usap bulu','Gelembungnya geli, hihi.'],
  chat:['Pilih cerita yang ingin kamu bagi dengan Mimi.','Pilih cerita','Sini, telinga Mimi siap.'],
@@ -59,10 +61,20 @@ function options(items){el('choices').replaceChildren();for(const [label,go] of 
 function talk(){s.talkUntil=clock+.8;options(stories.map(([label,reply,next,end])=>[label,()=>{s.talkUntil=clock+1.35;el('speech').textContent=reply;options([[next,()=>{s.talkUntil=clock+.65;reward(end,'chat');voice.meow('soft');options([]);el('action').hidden=false;el('action').focus()}]]);el('choices').firstChild.focus()}]));el('action').hidden=true}
 const say=words=>el('speech').textContent=words;
 const yarn=yarnGame(s,say,()=>{reward('Kena! Mimi mendekap benangnya ♡','play');voice.meow('happy')});
+const garden=gardenWalk(s,spot=>{
+ if(spot){
+   life.force(spot.habit);
+   say(spot.text);
+ }else say('Mimi sampai. Ke mana lagi?');
+});
+const gardenButton=document.querySelector('[data-mode="garden"]');
+gardenButton.hidden=!scene;
+gardenButton.parentNode.classList.toggle('with-garden',Boolean(scene));
 const care=careMotion();
 let lastRub=null,activePointer=null,strokeStart=null,petEnd=0;
 let gesture='idle',gestureEnd=0,petSide=0;
 function gestureState(next,duration=0){
+ if(next==='reveal'||next==='highfive')hopTime=0;
  gesture=next;gestureEnd=duration?performance.now()+duration:0;
  el('peek').textContent=next==='hide'?'Buka mata!':'Cilukba';
  el('five').textContent=next==='offer'?'Sambut tos!':'Tos Mimi';
@@ -91,6 +103,10 @@ let pet={lastMeal:0,bites:0,washed:0};
 try{const old=JSON.parse(storage?.getItem('mimi-care-v1')||'{}');for(const k of Object.keys(pet))if(Number.isFinite(old[k]))pet[k]=old[k]}catch{}
 function savePet(){try{storage?.setItem('mimi-care-v1',JSON.stringify(pet))}catch{}}
 function select(mode){
+ garden.stop();
+ canvas.setAttribute('aria-label',mode==='garden'?
+   'Teras mawar. Ketuk lantai atau tekan panah untuk mengarahkan Mimi.':
+   'Kamar tiga dimensi Mimi. Gunakan panah kiri atau kanan untuk mengibaskan benang.');
  life.poke();
  moves.hidden=!scene||mode!=='play';
  moves.open=false;
@@ -102,9 +118,9 @@ function select(mode){
  if(mode==='chat')talk();
  if(mode==='wash'&&pet.washed&&Date.now()-pet.washed<3600000)say('Bulu Mimi masih wangi. Mau main busa lagi?');
  // Pindah menu dari posisi terakhir tanpa memindahkan Mimi seketika.
- if(reduced.matches||!scene)s.catX=0;
+ if((reduced.matches||!scene)&&!yarn.landing)s.catX=0;
  else if(mode==='feed')life.force('supper');
- else if(Math.abs(s.catX)>.02)life.force('center');
+ else if(mode!=='garden' && Math.abs(s.catX)>.02)life.force('center');
  if(mode==='feed'&&full())say('Perut Mimi masih kenyang. Main benang, yuk?');
 }
 function full(){return Date.now()-pet.lastMeal<1800000&&pet.bites>=3}
@@ -130,6 +146,7 @@ function washAt(p){
  for(const id of s.foam){const a=id*2.4;if(Math.hypot(p.x-s.catX-Math.cos(a)*.61,p.y-1.3-Math.sin(a)*.39)<.24){rub(id);break}}
 }
 el('action').onclick=()=>{
+ if(s.mode==='garden'){life.poke();gestureState('idle');garden.tour()}
  if(s.mode==='feed')feed();
  if(s.mode==='wash'){if(s.foam.size)rub(s.foam.values().next().value);else select('wash')}
  if(s.mode==='chat'){talk();el('choices').firstChild.focus()}
@@ -160,7 +177,8 @@ canvas.onpointerdown=e=>{
  if(!scene||activePointer!==null)return;
  activePointer=e.pointerId;canvas.setPointerCapture(e.pointerId);
  const head=scene.world(e,.5);
- const onKitten=Math.abs(head.x-s.catX)<.85&&head.y>.24&&head.y<2.22;
+ const gardenTouch=s.mode==='garden'?scene.touchAt(e):null;
+ const onKitten=s.mode==='garden'?!!gardenTouch:Math.abs(head.x-s.catX)<.85&&head.y>.24&&head.y<2.22;
  if(onKitten&&gesture==='offer'){el('five').click();return}
  if(onKitten&&gesture==='hide'){el('peek').click();return}
  if(s.mode==='play'){
@@ -178,7 +196,15 @@ canvas.onpointerdown=e=>{
    const bubble=[...s.foam].some(id=>Math.hypot(p.x-s.catX-Math.cos(id*2.4)*.61,p.y-1.3-Math.sin(id*2.4)*.39)<.26);
    if(bubble){lastRub=p;return}
  }
- const touch=scene.touchAt(e);
+ const touch=gardenTouch??(s.mode==='garden'?null:scene.touchAt(e));
+ if(s.mode==='garden'){
+   if(!touch){
+     const point=scene.destination(e);
+     if(point){gestureState('idle');garden.go(point.x,point.z);say('Mimi ke sana, ya!')}
+     return;
+   }
+   garden.stop();
+ }
  if(touch?.zone==='tail'){
    s.flick=1;voice.chirp();say('Ekor Mimi geli. Elus pipi aja, yuk.');return;
  }
@@ -236,10 +262,18 @@ function finish(e){
 }
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=finish;
 canvas.onkeydown=e=>{
+ if(s.mode==='garden'){
+   const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+   if(dir){
+     e.preventDefault();gestureState('idle');
+     garden.go((s.goal?.x??s.catX)+dir[0]*.68,(s.goal?.z??s.catZ)+dir[1]*.68);
+   }
+   return;
+ }
  if(s.mode!=='play'||!['ArrowLeft','ArrowRight'].includes(e.key))return;
  e.preventDefault();yarn.flick(e.key==='ArrowLeft'?-1:1);
 };
-let lastFrame=null,clock=0;
+let lastFrame=null,clock=0,hopTime=1;
 document.addEventListener('visibilitychange',()=>{lastFrame=null;voice.pause(document.hidden)});
 document.addEventListener('pointerdown',voice.unlock,true);
 document.addEventListener('keydown',voice.unlock,true);
@@ -259,14 +293,16 @@ function tick(now){
  s.cover=(s.cover||0)+((gesture==='hide'?1:0)-(s.cover||0))*followGesture;
  s.wave=(s.wave||0)+((gesture==='offer'||gesture==='highfive'?1:0)-(s.wave||0))*followGesture;
  s.nuzzle=(s.nuzzle||0)+((s.petted?petSide:0)-(s.nuzzle||0))*followGesture;
- s.hop=gesture==='reveal'||gesture==='highfive'?.22*Math.sin(Math.PI*Math.min(1,((gesture==='reveal'?1050:850)-(gestureEnd-now))/450)):0;
- if(s.mode==='play'){
+ hopTime+=dt;
+ s.hop=hopTime<.45?.22*Math.sin(Math.PI*hopTime/.45):0;
+ if(s.mode==='play'||yarn.landing){
    const steps=Math.ceil(dt*120);
    for(let i=0;i<steps;i++)yarn.step(dt/steps,now-(steps-1-i)*dt/steps*1000);
  }
  s.reduced=reduced.matches;
  s.flick=Math.max(0,(s.flick||0)-dt*1.4);
  const lastHabit=s.habit,wasDozing=s.doze;
+ garden.step(dt);
  life.update(dt,s,Date.now());
  if(!wasDozing&&s.doze)say(idleLines.sleep);
  if(life.started && lines[life.started])say(lines[life.started]);
@@ -329,4 +365,4 @@ if(s.birthday)say('Selamat ulang tahun, Iqlima! Mimi pakai surai singa khusus bu
 else if(s.leo)say('Rawr! Musim Leo, Mimi pakai surai singa biar kembaran sama kamu ♡');
 if(life.mood()==='kangen')setTimeout(()=>{react('reveal',1050,life.greeting())},400);
 requestAnimationFrame(tick);
-if(location.search.includes('mimi-debug'))Object.assign(globalThis,{__life:life,__kitten:s});
+if(location.search.includes('mimi-debug'))Object.assign(globalThis,{__life:life,__kitten:s,__garden:garden});

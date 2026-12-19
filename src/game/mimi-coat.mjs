@@ -48,10 +48,14 @@ export function paintCoat(g, n, kind) {
   // Sapuan pendek searah pertumbuhan bulu.
   let seed=192;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  for(let i=0;i<3400;i++){
-    const x=rand()*512,y=rand()*512,dx=(x-256)*.038;
-    g.strokeStyle=i%3?'#fff4d62b':'#aa552819';
-    g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+dx*.6,y+6,x+dx,y+8+rand()*9);g.stroke();
+  // Dua lapis helai meruncing, mengikuti pipi dan arah rebah bulu.
+  g.lineCap='round';
+  for(let i=0;i<6300;i++){
+    const x=rand()*512,y=rand()*512,dx=(x-256)*(head ? .069 : .034)+2.8*Math.sin(y*.05);
+    const long=i%5===0;
+    g.lineWidth=long?1.9:.85;
+    g.strokeStyle=i%3?(long?'#fff4d637':'#fffbe833'):'#a659321d';
+    g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+dx*.6,y+6,x+dx,y+(long?15:4)+rand()*7);g.stroke();
   }
   g.restore();
 }

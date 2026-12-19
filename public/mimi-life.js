@@ -182,8 +182,16 @@ export function createLife(storage = globalThis.localStorage, now = Date.now(), 
       s.direction=0;
       s.pivot=0;
       s.approach=false;
-      s.bound=0;
+      if(s.bound>0 && habit!=='perch'){
+        // Jika lompatan ke sofa dibatalkan, biarkan kaki turun dulu.
+        s.bound=Math.max(0,s.bound-dt*4.2);
+        if(!s.bound)s.impact=1;
+      }else s.bound=0;
       s.doze=false;
+      if(s.motion==='land'||s.roaming){
+        s.habit=null;s.habitT=0;s.lookAt=null;this.started=null;idle=0;
+        return;
+      }
       const busy = s.biting || s.drag || s.gesture !== 'idle' || (s.mode === 'play' && s.motion !== 'rest');
       if (busy) { if (habit) this.poke(t); }
       else idle += dt;
@@ -243,7 +251,11 @@ export function createLife(storage = globalThis.localStorage, now = Date.now(), 
             const next=wanderTo>0 ? -.95 : .95;
             const turning=legsLeft>0 && elapsed>duration-.07;
             s.direction=turning?Math.sign(next-wanderTo):Math.sign(distance);
-            s.catX=fromX+travel(elapsed,distance,speed,.24);
+            // Perubahan ritme yang juga mempertahankan titik awal dan akhir.
+            const u=duration ? clamp(elapsed/duration,0,1) : 0;
+            const pace=dash ? elapsed :
+              elapsed+.043*Math.sin(2*Math.PI*elapsed*1.24)*Math.sin(Math.PI*u)**2;
+            s.catX=fromX+travel(pace,distance,speed,.24);
             s.running=elapsed>0 && elapsed<duration;
             if(turning) s.pivot=1;
             if(elapsed>=duration){

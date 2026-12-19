@@ -1,3 +1,4 @@
+import {terrace} from './mimi-terrace.js';
 import {nativeScene} from './mimi-webgpu.js';
 import {MeshoptDecoder} from 'meshoptimizer/meshopt_decoder.module.js';
 import {articulate, skin, joint, pawPlant, stepHind} from './mimi-rig.mjs';
@@ -244,6 +245,8 @@ export async function makeScene(canvas) {
     scene.add(mesh);
     return mesh;
   }
+  let gardenView;
+  const sunset=shadow(2.31,1.32);
   const underBody = shadow(1.95,1.42), underFeet = [shadow(.6,.65),shadow(.6,.65)];
   const bodyPivot = new THREE.Group();
   cat.add(bodyPivot);
@@ -447,10 +450,12 @@ export async function makeScene(canvas) {
   face.renderOrder = 2;
   head.add(face);
   const P = (x, y) => [(x / 1.6 + .5) * 768, (.5 - y / 1.36) * 768];
+  let shine=0, alert=0, squint=0;
   let faceKey = '', dilation=0, jawOpen=0;
   function drawEye(side, open, gx, gy, happy) {
     const [cx, cy] = P(side * .318, .038);
     const rx = 80, ry = 78;
+    open=Math.min(1.13,open*(1+.115*alert-.19*squint));
     fg.save();
     if (happy || open < .28) {
       fg.strokeStyle = '#4a2438'; fg.lineWidth = 11; fg.lineCap = 'round';
@@ -490,8 +495,16 @@ export async function makeScene(canvas) {
     fg.fillRect(-rx,-ry,rx*2,ry-18);
     fg.fillStyle='rgba(165,184,230,.32)';
     fg.beginPath();fg.ellipse(ix,iy-38,51,14,-.12,0,Math.PI*2);fg.fill();
-    fg.fillStyle='#fff';
-    fg.beginPath();fg.ellipse(ix-side*28,iy-29,15,17,0,0,Math.PI*2);fg.fill();
+    // Refleksi langit dan cahaya kecil bergeser ketika kepala berputar.
+    const glint=ix-side*(27+shine*13);
+    const glow=fg.createRadialGradient(glint,iy-32,3,glint,iy-32,38);
+    glow.addColorStop(0,'#fffef2d4');glow.addColorStop(1,'#ffe7c400');
+    fg.fillStyle=glow;fg.fillRect(glint-39,iy-71,78,78);
+    fg.fillStyle='#ffffff';
+    fg.beginPath();fg.ellipse(glint,iy-29+gy*9,14+alert*3,17+alert*3,-.3,0,Math.PI*2);fg.fill();
+    fg.fillStyle='#fff5c5';
+    fg.beginPath();fg.ellipse(ix+6,iy+47,18,5,-.12,0,Math.PI*2);fg.fill();
+    fg.fillStyle='#ffffff';
     fg.beginPath();fg.arc(ix+side*35,iy+23,7,0,Math.PI*2);fg.fill();
     fg.beginPath();fg.arc(ix-side*6,iy-42,6,0,Math.PI*2);fg.fill();
     fg.restore();
@@ -502,7 +515,7 @@ export async function makeScene(canvas) {
     fg.restore();
   }
   function drawFace(open, gx, gy, happy, mouth) {
-    const key = [Math.round(open * 8), Math.round(gx * 14), Math.round(gy * 10), happy, mouth, Math.round(dilation*5)].join();
+    const key = [Math.round(open * 8), Math.round(gx * 14), Math.round(gy * 10), happy, mouth, Math.round(dilation*5),Math.round(shine*6),Math.round(alert*6),Math.round(squint*6)].join();
     if (key === faceKey) return;
     faceKey = key;
     fg.clearRect(0, 0, 768, 768);
@@ -856,6 +869,8 @@ export async function makeScene(canvas) {
   // ---------- Animasi per frame ----------
 
   const motion = posture();
+  const zoomOut=spring(), whiskDrift=spring(),bowDrift=spring(),earDrift=spring();
+  let lightWarmth=0;
   const trackX=spring(), trackY=spring(), turnTail=spring();
   const petalTransform = new THREE.Object3D();
   let prev = { petted: false, motion: 'rest', biting: false, highfive: false, reveal: false };
@@ -870,6 +885,8 @@ export async function makeScene(canvas) {
     const now = new Date();
     const distance = Math.abs(now.getHours() + now.getMinutes() / 60 - 12);
     const night = THREE.MathUtils.smoothstep(distance, 6, 8);
+    lightWarmth=1-night;
+    sunset.material.color.setHex(night>.5 ? 0x7778aa : 0xbd828b);
     tintTerrace(THREE.MathUtils.smoothstep(distance, 4, 6) * (1 - night), night);
     sun.color.copy(noon).lerp(dawn, THREE.MathUtils.smoothstep(distance, 3, 6))
       .lerp(moon, THREE.MathUtils.smoothstep(distance, 6, 8));
@@ -894,6 +911,17 @@ export async function makeScene(canvas) {
     sway.y += ((still ? 0 : -pointer.y * .14 + Math.sin(t * .31) * .03) - sway.y) * ease;
     camera.position.set(sway.x, 1.82 + sway.y, 6.6);
     const m = motion(dt,s,still);
+    const exploring=s.mode==='garden';
+    if(exploring && !gardenView)gardenView=terrace(scene,toon,canvasTexture,shade);
+    gardenView?.(s,t,still);
+    if(exploring && s.habit==='look'){
+      s.lookX=.64+.27*Math.sin(still?0:t*2);
+      s.lookY=.78+.15*Math.sin(still?0:t*3);
+    }
+    const wide=still?Number(exploring):zoomOut(Number(exploring),10,dt);
+    const depth=s.catZ||0;
+    camera.position.y+=wide*3.57;
+    camera.position.z+=wide*(Math.max(2.26,4.3-1.55*aspect))+.44*depth;
     const jumping=s.bound>.01||s.lift>.01;
     if((wasJumping&&!jumping)||(s.impact>.44&&!landed&&!wasJumping))voice?.land();
     else if(m.gait>.5&&!jumping&&Math.floor(m.phase*2)!==Math.floor(lastPhase*2))voice?.step(m.run);
@@ -901,9 +929,10 @@ export async function makeScene(canvas) {
     landed=s.impact>.44;
     lastPhase=m.phase;
     const follow = still ? s.catX*.8 : s.catX*.52+trackX(s.catX*.26,13,dt);
-    camera.position.x += follow;
-    lookTarget.x=follow;
-    lookTarget.y=1.15+trackY(-.21*m.down-.06*m.stand+.21*m.seat,10,dt);
+    camera.position.x += follow*(1-.36*wide);
+    lookTarget.x=follow*(1-.36*wide);
+    lookTarget.z=.2+depth*.49-.39*wide;
+    lookTarget.y=1.15-.34*wide+trackY(-.21*m.down-.06*m.stand+.21*m.seat,10,dt);
     camera.lookAt(lookTarget);
     if (bgTex) {
       const rx = bgTex.repeat.x;
@@ -916,10 +945,12 @@ export async function makeScene(canvas) {
     const sleepW = Math.min(1,m.side + m.curl), groomW = habitW.groom, stretchW = m.stretch, yawnW = habitW.yawn * bell, askW = habitW.ask;
     // Mimi: posisi, jongkok, lompat, dan napas.
     const pose = expression.frame(t, dt, s, still, sleepW);
+    const inertia=still?0:m.bank-m.trail+.65*m.pitch+.36*m.flex+.26*m.absorb;
+    const fan=whiskDrift(inertia,24,dt), ribbon=bowDrift(inertia,11,dt), pinna=earDrift(inertia,16,dt);
     for (const {side, whiskers} of cheekFans) {
       const brush = Math.max(0, side * pose.rub);
-      whiskers.rotation.y = side * (brush * .42 - pose.hunt * .25);
-      whiskers.rotation.z = side * (pose.liftChin * .16 - brush * .2);
+      whiskers.rotation.y = fan*.18+side * (brush * .42 - pose.hunt * .25);
+      whiskers.rotation.z = -.11*fan+side * (pose.liftChin * .16 - brush * .2);
     }
     const {flat,stand,down,loaf,side:lying,roll,leap,curl,stalk,sniff,scratch,gait} = m;
     const step = Math.sin(m.phase*2*Math.PI)*gait;
@@ -933,30 +964,34 @@ export async function makeScene(canvas) {
     windowSeat.visible=m.window>.01;
     windowSeat.position.z= -6*(1-m.window);
     const base = .11 + (s.lift || 0) + (s.hop || 0) + height + jump;
-    cat.position.set(s.catX, base, 0);
+    cat.position.set(s.catX, base, depth);
     cat.rotation.y = m.yaw;
     const cos = Math.cos(m.yaw), sin = Math.sin(m.yaw);
-    underBody.position.set(s.catX,.101+height,0);
+    underBody.position.set(s.catX,.101+height,depth);
     underBody.rotation.z=m.yaw;
     underBody.scale.set(1-.23*flat,1+.72*flat,1);
     const grounded = Math.exp(-Math.max(0, base - .11 - height) * 3);
     underBody.material.opacity = (.42+.12*down) * grounded;
+    sunset.position.set(s.catX+.19+.18*lightWarmth,.1007+height,depth-.19);
+    sunset.rotation.z=m.yaw-.39;
+    sunset.scale.set(1-.28*flat,1+.79*flat,1);
+    sunset.material.opacity=(.21+.1*lightWarmth)*grounded;
     const recline = 1.37*lying + 2.49*roll;
     const centre = .64 + .217*stand - .19*down + m.bob - compress - .15*sniff - .06*stretchW;
     const hip = .34 + .475*m.loft + .042*down - compress*.67 + m.pelvis + .175*stretchW;
     const shoulderY=.889+.022*stand-.48*down-.31*stretchW-.25*sniff-compress+m.bob;
     const shoulderZ=.224+.24*flat;
     const tilt=1.31*flat + .2*down + .48*stretchW + .18*sniff;
-    const swayBody=-(pose.hx*.02+step*.037+.085*m.bank) - pose.pet*.05 + pose.shift*.045;
+    const swayBody=-.049*m.weight-(pose.hx*.02+step*.037+.085*m.bank) - pose.pet*.05 + pose.shift*.045;
     bodyPivot.rotation.z = swayBody + recline + .092*bodyShake - .047*rub;
     bodyPivot.position.set(.45*Math.sin(recline),.45*(1-Math.cos(recline)),0);
-    body.position.set(.029*m.spine,centre+.22*(m.pelvis-m.bob),-.06-.056*flat);
+    body.position.set(.037*m.weight+.029*m.spine,centre+.22*(m.pelvis-m.bob),-.06-.056*flat);
     body.rotation.y=.041*m.spine+.065*m.bank;
-    body.rotation.x=tilt;
-    body.scale.set(1-.133*stand+.075*down,1+.085*stand+.08*leap-.11*curl-.075*stalk,1-.16*flat+breath*.4-.12*down);
+    body.rotation.x=tilt+.061*m.flex+.31*m.pitch;
+    body.scale.set(1-.133*stand+.075*down,1+.085*stand+.08*leap-.055*m.flex-.11*curl-.075*stalk,1-.16*flat+breath*.4-.12*down);
     rig.spine(.22*curl+m.spine*.051+.092*m.bank,
-      (.032+.054*m.run)*gait*Math.sin(4*Math.PI*m.phase-.65)+.09*stalk+.075*stretchW,
-      step*.093+.29*m.lead);
+      (.032+.081*m.run)*gait*Math.sin(4*Math.PI*m.phase-.65)+.09*stalk+.075*stretchW,
+      step*(.093+.061*m.run)+.29*m.lead);
     chest.position.set(.055*curl+step*.015,.026*flat,.012-.063*flat);
     chest.scale.set(1-.16*flat+breath*.68,1-.27*flat+breath*.55,1-.21*flat+breath*.91);
     body.boundingSphere=null;
@@ -969,28 +1004,28 @@ export async function makeScene(canvas) {
       toBody.copy(bodyPivot.matrixWorld).invert();
     }
     const shadowAt = (patch,x,y,z) => {
-      patch.position.set(s.catX+x*cos+z*sin,.102+height,z*cos-x*sin);
+      patch.position.set(s.catX+x*cos+z*sin,.102+height,depth+z*cos-x*sin);
       patch.material.opacity=.53*grounded*Math.exp(-Math.max(0,y-.16)*9)*Math.max(0,1-recline);
     };
     for (let i = 0; i < 2; i++) {
       const side=i ? 1:-1;
-      const front=stride(m.phase,side,false,m.run);
-      const back=stride(m.phase,side,true,m.run);
+      const front=stride(m.phase,side,false,m.run,m.length);
+      const back=stride(m.phase,side,true,m.run,m.length);
       // Petakan dua langkah kecil ke sudut putar, bukan ke waktu layar.
       const turnPhase=(1.23+m.yaw)*Math.PI/1.23;
       const pivotStep=m.pivot*Math.sin(turnPhase)**2;
       const inner=Math.max(0,side*Math.sin(turnPhase));
       const pivotFront=.132*pivotStep*inner, pivotBack=.104*pivotStep*(1-inner);
       const beat = scratch * (side===1 ? 1 : 0);
-      const rearZ = -.14-.4*flat;
-      const rearX = side*(.355-.124*stand-.068*down)-.037*m.spine-.047*m.bank;
+      const rearZ = -.14-.4*flat+.056*m.flex;
+      const rearX = side*(.355-.124*stand-.068*down)-.037*m.spine-.047*m.bank+.026*m.weight;
       const knee = back.forward*gait;
       haunch[i].position.set(rearX,hip-.067*stand+beat*.13,rearZ+knee*.42+beat*.245);
       haunch[i].rotation.x = -.24*stand+knee-.61*beat;
       haunch[i].scale.set(1-.23*stand,1+.11*stand,1-.17*stand);
       let hindX = rearX+side*.035 +beat*.298;
       let hindY = .111 + pivotBack + back.lift*gait + .145*leap + beat*(1.287 + Math.sin(t*21)*.079) + .105*roll;
-      let hindZ = .18-.739*stand-.32*down+knee-.29*leap+.064*roll+.018*beat;
+      let hindZ = .04*side*m.toe+.18-.739*stand-.32*down+knee-.29*leap+.064*roll+.018*beat;
       feet[i].position.set(hindX,hindY,hindZ);
       plants[i+2](feet[i].position,bodyPivot.matrixWorld,toBody,back,support);
       ({x:hindX,y:hindY,z:hindZ}=feet[i].position);
@@ -1020,13 +1055,16 @@ export async function makeScene(canvas) {
       px += side * swipe * .24;
       py += swipe * .83;
       pz += swipe * .34;
+      px-=.017*m.weight;
+      py+=.012*side*m.weight+.049*Math.max(0,side*m.toe);
+      pz+=.061*side*m.toe;
       paws[i].position.set(px, py, pz);
       plants[i](paws[i].position,bodyPivot.matrixWorld,toBody,front,
         swipe<.01 && !raise && !s.reach && groomW<.01 ? support : 0);
       ({x:px,y:py,z:pz}=paws[i].position);
       // Bantalan menghadap lantai saat duduk, terlihat saat tos.
       const showPads = Math.min(1, Math.max(swipe, raise, side === 1 ? groomW : 0));
-      paws[i].rotation.x = 1.51 * (1 - showPads) - lift * .35 + front.roll*gait + pivotFront;
+      paws[i].rotation.x = 1.51 * (1 - showPads) - lift * .35 + front.roll*gait + pivotFront+.28*side*m.toe;
       shadowAt(underFeet[i],px,py,pz);
       reach(legs[i],side,px,py+.036,pz-.035,compress,showPads,
         {x:side*(.231-.039*stand),y:shoulderY+.038*side*step+front.lift*gait*.17,z:shoulderZ+front.forward*gait*.44});
@@ -1039,16 +1077,16 @@ export async function makeScene(canvas) {
     const neck=1.504-.194*stand-.712*down-.44*stretchW-.48*sniff-.236*stalk
       -.302*curl-.237*lying-.23*roll-.1*leap;
     const sniffBeat=sniff*Math.sin(t*14);
-    head.position.set(.08*pose.hx+.085*pose.rub+.12*(s.nuzzle||0)+groomW*.06
+    head.position.set(.068*m.weight+.08*pose.hx+.085*pose.rub+.12*(s.nuzzle||0)+groomW*.06
         +.034*m.spine+.065*m.bank-.276*curl+.044*lying+.116*scratch+.058*Math.sin(recline)+.053*shake+.068*rub,
-      neck+nod+.085*pose.liftChin-.06*pose.press+.045*pose.pet+lick+m.chin+.025*sniffBeat+askW*Math.abs(Math.sin(t*3))*.03,
+      neck+nod-.023*m.absorb+.085*pose.liftChin-.06*pose.press+.045*pose.pet+lick+m.chin+.025*sniffBeat+askW*Math.abs(Math.sin(t*3))*.03,
       .183+.092*eatLean+.657*flat-.277*curl-.1*loaf+.066*sniff-pose.boop*.14+pose.rub**2*.06);
     head.rotation.set(
       .212*eatLean-.068*chew-pose.hy*.22-pose.liftChin*.29+pose.press*.15-pose.boop*.16+pose.bite*.1+
-        sleepW*.226+.024*step+.31*(m.bob-m.chin)+groomW*.3-yawnW*.35+sniff*.72+.046*sniffBeat+.208*stretchW,
-      .32*shake+.09*rub+pose.hx*.33+m.lead+.28*(s.nuzzle||0)-groomW*.25-.34*m.yaw-1.01*curl+.18*lying+.28*roll,
+        sleepW*.226+.024*step+.23*m.pitch+.31*(m.bob-m.chin)+groomW*.3-yawnW*.35+sniff*.72+.046*sniffBeat+.208*stretchW,
+      .32*shake+.09*rub+pose.hx*.33+m.lead+.28*(s.nuzzle||0)-groomW*.25+m.glance-1.01*curl+.18*lying+.28*roll,
       .21*shake-.18*rub-(s.nuzzle||0)*.22+pose.pet*.12+pose.lean-pose.rub*.16+Math.sin(t*.9)*.02+
-        .29*curl-.071*m.bank-.018*m.spine+1.13*lying+recline*.83*roll-groomW*.15-yawnW*.35-scratch*.47+askW*.28,'YXZ');
+        .29*curl-.039*m.weight-.071*m.bank-.018*m.spine+1.13*lying+recline*.83*roll-groomW*.15-yawnW*.35-scratch*.47+askW*.28,'YXZ');
     bow.rotation.z = -.25 + pose.bow - Math.max(0, pose.fold) * .25;
     mane.visible = Boolean(s.leo);
     if (mane.visible) mane.rotation.z = Math.sin(t * 1.3) * .04;
@@ -1056,9 +1094,10 @@ export async function makeScene(canvas) {
     ears[0].rotation.z = spread + Math.max(0, -pose.fold) * .38 + pose.left - pose.hx * .08;
     ears[1].rotation.z = -spread - Math.max(0, pose.fold) * .38 - pose.right - pose.hx * .08;
     ears[0].rotation.x = ears[1].rotation.x = -.25*pose.hunt+.29*rinse-.18*bodyShake;
-    bow.rotation.z+=bodyShake*.15+.083*(m.bank-m.trail)+.042*step;
-    ears[0].rotation.x+=.067*(m.bank-m.trail)+.036*step;
-    ears[1].rotation.x-=.067*(m.bank-m.trail)+.036*step;
+    bow.rotation.x=.21*ribbon;
+    bow.rotation.z+=.14*ribbon+bodyShake*.15+.083*(m.bank-m.trail)+.042*step;
+    ears[0].rotation.x+=.14*pinna+.24*m.ear+.067*(m.bank-m.trail)+.036*step;
+    ears[1].rotation.x+=.12*pinna-.067*(m.bank-m.trail)+.036*step;
 
 
     const blink = (1-.95*rinse-.5*Math.abs(rub)-.22*chew)*(1 - Math.min(1, pose.boop * 1.8)) * pose.lid * (1 - Math.min(1, Math.max(sleepW * 1.4, stretchW * 2, yawnW * 2, pose.pet * 1.3)));
@@ -1069,6 +1108,9 @@ export async function makeScene(canvas) {
     const targetJaw = s.biting ? .72*chew : mouth === 'yawn' ? 1 : mouth === 'open' ? .45 : 0;
     jawOpen += (targetJaw-jawOpen)*(1-Math.exp(-19*dt));
     skull.morphTargetInfluences[0]=face.morphTargetInfluences[0]=skull.children[0].morphTargetInfluences[0]=jawOpen;
+    shine=Math.sin(head.rotation.y+m.yaw)*.74+pose.gx*.26;
+    alert+=((Math.max(pose.hunt,pose.boop,askW,leap))-alert)*(1-Math.exp(-15*dt));
+    squint+=((Math.max(sniff,groomW,pose.press,pose.liftChin))-squint)*(1-Math.exp(-11*dt));
     drawFace(blink, pose.gx, pose.gy, happy, mouth);
     if (sleepW > .8 && clock - lastZ > 1.4) { lastZ = clock; snore(s.catX+cos*head.position.x+sin*head.position.z, head.position.y+.67+height); }
 
@@ -1201,5 +1243,11 @@ export async function makeScene(canvas) {
     if (nearest.object !== skull) return {zone:'ear',side:Math.sign(point.x)};
     return contact(point.x, point.y);
   }
-  return { render, world, touchAt, boop: () => expression.boop(clock) };
+  const deck=new THREE.Plane(new THREE.Vector3(0,1,0),-.1);
+  function destination(event){
+    world(event);
+    if(!raycaster.ray.intersectPlane(deck,hit))return null;
+    return {x:hit.x,z:hit.z};
+  }
+  return { render, world, destination, touchAt, boop: () => expression.boop(clock) };
 }
