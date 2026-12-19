@@ -92,7 +92,7 @@ const habits = {
   ceria: { prone: 2, sniff: 2, scratch: 1.5, groom: 3, look: 3, wander: 2.5, stretch: 1.5, yawn: 1 },
   kangen: { sniff: 1, roll: 1, ask: 3, look: 2, wander: 2 },
 };
-export const durations = { groom: 3.4, stretch: 2.4, yawn: 1.7, look: 3.2, ask: 2.6, sleep: 45, wander: 6, dash: 4, follow: 3, roll: 4.8, prone: 13, loaf: 17, side: 32, scratch: 3, sniff: 4, perch: 24, supper: 3.6 };
+export const durations = { groom: 3.4, stretch: 2.4, yawn: 1.7, look: 3.2, ask: 2.6, sleep: 45, wander: 6, dash: 4, follow: 3, roll: 4.8, prone: 13, loaf: 17, side: 32, scratch: 3, sniff: 4, perch: 24, supper: 3.6, center: 1.12 };
 export const idleLines = {
   ask: 'Mimi ndusel… elus dong ♡',
   sleep: 'Mimi ketiduran… zzz',
@@ -116,6 +116,18 @@ export function applyBond(life, kind, t) {
   if (kind === 'feed') life.lastFed = t;
 }
 
+// Integralkan kurva kecepatan yang naik dan turun tanpa hentakan.
+// Jarak dan waktu tiba sama meski jadwal frame berbeda.
+function travel(time,distance,speed,ramp) {
+  const cruise=Math.abs(distance)/speed;
+  const a=Math.min(cruise,ramp);
+  if (time<=0 || !a) return 0;
+  if (time>=cruise+a) return distance;
+  const edge=t=>a*(t/a)**3*(1-.5*t/a);
+  const x=time<a ? edge(time) : time>cruise ? cruise-edge(cruise+a-time) : time-.5*a;
+  return distance*x/cruise;
+}
+
 export function createLife(storage = globalThis.localStorage, now = Date.now(), random = Math.random) {
   let life = arrive(readLife(storage, now), now);
   const welcome = life.welcomeBack;
@@ -124,10 +136,12 @@ export function createLife(storage = globalThis.localStorage, now = Date.now(), 
   let full = false, lastInput = now, idleAt = 5 + random() * 4, idle = 0;
   let habit = null, habitT = 0, habitDur = 0, wanderTo = 0, lastAsk = -Infinity, lastSaved = now;
   let legsLeft = 0, lastWalk = false, fromX = 0;
+  let departure=0, followSpeed=0;
   function start(name,target=1) {
     habit = name; habitT = 0; habitDur = durations[name]; idle=0;
     wanderTo = target;
     legsLeft = name==='dash'?2:0;
+    departure=.18; followSpeed=0;
   }
   writeLife(storage, life);
   const save = (t) => { life.lastSeen = t; writeLife(storage, life); lastSaved = t; };
@@ -166,6 +180,7 @@ export function createLife(storage = globalThis.localStorage, now = Date.now(), 
       if (lastWalk && s.motion==='rest') s.running=false;
       lastWalk=false;
       s.direction=0;
+      s.pivot=0;
       s.approach=false;
       s.bound=0;
       s.doze=false;
@@ -196,29 +211,51 @@ export function createLife(storage = globalThis.localStorage, now = Date.now(), 
           const f=clamp((habitT-1.5)/.67,0,1);
           s.approach=habitT<2.23;
           s.direction=habitT<1.28 ? Math.sign(launch-fromX) : -Math.sign(launch);
-          s.catX=fromX+(launch-fromX)*u-launch*f;
+          s.catX=fromX+(launch-fromX)*u*u*(3-2*u)-launch*f*f*(3-2*f);
           s.bound=4*f*(1-f);
           s.doze=habitT>4.3;
         }
-        if(habit==='supper'){
-          const u=clamp((habitT-.17)/1.13,0,1);
-          s.catX=fromX+(.09-fromX)*u;
-          s.approach=true;
-          s.direction=1;
+        if(habit==='supper'||habit==='center'){
+          const supper=habit==='supper';
+          const destination=supper ? .09 : 0;
+          const u=clamp((habitT-.13)/(supper?1.13:.94),0,1);
+          s.catX=fromX+(destination-fromX)*u*u*(3-2*u);
+          s.approach=supper || u<1;
+          s.direction=Math.sign(destination-fromX);
         }
         if (habit === 'look') { s.lookAt = Math.sin(habitT / habitDur * Math.PI * 2) * .85; }
         if (habit === 'ask') { s.lookAt = 0; }
         if (habit==='wander' || habit==='dash' || habit==='follow') {
           const gap = wanderTo - s.catX;
           lastWalk=true;
-          s.direction=Math.sign(gap);
-          s.running=Math.abs(gap)>.025;
-          const speed=habit==='dash'?2.65:habit==='follow'?1.08:.62;
-          // Beri waktu untuk bangkit sebelum langkah pertama.
-          const ease=clamp((habitT-.18)*5,0,1);
-          if(s.running) s.catX+=s.direction*Math.min(Math.abs(gap),dt*speed*ease);
-          else if (legsLeft>0) { wanderTo=s.catX>0?-.95:.95;legsLeft--; }
-          else if (habitT>.5) habitT=habitDur;
+          if (habit==='follow') {
+            // Target kursor bisa berbalik di tengah langkah.
+            const target=clamp(gap*6,-1.08,1.08);
+            if(habitT>.15)followSpeed+=clamp(target-followSpeed,-6*dt,6*dt);
+            s.catX=clamp(s.catX+followSpeed*dt,-1.16,1.16);
+            s.running=Math.abs(gap)>.015 || Math.abs(followSpeed)>.06;
+            s.direction=Math.sign(gap);
+            if(!s.running && habitT>.5)habitT=habitDur;
+          } else {
+            const dash=habit==='dash', speed=dash?2.65:.68;
+            const distance=wanderTo-fromX, elapsed=habitT-departure;
+            const duration=Math.abs(distance)/speed+Math.min(Math.abs(distance)/speed,.24);
+            const next=wanderTo>0 ? -.95 : .95;
+            const turning=legsLeft>0 && elapsed>duration-.07;
+            s.direction=turning?Math.sign(next-wanderTo):Math.sign(distance);
+            s.catX=fromX+travel(elapsed,distance,speed,.24);
+            s.running=elapsed>0 && elapsed<duration;
+            if(turning) s.pivot=1;
+            if(elapsed>=duration){
+              s.catX=wanderTo;
+              if(legsLeft>0){
+                fromX=wanderTo;
+                wanderTo=next;
+                legsLeft--;
+                departure+=duration+.205;
+              } else if(habitT>.5) habitT=habitDur;
+            } else if(dash && legsLeft<2 && elapsed<.07) s.pivot=1;
+          }
         }
         if (habitT >= habitDur) {
           const ended = habit;

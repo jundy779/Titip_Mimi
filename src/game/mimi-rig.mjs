@@ -82,22 +82,25 @@ export function stepHind(limb,side,x,y,z,hx,hy,hz,extension) {
 export function pawPlant() {
   const floor=new Vector3(), correction=new Vector3(), world=new Vector3();
   let locked=false;
-  return (point, parent, inverse, step, walking) => {
-    if (!walking) {
+  return (point, parent, inverse, step, support) => {
+    if (!support) {
       locked=false;
       correction.setScalar(0);
       return;
     }
     world.copy(point).applyMatrix4(parent);
     if (step.planted) {
-      if (!locked || world.distanceToSquared(floor)>.21**2) floor.copy(world);
+      if (!locked) floor.copy(world);
+      // Batasi koreksi tanpa memindahkan telapak sekaligus saat berganti arah.
+      const gap=world.distanceTo(floor);
+      if(gap>.18)floor.lerp(world,1-.18/gap);
       locked=true;
       correction.subVectors(floor,world);
-      point.copy(floor).applyMatrix4(inverse);
+      point.copy(world.addScaledVector(correction,Number(support))).applyMatrix4(inverse);
     } else {
       locked=false;
       const t=Math.min(1,step.swing*2);
-      point.copy(world.addScaledVector(correction,1-t*t*(3-2*t))).applyMatrix4(inverse);
+      point.copy(world.addScaledVector(correction,support*(1-t*t*(3-2*t)))).applyMatrix4(inverse);
     }
   };
 }
