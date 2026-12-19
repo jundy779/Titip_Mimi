@@ -674,3 +674,10 @@ Build Astro dan 75 tes web lulus. Chromium lokal dengan WebGL SwiftShader 390 ×
 - Pilih **Suapi Mimi** dari dapur dan **Mandikan Mimi** dari kamar mandi. Periksa bahwa suapan atau busa yang sudah hilang tetap tercatat saat model terlambat dimuat. Putuskan akses ke salah satu GLB dan coba lagi setelah tersambung.
 - Di **Taman sakura**, ketuk lantai, ikuti kupu-kupu dan arahkan Mimi ke jembatan. Biarkan Mimi di lantai tanpa masukan selama sekitar 21 detik. Tur spontan menunggu sampai aktivitas selesai dan tidak aktif saat opsi kurangi gerakan menyala.
 - Bandingkan waktu buka dan kinerja di Chromium dengan `node tests/browser/mimi-rooms.mjs`. Di perangkat fisik, buka **Uji kelancaran animasi**, lalu **Mulai pengukuran**. Gerakkan Mimi selama 15 detik tanpa menyembunyikan tab. Catat model perangkat, mode hemat daya, peramban atau WebView, renderer, FPS dan persentil ke-95 durasi frame. Angka ini mengukur interval callback animasi yang terlihat, bukan waktu GPU murni.
+
+### Berendam, makan dan bermain di luar
+
+- Ketuk bak dari **Jelajah > Kamar mandi**. Periksa awalan, lompatan, batas permukaan air, gerakan bebek dan riak saat menekan **Main air**. Pilih **Mandikan Mimi** saat masih berendam. Hilangkan busa sekali lewat usapan dan sekali lewat tombol. Keluar dari bak, lalu pilih ruangan lain saat Mimi masih melompat.
+- Ketuk mangkuk dari **Dapur**. Batalkan sebelum Mimi sampai dan pastikan jumlah suapan tetap. Ulangi hingga porsi berkurang, lanjutkan lewat **Suapi Mimi**. Kedua cara berbagi batas tiga suapan per 30 menit. Periksa reaksi ketika kenyang.
+- Ketuk kedua pohon **Taman sakura** bergantian. Pastikan Mimi mengitari batang dari depan ke belakang dan kembali ke jalur depan. Pindah ruangan saat Mimi berada di belakang batang. Pastikan tujuan terakhir berlaku dan tidak ada tambahan hitungan putaran untuk rute yang dibatalkan.
+- Di taman dan teras, ketuk kupu-kupu atau pilih **Kejar kupu-kupu** tiga kali. Hati bertambah satu kali setelah lompatan ketiga selesai. Coba **Main benang**, kibaskan dengan tangan, lalu **Kembali ke Jelajah** di lokasi yang sama. Ulangi dengan opsi kurangi gerakan dan renderer WebGL.

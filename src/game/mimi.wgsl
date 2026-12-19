@@ -58,7 +58,7 @@ fn srgb(c:vec3f)->vec3f{
   let obj=objects[v.id];
   let tex=textureSample(paint,brush,v.uv);
   var c=tex.rgb*obj.tint.rgb;
-  if(obj.flags.w==1.){
+  if(obj.flags.w==1. || obj.flags.w==3.){
     let n=normalize(v.normal);
     let L=normalize(vec3f(-.44,.78,.55));
     let d=dot(n,L);
@@ -69,6 +69,13 @@ fn srgb(c:vec3f)->vec3f{
     c=c*(ambient+direct)*mix(vec3f(.96,.84,.91),vec3f(1.),smoothstep(-.12,.08,d));
     let sky=mix(vec3f(.11,.105,.21),vec3f(.30,.19,.113),smoothstep(1.4,2.05,frame.sun.w));
     c+=sky*rim*smoothstep(-.18,.7,d);
+    if(obj.flags.w==3.){
+      // Pantulan hangat dari lantai dan garis cahaya lembut di tepi bulu.
+      let back=smoothstep(-.15,.68,dot(n,normalize(vec3f(.65,.73,-.29))));
+      let sheen=pow(max(0.,dot(n,normalize(L+normalize(v.view)))),12.);
+      c+=vec3f(.34,.205,.079)*rim*back+vec3f(.086,.054,.021)*sheen;
+      c+=vec3f(.058,.027,.012)*tex.rgb*(1.-band);
+    }
     c+=vec3f(.049,.022,.016)*max(-n.y,0.)*obj.tint.rgb;
   }
   return vec4f(srgb(c),obj.tint.a*tex.a);

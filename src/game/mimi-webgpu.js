@@ -152,7 +152,7 @@ export async function nativeScene(canvas,fail) {
       items[k+36]=base;
       items[k+37]=node.morphTargetInfluences?.[0]||0;
       items[k+38]=m.userData.outline||0;
-      items[k+39]=bg?2:m.isMeshToonMaterial?1:0;
+      items[k+39]=bg?2:m.userData.fur?3:m.isMeshToonMaterial?1:0;
       items[k+40]=bg?m.map.repeat.x:1;
       items[k+41]=bg?m.map.repeat.y:1;
       items[k+42]=bg?m.map.offset.x:0;

@@ -37,7 +37,7 @@ export function expressions(random = Math.random) {
         glanceY = glanceX ? random() * .45 - .12 : 0;
         next = t + 1.4 + random() * 2.6;
       }
-      const free = !still && !s.drag && s.lookAt == null && (s.mode !== 'play' || s.motion === 'rest') &&
+      const free = !still && !s.flutter && !s.drag && s.lookAt == null && (s.mode !== 'play' || s.motion === 'rest') &&
         !s.biting && !s.petted && (!s.habit || s.habit === 'idle');
       const interested = free && t < until;
       const targetX = interested ? x : free ? glanceX : s.lookX;

@@ -45,12 +45,33 @@ export function paintCoat(g, n, kind) {
       g.restore();
     }
   }
+  // Lapisan halus di bawah garis bulu membantu memperlihatkan volume pipi.
+  if(head)for(const x of [171,341]){
+    const blush=g.createRadialGradient(x,288,4,x,288,59);
+    blush.addColorStop(0,'#ff8f7354');blush.addColorStop(1,'#ffb36c00');
+    g.fillStyle=blush;g.fillRect(x-60,228,120,120);
+  }
   // Sapuan pendek searah pertumbuhan bulu.
   let seed=192;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  // Dua lapis helai meruncing, mengikuti pipi dan arah rebah bulu.
+  // Gugus meruncing berganti arah di pipi, tengkuk dan dada.
+  for(let i=0;i<1080;i++){
+    const x=rand()*512,y=rand()*512;
+    const fan=head?Math.exp(-(((y-285)/91)**2)):0;
+    const direction=Math.tanh((x-256)/65);
+    const lean=direction*(.26+fan*1.36)+.15*Math.sin(y*.07+x*.031);
+    const length=7+18*rand();
+    g.fillStyle=i%4===0?'#9c482417':i%3===0?'#fff9dc3a':'#ffe9b425';
+    for(let j=0;j<3;j++){
+      const a=x+j*2.6,b=y+rand()*6,h=length*(.56+.44*rand()),d=lean*h;
+      g.beginPath();g.moveTo(a-1.2,b);
+      g.quadraticCurveTo(a+d*.34,b+h*.65,a+d,b+h);
+      g.quadraticCurveTo(a+d*.42+1.5,b+h*.53,a+1.3,b);
+      g.fill();
+    }
+  }
   g.lineCap='round';
-  for(let i=0;i<6300;i++){
+  for(let i=0;i<4900;i++){
     const x=rand()*512,y=rand()*512,dx=(x-256)*(head ? .069 : .034)+2.8*Math.sin(y*.05);
     const long=i%5===0;
     g.lineWidth=long?1.9:.85;

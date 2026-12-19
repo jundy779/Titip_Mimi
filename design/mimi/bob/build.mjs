@@ -1,5 +1,5 @@
 // Hanya dipakai saat mendesain ruangan. Aplikasi membaca GLB yang sudah dipadatkan.
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawnSync} from 'node:child_process';
 import {mkdtemp, readFile, rm, writeFile, rename} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -10,11 +10,21 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {packGlb} from '../../../src/game/pack-glb.mjs';
 
-const tool=process.argv[2]||'bob';
+// Deteksi hanya bila diminta. Ekspor Bob yang gagal tidak boleh ditutupi oleh fallback.
+const request=process.argv[2]||'bob';
+const tool=request==='auto'
+  ? (spawnSync(process.env.BOB||'bob',['version'],{timeout:5000}).error?.code==='ENOENT'?'sculta':'bob')
+  : request;
 const bin=tool==='bob'?process.env.BOB||'bob':tool==='sculta'?process.env.SCULTA||'sculta':null;
-if(!bin)throw Error('Pilih bob atau sculta');
+if(!bin)throw Error('Pilih bob, sculta atau auto');
 const id=process.argv[3]||'reading';
 const labels={reading:'Sudut baca',bedroom:'Kamar tidur',kitchen:'Dapur',bath:'Kamar mandi',sakura:'Taman sakura'};
+if(id==='all'){
+  for(const key of Object.keys(labels)){
+    execFileSync(process.execPath,[fileURLToPath(import.meta.url),tool,key],{stdio:'inherit'});
+  }
+  process.exit(0);
+}
 if(!Object.hasOwn(labels,id))throw Error('Lokasi tidak dikenal');
 const dir=await mkdtemp(join(tmpdir(),'mimi-room-'));
 const dest=fileURLToPath(new URL(`../../../public/mimi-${id}.glb`,import.meta.url));
@@ -48,7 +58,8 @@ try {
     const tint=node.material.color.clone();
     if(tool==='sculta')tint.convertLinearToSRGB();
     const color=tint.getHex();
-    const key=(node.name.startsWith('tub_')?'tub_':'palette_')+color.toString(16);
+    const isTree=id==='sakura'&&/^(trunk|branch|crown|blossoms)_/.test(node.name);
+    const key=(isTree?'tree_':node.name.startsWith('tub_')?'tub_':'palette_')+color.toString(16);
     if(!colors.has(key))colors.set(key,[]);
     colors.get(key).push(g);
     count++;

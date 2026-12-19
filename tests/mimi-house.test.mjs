@@ -75,3 +75,76 @@ for(const hz of [30,60,120]){
     });
   }
 }
+
+test('Makan sendiri terjadi sekali setelah mencapai mangkuk, bukan setelah membatalkan jalan',()=>{
+  const {s,walk,until,visits}=simulation('kitchen',60);
+  s.catX=-1.5;
+  walk.interact('eat');
+  walk.step(.04);walk.stop();
+  assert.equal(visits.length,0);
+  walk.interact('eat');
+  until(()=>!s.roaming);
+  assert.equal(s.catX,.09);
+  assert.equal(s.catZ,0);
+  assert.deepEqual(visits,[{action:'eat'}]);
+  walk.interact('soak');
+  assert.equal(s.roaming,false);
+});
+for(const reduced of [false,true]){
+  test('Berendam, melompat keluar dan pindah lokasi, reduced='+reduced,()=>{
+    const {s,walk,until,visits}=simulation('bath',60,reduced);
+    walk.interact('soak');
+    until(()=>s.soaking);
+    assert.equal(s.catZ,-2.157);
+    assert.equal(visits[0].action,'soak');
+    assert.equal(s.platform,.117);
+    walk.interact('soak');
+    assert.equal(s.roaming,false);
+    walk.relocate('sakura');
+    assert.equal(s.soaking,false);
+    assert.equal(s.location,'bath');
+    until(()=>s.location==='sakura');
+    assert.equal(s.platform,0);
+    assert.ok(s.catZ>-.25);
+  });
+  test('Kejar kupu-kupu tiga kali dan batalkan sebelum mendarat, reduced='+reduced,()=>{
+    const {s,walk,until,visits}=simulation('terrace',60,reduced);
+    for(const count of [1,2,3]){
+      walk.interact('catch');
+      const {x,z}=s.flutter;
+      until(()=>!s.roaming);
+      assert.equal(s.catX,x);assert.equal(s.catZ,z);
+      assert.equal(s.swats,count);
+      assert.equal(walk.elevated,false);
+    }
+    walk.interact('catch');
+    until(()=>s.arc>.1);
+    walk.relocate('reading');
+    until(()=>s.location==='reading');
+    assert.equal(visits.length,3);
+    assert.equal(s.flutter,null);
+    assert.equal(s.swats,0);
+  });
+  for(const side of [-1,1])test('Mengitari seluruh batang '+side+', reduced='+reduced,()=>{
+    const {s,walk,until,visits}=simulation('sakura',60,reduced);
+    walk.interact(side<0?'left':'right');
+    const sides=new Set();
+    until(()=>{
+      const dx=s.catX-3.03*side,dz=s.catZ+.65;
+      assert.ok(Math.hypot(dx,dz)>=1.199);
+      if(Math.abs(dx)>1.15)sides.add(Math.sign(dx));
+      if(Math.abs(dz)>1.15)sides.add(2*Math.sign(dz));
+      return !s.roaming;
+    });
+    assert.equal(sides.size,4);
+    assert.equal(s.lap,1);
+    assert.deepEqual(visits,[{action:'lap'}]);
+    walk.interact('right');
+    until(()=>s.catZ< -1.5);
+    walk.leave(()=>assert.fail('pilihan lama harus dibatalkan'));
+    walk.relocate('kitchen');
+    until(()=>s.location==='kitchen');
+    assert.equal(s.lap,1);
+    assert.ok(!s.roaming);
+  });
+}

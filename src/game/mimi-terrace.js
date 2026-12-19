@@ -109,6 +109,7 @@ export function terrace(scene,toon,canvasTexture,shade){
     for(const shape of shapes)shape.dispose();
   }
   const butterfly=new T.Group();
+  butterfly.name='Kupu-kupu';
   scene.add(butterfly);
   const wings=[-1,1].map(side=>{
     const wing=new T.Group();
@@ -159,7 +160,7 @@ export function terrace(scene,toon,canvasTexture,shade){
   scene.add(shared);
   return (s,t,still)=>{
     const id=s.location??'terrace';
-    shared.visible=s.mode==='garden'||id!=='terrace';
+    shared.visible=s.mode==='garden'||!!s.outdoorPlay||id!=='terrace';
     root.visible=shared.visible&&id==='terrace';
     butterfly.visible=root.visible||id==='sakura';
     mat.visible=id!=='sakura'&&id!=='bath'&&id!=='kitchen';
@@ -167,7 +168,17 @@ export function terrace(scene,toon,canvasTexture,shade){
     if(!shared.visible)return;
     const time=still?0:t;
     if(butterfly.visible){
-      butterfly.position.set(2.62+.27*Math.sin(time*2),1.89+.15*Math.sin(3*time),-1.92+.19*Math.cos(time));
+      const target=s.flutter;
+      const x=target?target.x+Math.sign(target.x)*s.arc*.73:(id==='sakura'?1.34:1.9);
+      const y=target?1.78-.87*s.arc:1.87;
+      const z=target?.z??-1.12;
+      const k=still||!butterfly.userData.ready?1:1-Math.exp(-9*(t-butterfly.userData.time));
+      butterfly.position.x+=(x+.17*Math.sin(time*2)-butterfly.position.x)*k;
+      butterfly.position.y+=(y+.14*Math.sin(3*time)-butterfly.position.y)*k;
+      butterfly.position.z+=(z+.13*Math.cos(time)-butterfly.position.z)*k;
+      butterfly.userData.ready=true;
+      butterfly.userData.time=t;
+      butterfly.scale.setScalar(target?1.48:1.27);
       wings.forEach((w,i)=>w.rotation.y=(i?1:-1)*(.45+.61*Math.sin(time*16)));
       glow.material.opacity=.38+.06*Math.sin(time*4.2);
     }
