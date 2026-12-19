@@ -39,7 +39,7 @@ export function posture() {
     lastZ=s.catZ||0;
     const playing=s.mode==='play' && s.motion!=='rest';
     const moving=s.roaming||s.approach||s.habit==='wander'||s.habit==='dash'||s.habit==='follow';
-    const airborne=s.motion==="land"||s.bound>0||s.motion==='pounce'||s.lift>.01;
+    const airborne=s.arc>0||s.motion==="land"||s.bound>0||s.motion==='pounce'||s.lift>.01;
     const dist=dt>0 && Math.abs(delta)<.4 && !airborne && (moving||playing) ? Math.hypot(delta,dz):0;
     const velocity=dist/(dt||1);
     if (moving && s.direction) facing=s.direction;
@@ -96,7 +96,7 @@ export function posture() {
     const visiting=s.mode==='garden' && !s.roaming;
     const goal=s.roaming ? s.gardenYaw??0 :
       visiting && s.habit==='sniff' ? -1.94 :
-      visiting && s.habit==='look' ? 1.41 : turn || (s.face||0);
+      visiting && s.habit==='look' ? (s.platform ? .48 : s.location==='kitchen'?-1.41:1.41) : turn || (s.face||0);
     const aim=previousYaw+Math.atan2(Math.sin(goal-previousYaw),Math.cos(goal-previousYaw));
     const heading=damp('head',aim,moving?14:11,dt);
     const yaw=damp('yaw',aim,moving?9:7.8,dt);
@@ -109,10 +109,10 @@ export function posture() {
     // Pertahankan fase napas ketika Mimi mulai tidur atau terbangun.
     breathPhase+=dt*(2.35-1.2*unit(side+curl)+gait*.72);
     const breath=Math.sin(breathPhase)*(.017+.015*unit(side+curl))*(still ? .32 : 1);
-    const leap=unit((s.lift||0)/.67+(s.bound||0));
+    const leap=unit((s.arc||0)/.57+(s.lift||0)/.67+(s.bound||0));
     const seat=damp('seat',perch?curve((t*24-1.53)/.32):0,17,dt);
     const window=blend('window',perch?1:0,4);
-    const stalk=damp('stalk',s.crouch||0,airborne?34:20,dt)*stand;
+    const stalk=damp('stalk',Math.max(s.gather||0,s.crouch||0),airborne?34:20,dt)*stand;
     const beat=phase*2*Math.PI;
     const bob=still?0:gait*Math.cos(2*beat-.28)*(.019+.026*run);
     const pelvis=still?0:gait*Math.cos(2*beat+.94)*(.024+.032*run);

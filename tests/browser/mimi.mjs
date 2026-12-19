@@ -11,6 +11,7 @@ const url='http://127.0.0.1:'+server.httpServer.address().port+'/kamar-mimi.html
 try {
   for(const backend of ['webgpu','webgl']){
     const page=await browser.newPage({viewport:{width:390,height:800},hasTouch:true});
+    page.setDefaultTimeout(85000);
     const errors=[];
     let requests=0;
     await page.route('**/mimi-reading.glb*',route=>++requests===1?route.abort():route.continue());
@@ -82,13 +83,27 @@ try {
     await reading.tap();
     await page.waitForFunction(()=>window.__kitten.reading);
     assert.equal(requests,2);
-    await page.locator('[data-mode="feed"]').click();
+    for(const id of ['sakura','kitchen','bath','bedroom']){
+      await page.locator('#'+id).tap();
+      await page.waitForFunction(id=>{
+        const button=document.getElementById(id);
+        return window.__kitten.location===id && window.__mimi.scene.getObjectByName(button.textContent)?.visible;
+      },id);
+    }
+    await page.getByText('Naik menara',{exact:true}).tap();
+    await page.waitForFunction(()=>window.__kitten.platform>1.65&&!window.__kitten.roaming);
+    await page.getByText('Tidur di kasur',{exact:true}).tap();
+    await page.waitForFunction(()=>window.__kitten.platform>.7&&window.__kitten.habit==='sleep');
+    await page.locator('#kitchen').tap();
+    await page.waitForFunction(()=>window.__kitten.location==='kitchen'&&window.__kitten.platform===0);
+    await page.getByText('Suapi Mimi',{exact:true}).tap();
+    await page.waitForFunction(()=>window.__kitten.location==='kitchen'&&window.__kitten.mode==='feed');
     assert.ok(await page.locator('#locations').isHidden());
     await page.locator('#action').click();
     await page.waitForFunction(()=>window.__kitten.biting);
     await page.locator('[data-mode="wash"]').click();
     await page.locator('#action').click();
-    await page.waitForFunction(()=>window.__kitten.foam.size===5);
+    await page.waitForFunction(()=>window.__kitten.foam.size===5&&window.__kitten.location==='bath');
     assert.equal(await active(),backend);
     if(backend==='webgpu'){
       await page.evaluate(()=>window.testDevice.destroy());

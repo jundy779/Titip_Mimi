@@ -1,10 +1,10 @@
-import {gardenWalk} from './mimi-garden.js?v=baca1';
-import {careMotion} from './mimi-care.js?v=baca1';
+import {gardenWalk,locations} from './mimi-garden.js?v=rumah1';
+import {careMotion} from './mimi-care.js?v=rumah1';
 import {connectRoom} from './mimi-progress.js';
-import {makeScene} from './mimi-scene.js?v=baca1';
-import {yarnGame} from './mimi-yarn.js?v=baca1';
-import {createLife,idleLines,moods} from './mimi-life.js?v=baca1';
-import {makeVoice} from './mimi-sound.js?v=baca1';
+import {makeScene} from './mimi-scene.js?v=rumah1';
+import {yarnGame} from './mimi-yarn.js?v=rumah1';
+import {createLife,idleLines,moods} from './mimi-life.js?v=rumah1';
+import {makeVoice} from './mimi-sound.js?v=rumah1';
 const el=id=>document.getElementById(id),canvas=document.querySelector('canvas');
 let room;
 try { room=await connectRoom(); }
@@ -102,41 +102,53 @@ el('five').onclick=()=>{
 let pet={lastMeal:0,bites:0,washed:0};
 try{const old=JSON.parse(storage?.getItem('mimi-care-v1')||'{}');for(const k of Object.keys(pet))if(Number.isFinite(old[k]))pet[k]=old[k]}catch{}
 function savePet(){try{storage?.setItem('mimi-care-v1',JSON.stringify(pet))}catch{}}
-let locationRequest=0;
-function place(reading){
- locationRequest++;
- el('reading').removeAttribute('aria-busy');
- el('reading').textContent='Sudut baca';
- el('reading').setAttribute('aria-pressed',String(reading));
- el('terrace').setAttribute('aria-pressed',String(!reading));
- const title=reading?'Sudut baca':'Teras mawar';
+let locationRequest=0,exploreIdle=0;
+function place(id){
+ const {title,hint,hello}=locations[id];
+ for(const key of Object.keys(locations))el(key).setAttribute('aria-pressed',String(key===id));
  document.querySelector('.place').textContent=title;
  document.querySelector('.room').setAttribute('aria-label',title);
- garden.relocate(reading);
- if(s.mode==='garden'){
-   canvas.setAttribute('aria-label',title+'. Ketuk lantai atau tekan panah untuk mengarahkan Mimi.');
-   life.poke();gestureState('idle');
-   el('hint').textContent=reading?'Ketuk lantai atau gunakan tombol panah. Ajak Mimi ke rak buku, sofa, dan karpet.':modes.garden[0];
-   say(reading?'Temani aku baca, yuk.':modes.garden[2]);
+ garden.relocate(id);
+ exploreIdle=0;
+ if(s.mode!=='garden')return;
+ canvas.setAttribute('aria-label',title+'. Ketuk lantai atau tekan panah untuk mengarahkan Mimi.');
+ life.poke();gestureState('idle');
+ el('hint').textContent='Ketuk lantai atau gunakan panah. '+hint;
+ say(hello);
+ const visit=index=>()=>{poke();gestureState('idle');garden.visit(index)};
+ options(({
+   bedroom:[['Naik menara',visit(0)],['Tidur di kasur',visit(1)],['Turun ke karpet',visit(2)]],
+   kitchen:[['Suapi Mimi',()=>select('feed')]],
+   bath:[['Mandikan Mimi',()=>select('wash')]],
+   sakura:[['Endus bunga',visit(0)],['Ikuti kupu-kupu',visit(1)],['Ke jembatan',visit(2)]]
+ })[id]??[]);
+}
+async function changePlace(id){
+ if(s.mode!=='garden')return;
+ const ticket=++locationRequest;
+ const button=el(id),{title}=locations[id];
+ button.setAttribute('aria-busy','true');
+ try{
+   if(id!=='terrace')await scene.loadRoom(id,title);
+   if(ticket===locationRequest)garden.leave(()=>{
+     if(ticket!==locationRequest)return;
+     place(id);
+     // Hindari mengawali tur di dalam furnitur ruangan yang lebih sempit.
+     if(s.catZ<locations[id].back)garden.go(s.catX,.12);
+   });
+ }catch{
+   if(ticket===locationRequest)say(title+' belum terbuka. Coba lagi, ya.');
+ }finally{
+   button.removeAttribute('aria-busy');
  }
 }
-el('terrace').onclick=()=>place(false);
-el('reading').onclick=async()=>{
- if(s.reading || s.mode!=='garden' || el('reading').hasAttribute('aria-busy'))return;
- const ticket=++locationRequest;
- el('reading').setAttribute('aria-busy','true');
- el('reading').textContent='Membuka…';
- try{
-   await scene.loadReading();
-   if(ticket===locationRequest)place(true);
- }catch{
-   if(ticket!==locationRequest)return;
-   place(false);
-   say('Sudut baca belum terbuka. Coba lagi, ya.');
- }
-};
+for(const key of Object.keys(locations))el(key).onclick=()=>changePlace(key);
 function select(mode){
- place(false);
+ const ticket=++locationRequest;
+ garden.leave(()=>{if(ticket===locationRequest)enter(mode,ticket)});
+}
+function enter(mode,ticket){
+ garden.relocate('terrace');
  el('locations').hidden=mode!=='garden'||!scene;
  canvas.setAttribute('aria-label',mode==='garden'?
    'Teras mawar. Ketuk lantai atau tekan panah untuk mengarahkan Mimi.':
@@ -149,12 +161,21 @@ function select(mode){
  s.contact=null;lastRub=null;strokeStart=null;petEnd=0;care.reset();s.care=null;
  const [hint,act,words]=modes[mode];el('hint').textContent=hint;el('action').textContent=act;el('action').hidden=false;el('action').disabled=false;say(words);options([]);
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+ const destination=mode==='feed'?'kitchen':mode==='wash'?'bath':null;
+ place('terrace');
+ if(scene && destination){
+   scene.loadRoom(destination,locations[destination].title).then(()=>{
+     if(ticket===locationRequest)place(destination);
+   }).catch(()=>{if(ticket===locationRequest)el('hint').textContent=hint+' Ruangan belum termuat. Mimi tetap bisa dirawat di sini.'});
+ }
  if(mode==='chat')talk();
  if(mode==='wash'&&pet.washed&&Date.now()-pet.washed<3600000)say('Bulu Mimi masih wangi. Mau main busa lagi?');
  // Pindah menu dari posisi terakhir tanpa memindahkan Mimi seketika.
  if((reduced.matches||!scene)&&!yarn.landing)s.catX=0;
  else if(mode==='feed')life.force('supper');
- else if(mode!=='garden' && Math.abs(s.catX)>.02)life.force('center');
+ else if(mode!=='garden' && mode!=='wash' && Math.abs(s.catX)>.02)life.force('center');
+ // Pertahankan tempat mandi yang dipilih, termasuk saat lompatan benang berakhir.
+ if(mode==='wash')s.bathX=s.catX;
  if(mode==='feed'&&full())say('Perut Mimi masih kenyang. Main benang, yuk?');
 }
 function full(){return Date.now()-pet.lastMeal<1800000&&pet.bites>=3}
@@ -234,7 +255,7 @@ canvas.onpointerdown=e=>{
  if(s.mode==='garden'){
    if(!touch){
      const point=scene.destination(e);
-     if(point){gestureState('idle');garden.go(point.x,point.z);say('Mimi ke sana, ya!')}
+     if(point){gestureState('idle');if(Number.isInteger(point.visit))garden.visit(point.visit);else garden.go(point.x,point.z);say('Mimi ke sana, ya!')}
      return;
    }
    garden.stop();
@@ -311,6 +332,35 @@ let lastFrame=null,clock=0,hopTime=1;
 document.addEventListener('visibilitychange',()=>{lastFrame=null;voice.pause(document.hidden)});
 document.addEventListener('pointerdown',voice.unlock,true);
 document.addEventListener('keydown',voice.unlock,true);
+let frames=null;
+el('meter').hidden=!scene;
+el('measure').onclick=()=>{
+ frames=[];
+ el('measure').disabled=true;
+ el('frames').textContent='Pengukuran berjalan…';
+ canvas.scrollIntoView({block:'center'});
+};
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&frames){
+   frames=null;el('measure').disabled=false;
+   el('frames').textContent='Pengukuran terhenti. Biarkan halaman tetap terlihat.';
+ }
+});
+function sample(now){
+ if(canvas.dataset.renderer==='static'){
+   frames=null;el('measure').disabled=false;
+   el('frames').textContent='Tampilan 3D tidak aktif.';
+   return;
+ }
+ frames.push(now);
+ const elapsed=now-frames[0];
+ if(elapsed<15000)return;
+ const times=frames.slice(1).map((t,i)=>t-frames[i]).sort((a,b)=>a-b);
+ const fps=(times.length*1000/elapsed).toFixed(1);
+ const p95=times[Math.ceil(times.length*.95)-1].toFixed(1);
+ el('frames').textContent=canvas.dataset.renderer.toUpperCase()+' · '+fps+' FPS rata-rata · 95% frame dalam '+p95+' ms atau kurang.';
+ frames=null;el('measure').disabled=false;
+}
 function tick(now){
  requestAnimationFrame(tick);if(document.hidden)return;
  const dt=lastFrame===null?0:Math.min((now-lastFrame)/1000,.1);
@@ -336,6 +386,13 @@ function tick(now){
  s.reduced=reduced.matches;
  s.flick=Math.max(0,(s.flick||0)-dt*1.4);
  const lastHabit=s.habit,wasDozing=s.doze;
+ if(s.mode==='garden'&&!s.reduced&&!garden.elevated&&!s.roaming&&s.gesture==='idle'&&!activePointer){
+   exploreIdle+=dt;
+   if(exploreIdle>21&&!s.habit&&!s.doze){
+     exploreIdle=0;
+     garden.tour();
+   }
+ }else exploreIdle=0;
  garden.step(dt);
  life.update(dt,s,Date.now());
  if(!wasDozing&&s.doze)say(idleLines.sleep);
@@ -355,9 +412,10 @@ function tick(now){
  s.lookX+=(aimX-s.lookX)*follow;s.lookY+=(aimY-s.lookY)*follow;
  s.impact*=Math.exp(-9*dt);
  scene?.render(clock,s,voice);
+ if(frames)sample(now);
 }
 // Sentuhan apa pun menghentikan kebiasaan Mimi; kalau sedang tidur, Mimi bangun dulu.
-function poke(){if(life.poke()==='wake'){say(idleLines.wake);voice.meow('sleepy')}}
+function poke(){exploreIdle=0;if(life.poke()==='wake'){say(idleLines.wake);voice.meow('sleepy')}}
 document.addEventListener('pointerdown',poke,true);
 document.addEventListener('keydown',poke,true);
 life.setFull(full());

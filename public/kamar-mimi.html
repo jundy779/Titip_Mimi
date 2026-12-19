@@ -6,7 +6,7 @@
   <title>Kamar Mimi · Ruang Iqlima</title>
   <link rel="icon" type="image/png" href="/favicon.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" /><link rel="apple-touch-icon" href="/apple-touch-icon.png" /><link rel="manifest" href="/manifest.webmanifest" /><meta name="theme-color" content="#96395f" />
   <link rel="stylesheet" href="/mimi-palette.css">
-  <link rel="stylesheet" href="/kamar-mimi.css?v=baca1">
+  <link rel="stylesheet" href="/kamar-mimi.css?v=rumah1">
   <script src="/mimi-theme.js"></script>
 </head>
 <body>
@@ -65,6 +65,10 @@ Jelajah</button>
 <div id="locations" role="group" aria-label="Tempat jelajah" hidden>
   <button id="terrace" aria-pressed="true">Teras mawar</button>
   <button id="reading" aria-pressed="false">Sudut baca</button>
+  <button id="bedroom" aria-pressed="false">Kamar tidur</button>
+  <button id="kitchen" aria-pressed="false">Dapur</button>
+  <button id="bath" aria-pressed="false">Kamar mandi</button>
+  <button id="sakura" aria-pressed="false">Taman sakura</button>
 </div>
 <div class="bar">
 <p id="hint">
@@ -109,9 +113,15 @@ Jelajah</button>
     <h2>Interaksi terbaru</h2>
     <ol id="room-history"></ol>
   </details>
+  <details id="meter">
+    <summary>Uji kelancaran animasi</summary>
+    <p>Gerakkan Mimi selama 15 detik. Hasil hanya ditampilkan di perangkat ini.</p>
+    <button id="measure">Mulai pengukuran</button>
+    <p id="frames" role="status"></p>
+  </details>
 </section>
 </main>
-<script type="module" src="kamar-mimi.js?v=baca1">
+<script type="module" src="kamar-mimi.js?v=rumah1">
 </script>
 </body>
 </html>

@@ -109,7 +109,7 @@ export function terrace(scene,toon,canvasTexture,shade){
     for(const shape of shapes)shape.dispose();
   }
   const butterfly=new T.Group();
-  root.add(butterfly);
+  scene.add(butterfly);
   const wings=[-1,1].map(side=>{
     const wing=new T.Group();
     butterfly.add(wing);
@@ -124,16 +124,49 @@ export function terrace(scene,toon,canvasTexture,shade){
   const ring=flat(new T.RingGeometry(.13,.16,32),new T.MeshBasicMaterial({
     color:0xfff6c9,transparent:true,depthWrite:false
   }),0,.108,0);
-  // Kedua lokasi memakai lantai, karpet dan penunjuk yang sama.
+  const floors=new Map();
+  function surface(id){
+    if(!['bath','kitchen','sakura'].includes(id))return boards;
+    if(!floors.has(id))floors.set(id,canvasTexture(1024,(g,n)=>{
+      if(id==='sakura'){
+        g.fillStyle='#bacc8e';g.fillRect(0,0,n,n);
+        for(let i=0;i<7200;i++){
+          const x=(i*731)%n,y=(i*37+19*Math.floor(i/23))%n;
+          g.fillStyle=['#ecedac77','#76a47377','#92bd7f','#bee094'][i%4];
+          g.fillRect(x,y,2,5);
+        }
+        for(let i=0;i<10;i++){
+          g.beginPath();g.ellipse(512+Math.sin(i*1.6)*16,i*78+126,40,32,i*.21,0,Math.PI*2);
+          g.fillStyle=i%2?'#e3c5a0':'#f5d6b1';g.fill();
+        }
+        for(let i=0;i<420;i++){
+          g.beginPath();g.ellipse((i*731)%n,(i*113+i*i)%n,2.4,6,i,0,Math.PI*2);
+          g.fillStyle=i%2?'#ffb4c3':'#fff3e7';g.fill();
+        }
+      }else{
+        const wash=id==='bath',cols=wash?44:28,rows=wash?20:13;
+        g.fillStyle='#fff5e9';g.fillRect(0,0,n,n);
+        for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+          g.fillStyle=(wash?['#aae1d7','#c5ede1']:['#ffd8a6','#ffecce'])[(i+j)%2];
+          g.fillRect(i*n/cols,j*n/rows,n/cols-1,n/rows-2);
+        }
+      }
+    }));
+    return floors.get(id);
+  }
   const shared=new T.Group();
   shared.add(floor,mat,ring);
   scene.add(shared);
   return (s,t,still)=>{
-    shared.visible=s.mode==='garden';
-    root.visible=shared.visible&&!s.reading;
+    const id=s.location??'terrace';
+    shared.visible=s.mode==='garden'||id!=='terrace';
+    root.visible=shared.visible&&id==='terrace';
+    butterfly.visible=root.visible||id==='sakura';
+    mat.visible=id!=='sakura'&&id!=='bath'&&id!=='kitchen';
+    if(shared.visible)floor.material.map=surface(id);
     if(!shared.visible)return;
     const time=still?0:t;
-    if(root.visible){
+    if(butterfly.visible){
       butterfly.position.set(2.62+.27*Math.sin(time*2),1.89+.15*Math.sin(3*time),-1.92+.19*Math.cos(time));
       wings.forEach((w,i)=>w.rotation.y=(i?1:-1)*(.45+.61*Math.sin(time*16)));
       glow.material.opacity=.38+.06*Math.sin(time*4.2);
