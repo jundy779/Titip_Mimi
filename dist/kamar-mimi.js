@@ -1,9 +1,9 @@
-import {careMotion} from './mimi-care.js?v=care1';
+import {careMotion} from './mimi-care.js?v=studio3';
 import {connectRoom} from './mimi-progress.js';
-import {makeScene} from './mimi-scene.js?v=care1';
-import {yarnGame} from './mimi-yarn.js?v=care1';
-import {createLife,idleLines,moods} from './mimi-life.js?v=care1';
-import {makeVoice} from './mimi-sound.js?v=care1';
+import {makeScene} from './mimi-scene.js?v=studio3';
+import {yarnGame} from './mimi-yarn.js?v=studio3';
+import {createLife,idleLines,moods} from './mimi-life.js?v=studio3';
+import {makeVoice} from './mimi-sound.js?v=studio3';
 const el=id=>document.getElementById(id),canvas=document.querySelector('canvas');
 let room;
 try { room=await connectRoom(); }

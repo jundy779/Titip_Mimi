@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {preview} from 'vite';
+
+const args=process.env.MIMI_SWIFTSHADER==='1'
+  ? ['--enable-unsafe-webgpu','--enable-features=Vulkan','--use-vulkan=swiftshader',
+     '--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] : [];
+const browser=await chromium.launch({args,executablePath:process.env.CHROMIUM_PATH||undefined});
+const server=await preview({configFile:false,publicDir:false,build:{outDir:'dist'},preview:{host:'127.0.0.1',port:0}});
+const url='http://127.0.0.1:'+server.httpServer.address().port+'/kamar-mimi.html?mimi-debug';
+try {
+  for(const backend of ['webgpu','webgl']){
+    const page=await browser.newPage({viewport:{width:390,height:800},hasTouch:true});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    if(backend==='webgl')await page.route('**/mimi-kitten.glb*',route=>route.abort());
+    await page.addInitScript(()=>{
+      if(window.GPUAdapter){
+        const request=GPUAdapter.prototype.requestDevice;
+        GPUAdapter.prototype.requestDevice=async function(...args){
+          window.testDevice=await request.apply(this,args);
+          return window.testDevice;
+        };
+      }
+    });
+    await page.goto(url+(backend==='webgl'?'&renderer=webgl':''));
+    await page.waitForFunction(()=>window.__mimi && window.__kitten?.care);
+    const active=()=>page.locator('canvas').first().getAttribute('data-renderer');
+    assert.equal(await active(),backend);
+    assert.equal(await page.locator('[data-habit]').count(),13);
+    const canvas=page.locator('canvas').first();
+    const before=await canvas.screenshot();
+    assert.ok(before.length>8000,'canvas kosong');
+    const move=habit=>page.locator('[data-habit="'+habit+'"]').evaluate(b=>b.click());
+    await move('sleep');
+    await page.waitForFunction(()=>window.__kitten.habit==='sleep');
+    await page.waitForTimeout(550);
+    assert.notDeepEqual(await canvas.screenshot(),before);
+    const box=await canvas.boundingBox();
+    await page.touchscreen.tap(box.x+box.width*.43,box.y+box.height*.58);
+    await page.waitForFunction(()=>window.__kitten.habit!=='sleep');
+    await page.locator('[data-mode="feed"]').click();
+    await page.locator('#action').click();
+    await page.waitForFunction(()=>window.__kitten.biting);
+    await page.locator('[data-mode="wash"]').click();
+    await page.locator('#action').click();
+    await page.waitForFunction(()=>window.__kitten.foam.size===5);
+    assert.equal(await active(),backend);
+    if(backend==='webgpu'){
+      await page.evaluate(()=>window.testDevice.destroy());
+      await page.waitForFunction(()=>document.querySelector('canvas').dataset.renderer==='webgl');
+      assert.ok((await page.locator('canvas').last().screenshot()).length>8000);
+      await page.locator('#action').click();
+      assert.equal(await page.evaluate(()=>window.__kitten.foam.size),4);
+    }
+    assert.deepEqual(errors,[]);
+    await page.close();
+    console.log('OK',backend);
+  }
+} finally {
+  await browser.close();
+  server.httpServer.close();
+}

@@ -646,3 +646,10 @@ Build Astro dan 75 tes web lulus. Chromium lokal dengan WebGL SwiftShader 390 ×
 - Build Astro dan 103 tes web lulus. Cakupan baru meliputi tiga ketukan kunyah pada beberapa laju frame simulasi, penolakan suapan ganda, transisi dari mengendus, kibasan setelah busa terakhir, tombol senyap dan tangkapan benang.
 - Chromium lokal dengan WebGL SwiftShader. Seret ikan ke mulut, periksa tombol saat mengunyah, lalu ganti mode dan usap gelembung. Uji tombol untuk tiga suapan, enam usapan, lempar benang, elus dan tos. Web Audio juga diuji dengan konteks audio luring pada 44,1 kHz.
 - Ulangi di HP dengan speaker dan headset. Pastikan suara berhenti saat Kamar Mimi disembunyikan. Ukur kelancaran di perangkat asli dengan mode hemat baterai.
+
+### Kamar Mimi dengan WebGPU
+
+- Jalankan `npm ci`, `npm run build` dan `TZ=Asia/Jakarta node --test tests/*.test.mjs`. Uji pijakan memeriksa posisi dunia ketika tubuh bergeser, pelepasan telapak dan panjang ruas siku. Uji GLB membandingkan hasil dekompresi dengan model lokal.
+- Pasang Chromium dengan `npx playwright install chromium` atau arahkan `CHROMIUM_PATH` ke Chromium yang tersedia. Jalankan `npm run test:game` di perangkat dengan WebGPU. Untuk simulasi perangkat lunak di Linux gunakan `MIMI_SWIFTSHADER=1 npm run test:game`.
+- Periksa mode tidur, bangun lewat sentuhan, suapan dan busa. Simulasikan kehilangan perangkat GPU ketika masih ada lima gelembung, lalu pastikan WebGL2 tetap bisa melanjutkan. Ulangi dengan WebGL2 sejak awal dan unduhan GLB diblokir.
+- Di HP fisik, buka Kamar Mimi dari aplikasi dan browser. Periksa respons jari, perpindahan orientasi dan kelancaran ketika aktif kembali. Hasil SwiftShader tidak mengukur FPS atau suhu HP.

@@ -76,3 +76,28 @@ export function stepHind(limb,side,x,y,z,hx,hy,hz,extension) {
   knee.position.set(.41*dx+side*.025,.41*dy,.41*dz+.225*extension).applyQuaternion(undo);
   hip.position.set(.28*dx-side*.025,.28*dy,.28*dz-.129*extension).applyQuaternion(undo);
 }
+
+// Simpan titik tumpu di lantai meski badan berayun. Saat kaki terangkat,
+// lepas koreksi secara bertahap sebelum mencapai puncak ayunan.
+export function pawPlant() {
+  const floor=new Vector3(), correction=new Vector3(), world=new Vector3();
+  let locked=false;
+  return (point, parent, inverse, step, walking) => {
+    if (!walking) {
+      locked=false;
+      correction.setScalar(0);
+      return;
+    }
+    world.copy(point).applyMatrix4(parent);
+    if (step.planted) {
+      if (!locked || world.distanceToSquared(floor)>.21**2) floor.copy(world);
+      locked=true;
+      correction.subVectors(floor,world);
+      point.copy(floor).applyMatrix4(inverse);
+    } else {
+      locked=false;
+      const t=Math.min(1,step.swing*2);
+      point.copy(world.addScaledVector(correction,1-t*t*(3-2*t))).applyMatrix4(inverse);
+    }
+  };
+}
