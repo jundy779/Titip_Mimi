@@ -39,6 +39,32 @@ try {
     const box=await canvas.boundingBox();
     await page.touchscreen.tap(box.x+box.width*.43,box.y+box.height*.58);
     await page.waitForFunction(()=>window.__kitten.habit!=='sleep');
+    await move('jump');
+    const airborne=await page.evaluate(()=>new Promise(resolve=>{
+      function cancel(){
+        const s=window.__kitten;
+        if(s.lift>.25){
+          const height=s.lift;
+          document.querySelector('[data-mode="feed"]').click();
+          resolve(height===s.lift && s.motion==='land' && s.mode==='feed');
+        }else if(s.motion==='rest')resolve(false);
+        else requestAnimationFrame(cancel);
+      }
+      cancel();
+    }));
+    assert.ok(airborne,'mengganti aktivitas tidak memotong lompatan');
+    await page.waitForFunction(()=>window.__kitten.lift===0 && window.__kitten.habit==='supper');
+    await page.locator('[data-mode="garden"]').click();
+    await page.locator('#action').click();
+    await page.waitForFunction(()=>window.__kitten.habit==='sniff' && window.__kitten.catZ< -1);
+    assert.equal(await page.evaluate(()=>window.__mimi.scene.getObjectByName('Teras mawar').visible),true);
+    await canvas.focus();
+    await page.keyboard.press('ArrowDown');
+    await page.waitForFunction(()=>!window.__kitten.roaming && window.__kitten.catZ>-.7);
+    const target=await page.evaluate(()=>window.__mimi.project(0,.1,.7));
+    await page.touchscreen.tap(target.x,target.y);
+    await page.waitForFunction(()=>!window.__kitten.roaming && window.__kitten.catZ>.5);
+    assert.ok(Math.abs(await page.evaluate(()=>window.__kitten.catX))<.15);
     await page.locator('[data-mode="feed"]').click();
     await page.locator('#action').click();
     await page.waitForFunction(()=>window.__kitten.biting);

@@ -659,3 +659,10 @@ Build Astro dan 75 tes web lulus. Chromium lokal dengan WebGL SwiftShader 390 ×
 - Jalankan `node --test tests/mimi-posture.test.mjs tests/mimi-ik.test.mjs` untuk memeriksa akselerasi, kecepatan putar, telapak saat menyentuh lantai, napas dan perpindahan pose pada beberapa laju frame.
 - Di Kamar Mimi, buka **Main > Ajak Mimi bergerak**. Pilih Jalan, Lari, Duduk, Menggeliat, Tengkurap dan Tidur melingkar. Periksa pengereman di dua ujung, jeda antara arah pandang dan arah badan, serta posisi wajah di tepi layar. Saat berlari, beralihlah ke makan lalu mandi untuk melihat apakah Mimi berjalan dari posisi sebelumnya.
 - Jalankan juga dengan `?renderer=webgl` dan dengan opsi kurangi gerakan. Rekaman dengan waktu simulasi tetap membantu membandingkan animasi, tetapi tidak mengukur kemampuan GPU pada perangkat fisik.
+
+### Teras mawar dan pendaratan
+
+- Jalankan `node --test tests/mimi-garden.test.mjs` untuk memeriksa posisi saat lompatan dibatalkan, satu kali kontak dengan lantai, hadiah tangkapan, perubahan langkah, gerak tidur dan batas teras.
+- Di **Main**, pilih **Terjang** lalu segera pilih **Makan** atau **Mandi** saat kaki Mimi terangkat. Ulangi sesudah benang tertangkap. Pastikan Mimi menyelesaikan lintasannya, menekuk kaki dan kembali tegak. Mengganti menu dua kali tidak boleh mengulangi hadiah.
+- Pada **Jelajah**, ketuk lantai di depan dan di belakang Mimi. Ubah tujuan di tengah jalan. Fokuskan kanvas lalu uji keempat panah. Tekan **Ajak berkeliling** tiga kali, setiap kali setelah tiba. Periksa reaksi di mawar, kupu-kupu dekat lentera, dan karpet. Elus Mimi untuk menghentikan perjalanan. Saat kembali ke **Main** dari tepi teras, langsung lempar benang dan periksa posisi awal.
+- Setelah `npm run build`, jalankan `npm run test:game`. Pengujian peramban memeriksa pendaratan lintas menu, tur, panah dan ketukan layar di WebGPU dan WebGL2. Menu Jelajah hanya tersedia dalam mode 3D.

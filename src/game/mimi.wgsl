@@ -60,14 +60,16 @@ fn srgb(c:vec3f)->vec3f{
   var c=tex.rgb*obj.tint.rgb;
   if(obj.flags.w==1.){
     let n=normalize(v.normal);
-    let L=normalize(vec3f(-.49,.78,.46));
+    let L=normalize(vec3f(-.44,.78,.55));
     let d=dot(n,L);
     let band=.32+.28*smoothstep(-.15,-.06,d)+.31*smoothstep(.15,.24,d)+.09*smoothstep(.62,.74,d);
     let rim=pow(1.-clamp(dot(normalize(v.view),n),0.,1.),3.);
     let ambient=mix(vec3f(.35,.18,.25),vec3f(.46,.41,.42),.5+.5*n.y);
     let direct=frame.sun.xyz*frame.sun.w*band*.31831;
     c=c*(ambient+direct)*mix(vec3f(.96,.84,.91),vec3f(1.),smoothstep(-.12,.08,d));
-    c+=vec3f(.25,.17,.09)*rim*smoothstep(.1,.75,d);
+    let sky=mix(vec3f(.11,.105,.21),vec3f(.30,.19,.113),smoothstep(1.4,2.05,frame.sun.w));
+    c+=sky*rim*smoothstep(-.18,.7,d);
+    c+=vec3f(.049,.022,.016)*max(-n.y,0.)*obj.tint.rgb;
   }
   return vec4f(srgb(c),obj.tint.a*tex.a);
 }
