@@ -192,7 +192,7 @@ export function createLife(storage = globalThis.localStorage, now = Date.now(), 
         s.habit=null;s.habitT=0;s.lookAt=null;this.started=null;idle=0;
         return;
       }
-      const busy = s.biting || s.drag || s.gesture !== 'idle' || (s.mode === 'play' && s.motion !== 'rest');
+      const busy = s.soaking || s.biting || s.drag || s.gesture !== 'idle' || (s.mode === 'play' && s.motion !== 'rest');
       if (busy) { if (habit) this.poke(t); }
       else idle += dt;
       if (!habit && !busy && idle > idleAt) {

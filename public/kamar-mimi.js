@@ -1,10 +1,10 @@
-import {gardenWalk,locations} from './mimi-garden.js?v=rumah1';
-import {careMotion} from './mimi-care.js?v=rumah1';
+import {gardenWalk,locations} from './mimi-garden.js?v=taman2';
+import {careMotion} from './mimi-care.js?v=taman2';
 import {connectRoom} from './mimi-progress.js';
-import {makeScene} from './mimi-scene.js?v=rumah1';
-import {yarnGame} from './mimi-yarn.js?v=rumah1';
-import {createLife,idleLines,moods} from './mimi-life.js?v=rumah1';
-import {makeVoice} from './mimi-sound.js?v=rumah1';
+import {makeScene} from './mimi-scene.js?v=taman2';
+import {yarnGame} from './mimi-yarn.js?v=taman2';
+import {createLife,idleLines,moods} from './mimi-life.js?v=taman2';
+import {makeVoice} from './mimi-sound.js?v=taman2';
 const el=id=>document.getElementById(id),canvas=document.querySelector('canvas');
 let room;
 try { room=await connectRoom(); }
@@ -61,7 +61,36 @@ function options(items){el('choices').replaceChildren();for(const [label,go] of 
 function talk(){s.talkUntil=clock+.8;options(stories.map(([label,reply,next,end])=>[label,()=>{s.talkUntil=clock+1.35;el('speech').textContent=reply;options([[next,()=>{s.talkUntil=clock+.65;reward(end,'chat');voice.meow('soft');options([]);el('action').hidden=false;el('action').focus()}]]);el('choices').firstChild.focus()}]));el('action').hidden=true}
 const say=words=>el('speech').textContent=words;
 const yarn=yarnGame(s,say,()=>{reward('Kena! Mimi mendekap benangnya ♡','play');voice.meow('happy')});
+function bubbleBath(){
+ if(!s.soaking){select('wash');return}
+ if(!s.bubbleBath||!s.foam.size){
+   s.bubbleBath=true;
+   s.foam=new Set([0,1,2,3,4,5]);
+   el('action').textContent='Usap bulu';
+   say('Usap enam gelembung di bulu Mimi.');
+ }
+}
+function splash(){
+ if(!s.soaking||clock-(s.splashAt??-10)<.38)return;
+ s.splashAt=clock;
+ voice.splash();
+ say('Byur! Bebeknya ikut bergoyang.');
+}
 const garden=gardenWalk(s,spot=>{
+ switch(spot?.action){
+   case 'soak': splash();say('Hangat sekali… Mimi mau berendam sebentar.');return;
+   case 'lap': voice.chirp();say('Satu putaran lagi? Mimi sudah keliling '+s.lap+' kali.');return;
+   case 'eat': feed();return;
+   case 'catch':
+     if(s.swats===3){
+       reward('Tiga kali! Kupu-kupunya terbang lagi.','play');
+       voice.sparkle();
+     }else{
+       say('Hampir kena! '+s.swats+' dari 3. Ayo kejar lagi.');
+       voice.chirp();
+     }
+     return;
+ }
  if(spot){
    life.force(spot.habit);
    say(spot.text);
@@ -103,6 +132,19 @@ let pet={lastMeal:0,bites:0,washed:0};
 try{const old=JSON.parse(storage?.getItem('mimi-care-v1')||'{}');for(const k of Object.keys(pet))if(Number.isFinite(old[k]))pet[k]=old[k]}catch{}
 function savePet(){try{storage?.setItem('mimi-care-v1',JSON.stringify(pet))}catch{}}
 let locationRequest=0,exploreIdle=0;
+function activity(kind){
+ if(s.mode!=='garden')return;
+ poke();gestureState('idle');
+ if(kind==='out'){garden.go(0,.48);say('Mimi turun dulu, ya.');return}
+ if(kind==='soak'&&s.soaking){splash();return}
+ if(kind==='eat'&&(s.biting||full())){
+   if(full())say('Mimi masih kenyang. Yuk, main dulu!');
+   return;
+ }
+ if(kind==='catch'&&s.flutter)return;
+ garden.interact(kind);
+ say(({eat:'Ikan untuk Mimi? Nyam!',soak:'Mimi mau coba airnya.',catch:'Hap! Tunggu, kupu-kupu!',left:'Ke pohon kiri!',right:'Ke pohon kanan!'})[kind]);
+}
 function place(id){
  const {title,hint,hello}=locations[id];
  for(const key of Object.keys(locations))el(key).setAttribute('aria-pressed',String(key===id));
@@ -118,9 +160,11 @@ function place(id){
  const visit=index=>()=>{poke();gestureState('idle');garden.visit(index)};
  options(({
    bedroom:[['Naik menara',visit(0)],['Tidur di kasur',visit(1)],['Turun ke karpet',visit(2)]],
-   kitchen:[['Suapi Mimi',()=>select('feed')]],
-   bath:[['Mandikan Mimi',()=>select('wash')]],
-   sakura:[['Endus bunga',visit(0)],['Ikuti kupu-kupu',visit(1)],['Ke jembatan',visit(2)]]
+   kitchen:[['Makan sendiri',()=>activity('eat')],['Suapi Mimi',()=>select('feed')]],
+   bath:[['Berendam',()=>activity('soak')],['Main air',()=>activity('soak')],['Keluar bak',()=>activity('out')],['Mandikan Mimi',bubbleBath]],
+   terrace:[['Kejar kupu-kupu',()=>activity('catch')],['Main benang',()=>select('play',id)]],
+   sakura:[['Pohon kiri',()=>activity('left')],['Pohon kanan',()=>activity('right')],
+     ['Kejar kupu-kupu',()=>activity('catch')],['Main benang',()=>select('play',id)],['Ke jembatan',visit(2)]]
  })[id]??[]);
 }
 async function changePlace(id){
@@ -143,11 +187,11 @@ async function changePlace(id){
  }
 }
 for(const key of Object.keys(locations))el(key).onclick=()=>changePlace(key);
-function select(mode){
+function select(mode,outside=null){
  const ticket=++locationRequest;
- garden.leave(()=>{if(ticket===locationRequest)enter(mode,ticket)});
+ garden.leave(()=>{if(ticket===locationRequest)enter(mode,ticket,outside)});
 }
-function enter(mode,ticket){
+function enter(mode,ticket,outside){
  garden.relocate('terrace');
  el('locations').hidden=mode!=='garden'||!scene;
  canvas.setAttribute('aria-label',mode==='garden'?
@@ -157,12 +201,14 @@ function enter(mode,ticket){
  moves.hidden=!scene||mode!=='play';
  moves.open=false;
  gestureState('idle');yarn.reset();activePointer=null;
- Object.assign(s,{mode,face:0,progress:0,drag:null,running:false,biting:false,foam:new Set([0,1,2,3,4,5])});
+ Object.assign(s,{mode,bubbleBath:false,face:0,progress:0,drag:null,running:false,biting:false,foam:new Set([0,1,2,3,4,5])});
  s.contact=null;lastRub=null;strokeStart=null;petEnd=0;care.reset();s.care=null;
  const [hint,act,words]=modes[mode];el('hint').textContent=hint;el('action').textContent=act;el('action').hidden=false;el('action').disabled=false;say(words);options([]);
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
  const destination=mode==='feed'?'kitchen':mode==='wash'?'bath':null;
- place('terrace');
+ s.outdoorPlay=mode==='play'&&!!outside;
+ place(outside||'terrace');
+ if(s.outdoorPlay)options([['Kembali ke Jelajah',()=>select('garden',outside)]]);
  if(scene && destination){
    scene.loadRoom(destination,locations[destination].title).then(()=>{
      if(ticket===locationRequest)place(destination);
@@ -201,6 +247,11 @@ function washAt(p){
  for(const id of s.foam){const a=id*2.4;if(Math.hypot(p.x-s.catX-Math.cos(a)*.61,p.y-1.3-Math.sin(a)*.39)<.24){rub(id);break}}
 }
 el('action').onclick=()=>{
+ if(s.bubbleBath&&s.soaking){
+   if(s.foam.size)rub(s.foam.values().next().value);
+   else bubbleBath();
+   return;
+ }
  if(s.mode==='garden'){life.poke();gestureState('idle');garden.tour()}
  if(s.mode==='feed')feed();
  if(s.mode==='wash'){if(s.foam.size)rub(s.foam.values().next().value);else select('wash')}
@@ -246,8 +297,8 @@ canvas.onpointerdown=e=>{
    const p=scene.world(e,1.21);
    if(Math.hypot(p.x-.82,p.y-.42)<.52){s.drag=p;return}
  }
- if(s.mode==='wash'){
-   const p=scene.world(e,.64);
+ if(s.mode==='wash'||s.bubbleBath){
+   const p=scene.world(e,.64+(s.bubbleBath?s.catZ:0));
    const bubble=[...s.foam].some(id=>Math.hypot(p.x-s.catX-Math.cos(id*2.4)*.61,p.y-1.3-Math.sin(id*2.4)*.39)<.26);
    if(bubble){lastRub=p;return}
  }
@@ -255,6 +306,7 @@ canvas.onpointerdown=e=>{
  if(s.mode==='garden'){
    if(!touch){
      const point=scene.destination(e);
+     if(point?.activity){activity(point.activity);return}
      if(point){gestureState('idle');if(Number.isInteger(point.visit))garden.visit(point.visit);else garden.go(point.x,point.z);say('Mimi ke sana, ya!')}
      return;
    }
@@ -307,7 +359,7 @@ canvas.onpointermove=e=>{
    }
  }
  if(s.drag)s.drag=scene.world(e,1.21);
- if(lastRub){const p=scene.world(e,.64);if(Math.hypot(p.x-lastRub.x,p.y-lastRub.y)>.06){washAt(p);lastRub=p}}
+ if(lastRub){const p=scene.world(e,.64+(s.bubbleBath?s.catZ:0));if(Math.hypot(p.x-lastRub.x,p.y-lastRub.y)>.06){washAt(p);lastRub=p}}
 };
 function finish(e){
  if(e.pointerId!==activePointer)return;
@@ -368,6 +420,9 @@ function tick(now){
  s.care=care.frame(clock,reduced.matches,voice);
  if(s.biting&&!s.care.eating&&full())voice.meow('soft');
  s.biting=s.care.eating;
+ if(s.biting&&s.mode==='garden'&&s.location==='kitchen'&&!s.roaming){
+   s.dining=Math.min(1,s.care.age*5,(1.32-s.care.age)*3);
+ }else s.dining=0;
  s.served=Date.now()-pet.lastMeal<1800000?pet.bites:0;
  if(s.mode==='feed'&&el('action').disabled!==s.biting)el('action').disabled=s.biting;
  if(s.contact&&gesture==='pet')gestureEnd=petEnd=now+600;
@@ -386,7 +441,7 @@ function tick(now){
  s.reduced=reduced.matches;
  s.flick=Math.max(0,(s.flick||0)-dt*1.4);
  const lastHabit=s.habit,wasDozing=s.doze;
- if(s.mode==='garden'&&!s.reduced&&!garden.elevated&&!s.roaming&&s.gesture==='idle'&&!activePointer){
+ if(s.mode==='garden'&&!s.biting&&!s.reduced&&!garden.elevated&&!s.roaming&&s.gesture==='idle'&&!activePointer){
    exploreIdle+=dt;
    if(exploreIdle>21&&!s.habit&&!s.doze){
      exploreIdle=0;
@@ -394,18 +449,22 @@ function tick(now){
    }
  }else exploreIdle=0;
  garden.step(dt);
+ if(s.bubbleBath&&!s.soaking){
+   s.bubbleBath=false;lastRub=null;
+   el('action').textContent=modes[s.mode][1];
+ }
  life.update(dt,s,Date.now());
  if(!wasDozing&&s.doze)say(idleLines.sleep);
  if(life.started && lines[life.started])say(lines[life.started]);
  if(lastHabit && lastHabit!==s.habit && (el('speech').textContent===lines[lastHabit]||el('speech').textContent===idleLines.sleep))say(modes[s.mode][2]);
  if(life.started==='ask')voice.meow('ask');
 
- voice.purr(Boolean(s.petted||((s.habit==='sleep'||s.habit==='side'||s.doze)&&s.habitT>.05)));
+ voice.purr(Boolean(s.soaking||s.petted||((s.habit==='sleep'||s.habit==='side'||s.doze)&&s.habitT>.05)));
  showMood();
  s.gait+=((s.running?1:0)-s.gait)*(1-Math.exp(-10*dt));
  s.stridePhase+=13*dt;s.tailPhase+=(1.7+2.3*s.gait)*dt;
  if(s.drag)s.face+=(Math.max(-.4,Math.min(.4,s.drag.x*.55))-s.face)*(1-Math.exp(-13*dt));
- const focus=s.drag||(s.biting?{x:s.catX,y:1.05}:null)||(s.mode==='play'?{x:s.ballX,y:s.ballY}:null);
+ const focus=s.flutter?{x:s.flutter.x,y:2.3}:s.drag||(s.biting?{x:s.catX,y:1.05}:null)||(s.mode==='play'?{x:s.ballX,y:s.ballY}:null);
  const aimX=s.lookAt!=null?s.lookAt:focus?Math.tanh((focus.x-s.catX)*1.5):Math.sin(now*.0007)*.18;
  const aimY=s.habit==='ask'?.25:s.lookAt!=null?.05:focus?Math.tanh(focus.y-1.35):.05;
  const follow=1-Math.exp(-10*dt);

@@ -150,6 +150,11 @@ export function makeVoice(storage = globalThis.localStorage) {
       burstNoise([0,.027],1720+Math.random()*880,.18-i*.033,.049);
       burstNoise([.018],570,.105,.093);
     },
+    splash() {
+      burstNoise([0,.075,.18],660,.083,.21);
+      tone(390,890,.105,.044,'sine',.03);
+      tone(670,1160,.081,.03,'sine',.18);
+    },
     wash(id) {
       burstNoise([0,.046],850+Math.random()*780,.09,.16);
       tone(410+id*32,870+Math.random()*320,.084,.041,'sine',.035);

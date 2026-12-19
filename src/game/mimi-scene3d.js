@@ -1,3 +1,4 @@
+import {bathWater} from './mimi-bath.js';
 import {terrace} from './mimi-terrace.js';
 import {nativeScene} from './mimi-webgpu.js';
 import {MeshoptDecoder} from 'meshoptimizer/meshopt_decoder.module.js';
@@ -47,7 +48,7 @@ async function loadKitten() {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 4500);
   try {
-    const res = await fetch('./mimi-kitten.glb?v=studio3', {signal:controller.signal});
+    const res = await fetch('./mimi-kitten.glb?v=studio4', {signal:controller.signal});
     if (!res.ok) throw Error(String(res.status));
     const {scene} = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await res.arrayBuffer(), '');
     if (!['Foreleg','Hindleg','Trunk','Tail'].every(k=>scene.getObjectByName(k)?.isSkinnedMesh)) throw Error('Rig Mimi');
@@ -121,7 +122,7 @@ export async function makeScene(canvas) {
     c.width = 1280; c.height = Math.round(1280 / bgAspect);
     bgTex = new THREE.CanvasTexture(c);
     lightMinute = -1;
-    daylight();
+    daylight(lightRoom);
     bgTex.colorSpace = THREE.SRGBColorSpace;
     scene.background = bgTex;
     lastSize = '';
@@ -221,7 +222,11 @@ export async function makeScene(canvas) {
     pad: toon(C.pad, { rim: .2 }), nose: toon(C.nose, { rim: .3 }),
   };
 
-  const fur = kind => toon(0xffffff, {map:canvasTexture(512,(g,n)=>paintCoat(g,n,kind)),rim:.21});
+  const fur = kind => {
+    const m=toon(0xffffff,{map:canvasTexture(kind==='head'?768:512,(g,n)=>paintCoat(g,n,kind)),rim:.29});
+    m.userData.fur=true;
+    return m;
+  };
   const sleeves = fur('leg'), mantle = fur('body'), breeches = fur('rear');
   const ginger = toon(0xf7b56b,{map:coat,rim:.16});
 
@@ -245,14 +250,14 @@ export async function makeScene(canvas) {
     scene.add(mesh);
     return mesh;
   }
-  let gardenView,windowLight,tub;
+  let gardenView,windowLight,tub,animateWater,butterfly;
   const rooms=new Map(),loading=new Map();
   const patches={
     reading:[[-2.57,-2.62,3.32,1.74],[2.51,-2.54,4.2,2.3],[-4.38,-2.57,1.32,1],[4.38,-2.57,1.32,1]],
     bedroom:[[-1.67,-1.93,3.62,2.9],[1.82,-2.15,3.53,2.22]],
     kitchen:[[-3.06,-2.3,2.1,2.2],[0,-2.72,4.6,1.9],[2.71,-1.79,3.6,3.21]],
     bath:[[-3,-2.56,2.2,2.1],[3,-2.56,2.2,2.1]],
-    sakura:[[-3.3,-2.35,4.95,3.14],[3.52,-2.35,4.8,3.14],[0,-2.19,4.5,2.41]]
+    sakura:[[-3.03,-.65,4.15,2.95],[3.03,-.65,4.15,2.95],[0,-2.19,4.5,2.41]]
   };
   async function loadRoom(id,title){
     if(rooms.has(id))return;
@@ -260,7 +265,7 @@ export async function makeScene(canvas) {
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),12000);
     const task=(async()=>{
-      const res=await fetch(`./mimi-${id}.glb?v=rumah1`,{signal:controller.signal});
+      const res=await fetch(`./mimi-${id}.glb?v=taman2`,{signal:controller.signal});
       if(!res.ok)throw Error('HTTP '+res.status);
       const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
       const {scene:room}=await loader.parseAsync(await res.arrayBuffer(),'');
@@ -285,6 +290,7 @@ export async function makeScene(canvas) {
         const patch=shadow(3.9,2.31);
         patch.position.set(0,.101,-2.157);
         tub.add(patch);
+        animateWater=bathWater(tub,canvasTexture);
       }
       for(const [x,z,w,d] of [...patches[id],[0,-3.29,20,1.32]]){
         const patch=shadow(w,d);
@@ -520,7 +526,7 @@ export async function makeScene(canvas) {
   let faceKey = '', dilation=0, jawOpen=0;
   function drawEye(side, open, gx, gy, happy) {
     const [cx, cy] = P(side * .318, .038);
-    const rx = 80, ry = 78;
+    const rx = 82, ry = 80;
     open=Math.min(1.13,open*(1+.115*alert-.19*squint));
     fg.save();
     if (happy || open < .28) {
@@ -563,13 +569,16 @@ export async function makeScene(canvas) {
     fg.beginPath();fg.ellipse(ix,iy-38,51,14,-.12,0,Math.PI*2);fg.fill();
     // Refleksi langit dan cahaya kecil bergeser ketika kepala berputar.
     const glint=ix-side*(27+shine*13);
+    // Pantulan lengkung pada kornea ikut arah tatapan.
+    fg.fillStyle='rgba(231,243,255,.36)';
+    fg.beginPath();fg.ellipse(glint+side*13,iy-38,27,6,-.34*side,0,Math.PI*2);fg.fill();
     const glow=fg.createRadialGradient(glint,iy-32,3,glint,iy-32,38);
     glow.addColorStop(0,'#fffef2d4');glow.addColorStop(1,'#ffe7c400');
     fg.fillStyle=glow;fg.fillRect(glint-39,iy-71,78,78);
     fg.fillStyle='#ffffff';
     fg.beginPath();fg.ellipse(glint,iy-29+gy*9,14+alert*3,17+alert*3,-.3,0,Math.PI*2);fg.fill();
     fg.fillStyle='#fff5c5';
-    fg.beginPath();fg.ellipse(ix+6,iy+47,18,5,-.12,0,Math.PI*2);fg.fill();
+    fg.beginPath();fg.ellipse(ix+6,iy+47,21,6,-.12,0,Math.PI*2);fg.fill();
     fg.fillStyle='#ffffff';
     fg.beginPath();fg.arc(ix+side*35,iy+23,7,0,Math.PI*2);fg.fill();
     fg.beginPath();fg.arc(ix-side*6,iy-42,6,0,Math.PI*2);fg.fill();
@@ -936,6 +945,7 @@ export async function makeScene(canvas) {
 
   const motion = posture();
   const indoor=spring(),zoomOut=spring(), whiskDrift=spring(),bowDrift=spring(),earDrift=spring();
+  const immersion=spring(),pan=spring();
   let lightWarmth=0;
   const trackX=spring(), trackY=spring(), turnTail=spring();
   const petalTransform = new THREE.Object3D();
@@ -944,9 +954,12 @@ export async function makeScene(canvas) {
   let lightMinute = -1;
   const dawn = new THREE.Color(0xffc69c), noon = new THREE.Color(0xfff3e4);
   const moon = new THREE.Color(0xb4caff);
-  function daylight() {
+  let lightRoom;
+  const lamp=new THREE.Color(0xffecd1),aqua=new THREE.Color(0xe3fffc);
+  function daylight(room) {
     const minute = Math.floor(Date.now() / 60000);
-    if (minute === lightMinute) return;
+    if (minute === lightMinute && room===lightRoom) return;
+    lightRoom=room;
     lightMinute = minute;
     const now = new Date();
     const distance = Math.abs(now.getHours() + now.getMinutes() / 60 - 12);
@@ -957,6 +970,10 @@ export async function makeScene(canvas) {
     sun.color.copy(noon).lerp(dawn, THREE.MathUtils.smoothstep(distance, 3, 6))
       .lerp(moon, THREE.MathUtils.smoothstep(distance, 6, 8));
     sun.intensity = 2.05 - .65 * THREE.MathUtils.smoothstep(distance, 5, 8);
+    if(room==='bath'||room==='bedroom'||room==='reading'||room==='kitchen'){
+      sun.color.lerp(room==='bath'?aqua:lamp,.3+.41*night);
+      sun.intensity+=.33*night;
+    }
   }
   let lastT = 0;
   let lastPhase=0, landed=false,wasJumping=false;
@@ -968,7 +985,7 @@ export async function makeScene(canvas) {
     const dt = Math.min(.1, Math.max(0, t - lastT)); lastT = t; clock = t;
     resize();
     adapt(dt);
-    daylight();
+    daylight(s.location);
     const still = reduced.matches;
 
     // Kamera bergeser pelan mengikuti pointer: kesan parallax 3D.
@@ -980,19 +997,23 @@ export async function makeScene(canvas) {
     const exploring=s.mode==='garden';
     const id=s.location??'terrace';
     const outdoors=id==='terrace'||id==='sakura';
-    const inRoom=exploring||rooms.has(id);
+    const inRoom=exploring||s.outdoorPlay||rooms.has(id);
     if(inRoom && !gardenView)gardenView=terrace(scene,toon,canvasTexture,shade);
     gardenView?.(s,t,still);
+    if(gardenView&&!butterfly)butterfly=scene.getObjectByName("Kupu-kupu");
     for(const [key,room] of rooms)room.visible=key===id;
     if(windowLight)windowLight.material.opacity=.035+.12*lightWarmth;
     const washing=id==='bath'&&s.mode==='wash';
     if(tub)tub.position.set(washing?s.bathX:0,0,washing?2.157:0);
+    if(id==='bath')animateWater?.(t,s,still);
+    const soak=immersion(s.soaking?1:0,9,dt);
+    const splash=s.soaking&&!still?Math.sin(Math.min(1,(t-(s.splashAt??-10))/.55)*Math.PI):0;
     petals.visible=outdoors;
     if(exploring && outdoors && s.habit==='look'){
       s.lookX=.64+.27*Math.sin(still?0:t*2);
       s.lookY=.78+.15*Math.sin(still?0:t*3);
     }
-    const targetWidth=exploring?1:inRoom?.41:0;
+    const targetWidth=exploring?1-.28*soak:inRoom?.41:0;
     const wide=still?targetWidth:zoomOut(targetWidth,10,dt);
     const roomFocus=(still?Number(!outdoors):indoor(Number(!outdoors),8,dt))*THREE.MathUtils.smoothstep(aspect,.85,1.3);
     const platform=s.platform||0;
@@ -1006,9 +1027,13 @@ export async function makeScene(canvas) {
     landed=s.impact>.44;
     lastPhase=m.phase;
     const follow = still ? s.catX*.8 : s.catX*.52+trackX(s.catX*.26,13,dt);
-    camera.position.x += follow*(1-.36*wide);
-    lookTarget.x=follow*(1-.36*wide);
-    lookTarget.z=.2+depth*.49-.39*wide;
+    const followTree=pan(id==='sakura'?1:0,8,dt);
+    const track=follow*(1-.36*wide+.52*followTree*wide);
+    // Pertahankan kedua batang di layar ponsel saat kembali ke tengah taman.
+    camera.position.z+=followTree*wide*Math.max(0,1.13-aspect)*4.7;
+    camera.position.x+=track;
+    lookTarget.x=track;
+    lookTarget.z=.2+depth*(.49+.42*soak)-.39*wide;
     lookTarget.y=1.15+.75*platform-.34*wide+.32*roomFocus+trackY(-.21*m.down-.06*m.stand+.21*m.seat,10,dt);
     camera.lookAt(lookTarget);
     if (bgTex) {
@@ -1034,8 +1059,8 @@ export async function makeScene(canvas) {
     const breath = m.breath;
     const compress = m.crouch;
     const height=.424*m.seat+platform+(washing?.14:0);
-    const jump=(s.bound||0)*.51+(s.arc||0);
-    const reachAmount=(s.reach||0)+(s.arc||0)*.74;
+    const jump=(s.bound||0)*.51+(s.arc||0)+soak*(.014*Math.sin(2.8*t)-.065);
+    const reachAmount=(s.reach||0)+(s.arc||0)*(s.flutter?1.32:.74);
     seat.visible=m.seat>.01;
     seat.position.y=.1;
     seat.scale.y=Math.max(.01,m.seat);
@@ -1117,6 +1142,12 @@ export async function makeScene(canvas) {
       const pawX = side * (.191 + reachAmount * .06 + (side === 1 ? .446 * (s.wave || 0) : 0));
       const pawZ = .497 + front.forward*gait + (s.bound||0)*.43 + reachAmount*.65 + raise * .22;
       let px = pawX, py = pawY, pz = pawZ;
+      if(side===1){
+        if(s.flutter)py+=(s.arc||0)*.71;
+        py+=.56*splash;
+        px+=.14*splash;
+        pz+=.19*splash;
+      }
       px = lerp(px,side*.211,down);
       py = lerp(py,.116-.205*roll,down);
       pz = lerp(pz,1.08,down);
@@ -1145,12 +1176,12 @@ export async function makeScene(canvas) {
       paws[i].rotation.x = 1.51 * (1 - showPads) - lift * .35 + front.roll*gait + pivotFront+.28*side*m.toe;
       shadowAt(underFeet[i],px,py,pz);
       reach(legs[i],side,px,py+.036,pz-.035,compress,showPads,
-        {x:side*(.231-.039*stand),y:shoulderY+.038*side*step+front.lift*gait*.17,z:shoulderZ+front.forward*gait*.44});
+        {x:side*(.231-.039*stand),y:shoulderY+.048*side*step+front.lift*gait*.26,z:shoulderZ+front.forward*gait*.55});
     }
     updateTail(s.tailPhase || t*1.7,gait,down,flat,hip,Math.sin(t*6)*stalk*.31+Math.sin(t*22)*(s.flick||0)*.43,curl,turnTail(m.trail,12,dt));
 
     // Kepala: menoleh, mengangguk, miring manja saat dielus.
-    const nod = breath - compress - .169*eatLean - .032*chew - .074*rinse;
+    const nod = breath - compress - .084*soak + .046*splash - .169*eatLean - .032*chew - .074*rinse;
     const lick = groomW * Math.sin(t * 9) * .04;
     const neck=1.504-.194*stand-.712*down-.44*stretchW-.48*sniff-.236*stalk
       -.302*curl-.237*lying-.23*roll-.1*leap;
@@ -1161,7 +1192,7 @@ export async function makeScene(canvas) {
       .183+.092*eatLean+.657*flat-.277*curl-.1*loaf+.066*sniff-pose.boop*.14+pose.rub**2*.06);
     head.rotation.set(
       .212*eatLean-.068*chew-pose.hy*.22-pose.liftChin*.29+pose.press*.15-pose.boop*.16+pose.bite*.1+
-        sleepW*.226+.024*step+.23*m.pitch+.31*(m.bob-m.chin)+groomW*.3-yawnW*.35+sniff*.72+.046*sniffBeat+.208*stretchW,
+        sleepW*.226+.024*step+.23*m.pitch+.31*(m.bob-m.chin)+groomW*.3-yawnW*.35+sniff*(s.dining ? .58 : .72)+.046*sniffBeat+.208*stretchW,
       .32*shake+.09*rub+pose.hx*.33+m.lead+.28*(s.nuzzle||0)-groomW*.25+m.glance-1.01*curl+.18*lying+.28*roll,
       .21*shake-.18*rub-(s.nuzzle||0)*.22+pose.pet*.12+pose.lean-pose.rub*.16+Math.sin(t*.9)*.02+
         .29*curl-.039*m.weight-.071*m.bank-.018*m.spine+1.13*lying+recline*.83*roll-groomW*.15-yawnW*.35-scratch*.47+askW*.28,'YXZ');
@@ -1178,7 +1209,7 @@ export async function makeScene(canvas) {
     ears[1].rotation.x+=.12*pinna-.067*(m.bank-m.trail)+.036*step;
 
 
-    const blink = (1-.95*rinse-.5*Math.abs(rub)-.22*chew)*(1 - Math.min(1, pose.boop * 1.8)) * pose.lid * (1 - Math.min(1, Math.max(sleepW * 1.4, stretchW * 2, yawnW * 2, pose.pet * 1.3)));
+    const blink = (1-.31*soak-.45*splash)*(1-.95*rinse-.5*Math.abs(rub)-.22*chew)*(1 - Math.min(1, pose.boop * 1.8)) * pose.lid * (1 - Math.min(1, Math.max(sleepW * 1.4, stretchW * 2, yawnW * 2, pose.pet * 1.3)));
     const happy = sleepW < .5 && Boolean(pose.pet > .6 || (s.cover || 0) > .5 || s.gesture === 'highfive' || s.motion === 'hug' || groomW > .5);
     const mouth = care.lick ? 'tongue' : yawnW > .25 ? 'yawn' : groomW > .5 ? 'tongue'
       : ((s.biting && chew>.32) || (s.mode === 'chat' && t < s.talkUntil && Math.sin(t * 16) > -.25) || s.gesture === 'reveal' || s.motion === 'pounce' || (askW > .5 && Math.sin(t * 3) > .3)) ? 'open' : 'smile';
@@ -1201,28 +1232,30 @@ export async function makeScene(canvas) {
       yarn.userData.px = s.ballX;
       updateThread(s.ballX, s.ballY, t,dt);
     }
-    bowl.visible = fish.visible = s.mode === 'feed';
+    bowl.visible=fish.visible=s.mode==='feed'||(id==='kitchen'&&exploring);
     if (fish.visible) {
       const item=care.eating?care.origin:s.drag;
       const size=care.eating?care.biteSize+care.refill:1;
-      const journey=care.eating&&care.age<1 ? care.travel : 0;
+      const pickup=THREE.MathUtils.smoothstep(care.age,.22,.35);
+      const journey=care.eating&&care.age<1 ? (s.dining?pickup:care.travel) : 0;
       const origin=journey>0||s.drag?item:null;
       // Gerakan suapan mengikuti titik mulut aktual setelah gerak leher.
       head.localToWorld(muzzle.set(0,-.285,.79));
       fish.position.set(origin?.x??.82,origin?.y??.44,1.21).lerp(muzzle,journey);
-      fish.position.y+=.107*Math.sin(journey*Math.PI);
+      if(!s.dining)fish.position.y+=.107*Math.sin(journey*Math.PI);
       fish.rotation.z=Math.sin(t*3)*.07+.25*journey;
       fish.scale.setScalar(size);
-      fish.visible=size>.005;
+      fish.visible=size>.005&&(s.served<3||(care.eating&&care.age<.5));
       portions.forEach((item,i)=>{item.visible=i>=s.served;});
     }
+    const bathDepth=s.bubbleBath?depth:0;
     let count=0;
     function water(x,y,age,seed,speed) {
       if(still||age<0||age>.49)return;
       const angle=seed*2.39996;
       const k=1-age/.49;
       droplet.position.set(x+age*Math.cos(angle)*speed,
-        y+age*(1.16+Math.sin(angle)*speed*.68)-5.4*age*age,.83+.16*Math.cos(seed)+age*.73);
+        y+age*(1.16+Math.sin(angle)*speed*.68)-5.4*age*age,bathDepth+.83+.16*Math.cos(seed)+age*.73);
       droplet.rotation.z=-Math.cos(angle)*1.25;
       droplet.scale.setScalar(k*(.75+.37*Math.cos(seed*17)));
       droplet.updateMatrix();
@@ -1230,12 +1263,12 @@ export async function makeScene(canvas) {
     }
     bubbles.forEach((b,id)=>{
       const age=t-care.foamAt[id];
-      const intact=s.mode==='wash'&&s.foam.has(id);
+      const intact=(s.mode==='wash'||s.bubbleBath)&&s.foam.has(id);
       b.visible=intact||age<.16;
       const a=id*2.4;
       const x=s.catX+Math.cos(a)*.61, y=1.3+Math.sin(a)*.39+Math.sin(t*2+id)*.02;
       if(b.visible) {
-        b.position.set(x,y,.64);
+        b.position.set(x,y,bathDepth+.64);
         const pop=intact?0:age/.16;
         b.scale.setScalar(.28*(1+Math.sin(t*3+id)*.063+.61*pop));
         b.material.opacity=1-pop;
@@ -1324,6 +1357,15 @@ export async function makeScene(canvas) {
   const deck=new THREE.Plane(new THREE.Vector3(0,1,0),-.1);
   function destination(event){
     world(event);
+    if(tub&&rooms.get('bath').visible&&raycaster.intersectObject(tub,true).length)return {activity:'soak'};
+    if(bowl.visible&&(raycaster.intersectObject(bowl,true).length||
+       (fish.visible&&raycaster.intersectObject(fish,true).length)))return {activity:'eat'};
+    if(butterfly?.visible&&raycaster.ray.distanceToPoint(butterfly.position)<.39)return {activity:'catch'};
+    const park=rooms.get('sakura');
+    if(park?.visible){
+      const tree=raycaster.intersectObject(park,true).find(hit=>hit.object.name.startsWith('tree_'));
+      if(tree)return {activity:tree.point.x<0?'left':'right'};
+    }
     const bedroom=rooms.get('bedroom');
     if(bedroom?.visible){
       const p=raycaster.intersectObject(bedroom,true)[0]?.point;

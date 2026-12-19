@@ -57,8 +57,8 @@ export function posture() {
     const low=s.doze||['sleep','side','loaf','prone','roll'].includes(s.habit);
     const t=s.habitT||0;
     const stretch=blend('stretch',s.habit==='stretch'?Math.sin(Math.PI*t)**2:0,17);
-    const nose=supper?curve((t-.32)*4)*(1-curve((t-.86)*7))
-      :s.habit==='sniff'?Math.sin(Math.PI*t)**.5:0;
+    const nose=s.dining || (supper?curve((t-.32)*4)*(1-curve((t-.86)*7))
+      :s.habit==='sniff'?Math.sin(Math.PI*t)**.5:0);
     const sniff=blend('sniff',nose,13);
     const scratch=blend('scratch',s.habit==='scratch'?curve(t*5)*curve((1-t)*5):0,18);
     const chase=playing && s.motion!=='hug';
@@ -94,7 +94,7 @@ export function posture() {
       : -.77*stretch-.82*sniff-.76*scratch;
     // Kepala mulai berbelok sebelum bahu, pinggul menyusul.
     const visiting=s.mode==='garden' && !s.roaming;
-    const goal=s.roaming ? s.gardenYaw??0 :
+    const goal=s.dining ? .60 : s.roaming ? s.gardenYaw??0 :
       visiting && s.habit==='sniff' ? -1.94 :
       visiting && s.habit==='look' ? (s.platform ? .48 : s.location==='kitchen'?-1.41:1.41) : turn || (s.face||0);
     const aim=previousYaw+Math.atan2(Math.sin(goal-previousYaw),Math.cos(goal-previousYaw));
