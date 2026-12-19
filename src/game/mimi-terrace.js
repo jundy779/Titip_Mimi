@@ -43,7 +43,7 @@ export function terrace(scene,toon,canvasTexture,shade){
     v.addColorStop(0,'#fff8dc28');v.addColorStop(1,'#94476748');
     g.fillStyle=v;g.fillRect(0,0,n,n);
   });
-  const floor=flat(new T.PlaneGeometry(13,9),toon(0xffffff,{map:boards,rim:0}),0,.093,1.49);
+  const floor=flat(new T.PlaneGeometry(22,10),toon(0xffffff,{map:boards,rim:0}),0,.093,1.49);
   floor.receiveShadow=true;
   const weave=canvasTexture(512,(g,n)=>{
     g.fillStyle='#b9506b';g.fillRect(0,0,n,n);
@@ -124,13 +124,20 @@ export function terrace(scene,toon,canvasTexture,shade){
   const ring=flat(new T.RingGeometry(.13,.16,32),new T.MeshBasicMaterial({
     color:0xfff6c9,transparent:true,depthWrite:false
   }),0,.108,0);
+  // Kedua lokasi memakai lantai, karpet dan penunjuk yang sama.
+  const shared=new T.Group();
+  shared.add(floor,mat,ring);
+  scene.add(shared);
   return (s,t,still)=>{
-    root.visible=s.mode==='garden';
-    if(!root.visible)return;
+    shared.visible=s.mode==='garden';
+    root.visible=shared.visible&&!s.reading;
+    if(!shared.visible)return;
     const time=still?0:t;
-    butterfly.position.set(2.62+.27*Math.sin(time*2),1.89+.15*Math.sin(3*time),-1.92+.19*Math.cos(time));
-    wings.forEach((w,i)=>w.rotation.y=(i?1:-1)*(.45+.61*Math.sin(time*16)));
-    glow.material.opacity=.38+.06*Math.sin(time*4.2);
+    if(root.visible){
+      butterfly.position.set(2.62+.27*Math.sin(time*2),1.89+.15*Math.sin(3*time),-1.92+.19*Math.cos(time));
+      wings.forEach((w,i)=>w.rotation.y=(i?1:-1)*(.45+.61*Math.sin(time*16)));
+      glow.material.opacity=.38+.06*Math.sin(time*4.2);
+    }
     ring.visible=!!s.goal;
     if(s.goal){
       ring.position.set(s.goal.x,.108,s.goal.z);

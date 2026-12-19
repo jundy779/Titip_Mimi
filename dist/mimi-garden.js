@@ -4,6 +4,11 @@ export const spots=[
   {x:1.83,z:-.96,habit:'look',text:'Ada kupu-kupu di dekat lentera!'},
   {x:.25,z:.57,habit:'loaf',text:'Karpetnya hangat, Mimi istirahat di sini.'}
 ];
+export const readingSpots=[
+  {x:-1.73,z:-1.12,habit:'sniff',text:'Ada kelopak bunga di bawah rak buku.'},
+  {x:1.91,z:-1.03,habit:'groom',text:'Sebentar, Mimi mau merapikan kumis.'},
+  {x:.25,z:.57,habit:'sleep',text:'Kamu baca, Mimi tidur di sini, ya.'}
+];
 const limit=(n,a,b)=>Math.max(a,Math.min(n,b));
 export function gardenWalk(s,arrive){
   s.catZ=0;
@@ -13,11 +18,16 @@ export function gardenWalk(s,arrive){
   }
   function go(x,z){
     if(!Number.isFinite(x+z))return;
-    s.goal={x:limit(x,-2.25,2.25),z:limit(z,-1.72,1.16)};
+    s.goal={x:limit(x,-2.25,2.25),z:limit(z,s.reading?-1.12:-1.72,1.16)};
     s.roaming=true;
   }
+  const places=()=>s.reading?readingSpots:spots;
+  function relocate(reading){
+    stop();next=0;s.reading=reading;
+  }
   function tour(){
-    const spot=spots[next++%spots.length];
+    const list=places();
+    const spot=list[next++%list.length];
     go(spot.x,spot.z);
   }
   function step(dt){
@@ -33,7 +43,7 @@ export function gardenWalk(s,arrive){
     if(gap<=.018){
       s.catX=s.goal.x;s.catZ=s.goal.z;
       stop();
-      const place=spots.find(p=>Math.hypot(p.x-s.catX,p.z-s.catZ)<.47);
+      const place=places().find(p=>Math.hypot(p.x-s.catX,p.z-s.catZ)<.47);
       arrive(place);
       return;
     }
@@ -47,5 +57,5 @@ export function gardenWalk(s,arrive){
     s.catX+=dx*d/gap;s.catZ+=dz*d/gap;
     s.running=d>.00005;
   }
-  return {step,stop,go,tour};
+  return {step,stop,go,tour,relocate};
 }
