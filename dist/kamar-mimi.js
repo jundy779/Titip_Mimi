@@ -1,10 +1,10 @@
-import {gardenWalk} from './mimi-garden.js?v=mawar5';
-import {careMotion} from './mimi-care.js?v=mawar5';
+import {gardenWalk} from './mimi-garden.js?v=baca1';
+import {careMotion} from './mimi-care.js?v=baca1';
 import {connectRoom} from './mimi-progress.js';
-import {makeScene} from './mimi-scene.js?v=mawar5';
-import {yarnGame} from './mimi-yarn.js?v=mawar5';
-import {createLife,idleLines,moods} from './mimi-life.js?v=mawar5';
-import {makeVoice} from './mimi-sound.js?v=mawar5';
+import {makeScene} from './mimi-scene.js?v=baca1';
+import {yarnGame} from './mimi-yarn.js?v=baca1';
+import {createLife,idleLines,moods} from './mimi-life.js?v=baca1';
+import {makeVoice} from './mimi-sound.js?v=baca1';
 const el=id=>document.getElementById(id),canvas=document.querySelector('canvas');
 let room;
 try { room=await connectRoom(); }
@@ -102,8 +102,42 @@ el('five').onclick=()=>{
 let pet={lastMeal:0,bites:0,washed:0};
 try{const old=JSON.parse(storage?.getItem('mimi-care-v1')||'{}');for(const k of Object.keys(pet))if(Number.isFinite(old[k]))pet[k]=old[k]}catch{}
 function savePet(){try{storage?.setItem('mimi-care-v1',JSON.stringify(pet))}catch{}}
+let locationRequest=0;
+function place(reading){
+ locationRequest++;
+ el('reading').removeAttribute('aria-busy');
+ el('reading').textContent='Sudut baca';
+ el('reading').setAttribute('aria-pressed',String(reading));
+ el('terrace').setAttribute('aria-pressed',String(!reading));
+ const title=reading?'Sudut baca':'Teras mawar';
+ document.querySelector('.place').textContent=title;
+ document.querySelector('.room').setAttribute('aria-label',title);
+ garden.relocate(reading);
+ if(s.mode==='garden'){
+   canvas.setAttribute('aria-label',title+'. Ketuk lantai atau tekan panah untuk mengarahkan Mimi.');
+   life.poke();gestureState('idle');
+   el('hint').textContent=reading?'Ketuk lantai atau gunakan tombol panah. Ajak Mimi ke rak buku, sofa, dan karpet.':modes.garden[0];
+   say(reading?'Temani aku baca, yuk.':modes.garden[2]);
+ }
+}
+el('terrace').onclick=()=>place(false);
+el('reading').onclick=async()=>{
+ if(s.reading || s.mode!=='garden' || el('reading').hasAttribute('aria-busy'))return;
+ const ticket=++locationRequest;
+ el('reading').setAttribute('aria-busy','true');
+ el('reading').textContent='Membuka…';
+ try{
+   await scene.loadReading();
+   if(ticket===locationRequest)place(true);
+ }catch{
+   if(ticket!==locationRequest)return;
+   place(false);
+   say('Sudut baca belum terbuka. Coba lagi, ya.');
+ }
+};
 function select(mode){
- garden.stop();
+ place(false);
+ el('locations').hidden=mode!=='garden'||!scene;
  canvas.setAttribute('aria-label',mode==='garden'?
    'Teras mawar. Ketuk lantai atau tekan panah untuk mengarahkan Mimi.':
    'Kamar tiga dimensi Mimi. Gunakan panah kiri atau kanan untuk mengibaskan benang.');

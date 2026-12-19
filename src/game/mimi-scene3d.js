@@ -245,7 +245,51 @@ export async function makeScene(canvas) {
     scene.add(mesh);
     return mesh;
   }
-  let gardenView;
+  let gardenView,readingView,loadingReading,windowLight;
+  async function loadReading(){
+    if(readingView)return;
+    if(loadingReading)return loadingReading;
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),8000);
+    loadingReading=(async()=>{
+      const res=await fetch('./mimi-reading.glb?v=baca1',{signal:controller.signal});
+      if(!res.ok)throw Error('HTTP '+res.status);
+      const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+      const {scene:room}=await loader.parseAsync(await res.arrayBuffer(),'');
+      if(!room.getObjectByName('Sudut_baca') || !room.getObjectByProperty('isMesh',true))
+        throw Error('Model sudut baca tidak lengkap');
+      room.name='Sudut baca';
+      room.visible=false;
+      room.traverse(o=>{
+        if(!o.isMesh)return;
+        const old=o.material;
+        o.material=toon(old.color,{rim:.065});
+        o.castShadow=true;
+        old.dispose();
+      });
+      for(const [x,z,w,d] of [[-2.57,-2.62,3.32,1.74],[2.51,-2.54,4.2,2.3],[-4.38,-2.57,1.32,1],[4.38,-2.57,1.32,1],[0,-3.29,20,1.32]]){
+        const patch=shadow(w,d);
+        patch.position.set(x,.101,z);
+        patch.material.opacity=.52;
+        room.add(patch);
+      }
+      // Kisi jendela tampak pada cahaya yang jatuh ke lantai.
+      const light=canvasTexture(256,(g,n)=>{
+        g.fillStyle='#fff2bc';
+        g.beginPath();g.arc(n/2,n/2,121,0,Math.PI*2);g.fill();
+        for(const x of [45,207])g.clearRect(x,0,5,n);
+        for(const y of [74,178])g.clearRect(0,y,n,5);
+      });
+      windowLight=new THREE.Mesh(new THREE.PlaneGeometry(3.62,4.65),
+        new THREE.MeshBasicMaterial({map:light,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+      windowLight.rotation.set(-Math.PI/2,0,-.27);
+      windowLight.position.set(.52,.096,-.33);
+      room.add(windowLight);
+      readingView=room;
+      scene.add(room);
+    })();
+    try{await loadingReading}finally{clearTimeout(timer);loadingReading=null}
+  }
   const sunset=shadow(2.31,1.32);
   const underBody = shadow(1.95,1.42), underFeet = [shadow(.6,.65),shadow(.6,.65)];
   const bodyPivot = new THREE.Group();
@@ -869,7 +913,7 @@ export async function makeScene(canvas) {
   // ---------- Animasi per frame ----------
 
   const motion = posture();
-  const zoomOut=spring(), whiskDrift=spring(),bowDrift=spring(),earDrift=spring();
+  const indoor=spring(),zoomOut=spring(), whiskDrift=spring(),bowDrift=spring(),earDrift=spring();
   let lightWarmth=0;
   const trackX=spring(), trackY=spring(), turnTail=spring();
   const petalTransform = new THREE.Object3D();
@@ -914,14 +958,21 @@ export async function makeScene(canvas) {
     const exploring=s.mode==='garden';
     if(exploring && !gardenView)gardenView=terrace(scene,toon,canvasTexture,shade);
     gardenView?.(s,t,still);
-    if(exploring && s.habit==='look'){
+    const reading=exploring && s.reading;
+    if(readingView){
+      readingView.visible=!!reading;
+      windowLight.material.opacity=.035+.12*lightWarmth;
+    }
+    petals.visible=!reading;
+    if(exploring && !reading && s.habit==='look'){
       s.lookX=.64+.27*Math.sin(still?0:t*2);
       s.lookY=.78+.15*Math.sin(still?0:t*3);
     }
     const wide=still?Number(exploring):zoomOut(Number(exploring),10,dt);
+    const roomFocus=(still?Number(!!reading):indoor(Number(!!reading),8,dt))*THREE.MathUtils.smoothstep(aspect,.85,1.3);
     const depth=s.catZ||0;
     camera.position.y+=wide*3.57;
-    camera.position.z+=wide*(Math.max(2.26,4.3-1.55*aspect))+.44*depth;
+    camera.position.z+=wide*(Math.max(2.26,4.3-1.55*aspect))+.44*depth+.45*roomFocus;
     const jumping=s.bound>.01||s.lift>.01;
     if((wasJumping&&!jumping)||(s.impact>.44&&!landed&&!wasJumping))voice?.land();
     else if(m.gait>.5&&!jumping&&Math.floor(m.phase*2)!==Math.floor(lastPhase*2))voice?.step(m.run);
@@ -932,7 +983,7 @@ export async function makeScene(canvas) {
     camera.position.x += follow*(1-.36*wide);
     lookTarget.x=follow*(1-.36*wide);
     lookTarget.z=.2+depth*.49-.39*wide;
-    lookTarget.y=1.15-.34*wide+trackY(-.21*m.down-.06*m.stand+.21*m.seat,10,dt);
+    lookTarget.y=1.15-.34*wide+.32*roomFocus+trackY(-.21*m.down-.06*m.stand+.21*m.seat,10,dt);
     camera.lookAt(lookTarget);
     if (bgTex) {
       const rx = bgTex.repeat.x;
@@ -1249,5 +1300,5 @@ export async function makeScene(canvas) {
     if(!raycaster.ray.intersectPlane(deck,hit))return null;
     return {x:hit.x,z:hit.z};
   }
-  return { render, world, destination, touchAt, boop: () => expression.boop(clock) };
+  return { render, loadReading, world, destination, touchAt, boop: () => expression.boop(clock) };
 }

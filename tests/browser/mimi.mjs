@@ -12,6 +12,8 @@ try {
   for(const backend of ['webgpu','webgl']){
     const page=await browser.newPage({viewport:{width:390,height:800},hasTouch:true});
     const errors=[];
+    let requests=0;
+    await page.route('**/mimi-reading.glb*',route=>++requests===1?route.abort():route.continue());
     page.on('pageerror',e=>errors.push(e.message));
     if(backend==='webgl')await page.route('**/mimi-kitten.glb*',route=>route.abort());
     await page.addInitScript(()=>{
@@ -65,7 +67,23 @@ try {
     await page.touchscreen.tap(target.x,target.y);
     await page.waitForFunction(()=>!window.__kitten.roaming && window.__kitten.catZ>.5);
     assert.ok(Math.abs(await page.evaluate(()=>window.__kitten.catX))<.15);
+    const reading=page.locator('#reading');
+    assert.equal(requests,0);
+    await reading.tap();
+    await page.waitForFunction(()=>document.querySelector('#speech').textContent.includes('Coba lagi'));
+    assert.equal(await reading.getAttribute('aria-pressed'),'false');
+    await reading.tap();
+    await page.waitForFunction(()=>window.__mimi.scene.getObjectByName('Sudut baca')?.visible);
+    assert.equal(await page.evaluate(()=>window.__mimi.scene.getObjectByName('Teras mawar').visible),false);
+    await page.locator('#action').tap();
+    await page.waitForFunction(()=>window.__kitten.habit==='sniff' && window.__kitten.catX< -1.7);
+    await page.locator('#terrace').tap();
+    await page.waitForFunction(()=>!window.__mimi.scene.getObjectByName('Sudut baca').visible);
+    await reading.tap();
+    await page.waitForFunction(()=>window.__kitten.reading);
+    assert.equal(requests,2);
     await page.locator('[data-mode="feed"]').click();
+    assert.ok(await page.locator('#locations').isHidden());
     await page.locator('#action').click();
     await page.waitForFunction(()=>window.__kitten.biting);
     await page.locator('[data-mode="wash"]').click();
