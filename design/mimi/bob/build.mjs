@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {Group, Mesh, MeshStandardMaterial} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {packGlb} from '../../../src/game/pack-glb.mjs';
 
 // Deteksi hanya bila diminta. Ekspor Bob yang gagal tidak boleh ditutupi oleh fallback.
@@ -31,7 +31,7 @@ const dest=fileURLToPath(new URL(`../../../public/mimi-${id}.glb`,import.meta.ur
 const source=fileURLToPath(new URL(`./${id}.pipe`,import.meta.url));
 const raw=join(dir,'room.glb');
 try {
-  const report=JSON.parse(execFileSync(bin,['eval','--scene','--json','--out',raw,source],{encoding:'utf8',timeout:60000}));
+  const report=JSON.parse(execFileSync(bin,['eval','--scene',tool==='bob'?'--full':'--json','--out',raw,source],{encoding:'utf8',timeout:60000}));
   if(!report.ok || report.boolean_approximate)throw Error('Ekspor ruangan tidak presisi');
   const names=new Set([...String(await readFile(source)).matchAll(/^(\w+) = /gm)].map(m=>m[1]));
   for(const name of names){
@@ -61,7 +61,8 @@ try {
     const isTree=id==='sakura'&&/^(trunk|branch|crown|blossoms)_/.test(node.name);
     const key=(isTree?'tree_':node.name.startsWith('tub_')?'tub_':'palette_')+color.toString(16);
     if(!colors.has(key))colors.set(key,[]);
-    colors.get(key).push(g);
+    // Bob mengulang simpul per segitiga. Pertahankan normal berbeda pada tepi tajam.
+    colors.get(key).push(tool==='bob'?mergeVertices(g,1e-5):g);
     count++;
     triangles+=g.index.count/3;
   });

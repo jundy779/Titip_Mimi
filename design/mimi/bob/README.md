@@ -4,28 +4,30 @@ Teras dibuat saat berjalan di game. Lima lokasi lain dimuat sesuai kebutuhan dar
 
 | Lokasi | ID | Bagian tertutup | Segitiga | Mesh | Byte GLB |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Sudut baca | reading | 179 | 9.140 | 13 | 177.740 |
-| Kamar tidur | bedroom | 102 | 6.300 | 14 | 123.324 |
-| Dapur | kitchen | 131 | 8.232 | 16 | 140.624 |
-| Kamar mandi | bath | 156 | 7.192 | 21 | 149.180 |
-| Taman sakura | sakura | 263 | 9.020 | 18 | 240.040 |
+| Sudut baca | reading | 179 | 8.532 | 13 | 158.536 |
+| Kamar tidur | bedroom | 102 | 5.308 | 14 | 94.416 |
+| Dapur | kitchen | 131 | 7.624 | 16 | 123.324 |
+| Kamar mandi | bath | 156 | 6.808 | 21 | 136.184 |
+| Taman sakura | sakura | 263 | 9.020 | 18 | 212.960 |
 
 ## Membuat ulang aset
 
 Jalankan dari akar proyek setelah `npm ci`. Pilih salah satu perintah sesuai alat yang tersedia.
 
 ```sh
-# Bob, format perintah mengikuti kode sumber 67fc08d
+# Bob 0.1.8, digunakan untuk aset di repositori
 BOB=/path/to/bob node design/mimi/bob/build.mjs bob all
 
-# Jalur yang diuji untuk aset di repositori
+# Alternatif bila Bob tidak tersedia
 SCULTA=/path/to/sculta node design/mimi/bob/build.mjs sculta all
 
 # Pilih Bob jika tersedia dan ekspor satu lokasi
 node design/mimi/bob/build.mjs auto sakura
 ```
 
-[Bob](https://github.com/Bndrwe/bob/tree/67fc08dda2d29a46d517b280c741645b4ab4e802) membutuhkan kompiler Rattle dan Bazel untuk dibangun. Jalur Bob belum dijalankan di lingkungan pengembangan ini. GLB yang disertakan dibuat dengan [Sculta 0.4.7](https://github.com/wrong-nebula/sculta/releases/tag/v0.4.7) dari sumber Pipe yang sama. Pembacaan warna sRGB Sculta dikoreksi pada tahap ekspor. Periksa kembali warna, bentuk dan jumlah segitiga saat mengganti alat.
+Kelima GLB dibuat dengan [Bob 0.1.8](https://github.com/Bndrwe/bob/releases/tag/v0.1.8). Di Linux x86_64, unduh `bob-linux-x86_64` dan `SHA256SUMS` dari rilis yang sama. Verifikasi dengan `sha256sum -c SHA256SUMS`, jalankan `chmod +x bob-linux-x86_64`, lalu arahkan `BOB` ke berkas tersebut. Biner siap pakai ini tidak memerlukan kompiler Rattle di mesin pengembang.
+
+Ekspor Bob memakai `--full` agar laporan menyertakan jumlah sisi terbuka dan nonmanifold. Simpul yang posisi dan normalnya sama digabung sebelum pemadatan. [Sculta 0.4.7](https://github.com/wrong-nebula/sculta/releases/tag/v0.4.7) tetap bisa membaca Pipe yang sama. Eksportir mengoreksi warna sRGB khusus untuk Sculta. Perbedaan triangulasi membuat ukuran hasil ekspor kedua alat berbeda.
 
 Mode `auto` memilih Sculta hanya jika perintah Bob tidak ditemukan. Kegagalan ekspor atau validasi Bob menghentikan proses. Mode `bob` mewajibkan Bob. Opsi `all` memproses kelima lokasi berurutan. Setiap GLB diganti setelah lolos validasi masing-masing.
 
