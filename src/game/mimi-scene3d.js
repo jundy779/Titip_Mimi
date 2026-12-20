@@ -265,7 +265,7 @@ export async function makeScene(canvas) {
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),12000);
     const task=(async()=>{
-      const res=await fetch(`./mimi-${id}.glb?v=taman2`,{signal:controller.signal});
+      const res=await fetch(`./mimi-${id}.glb?v=bob018`,{signal:controller.signal});
       if(!res.ok)throw Error('HTTP '+res.status);
       const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
       const {scene:room}=await loader.parseAsync(await res.arrayBuffer(),'');
