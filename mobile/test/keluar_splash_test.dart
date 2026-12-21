@@ -73,7 +73,11 @@ void main() {
 
     testWidgets('lembar yang terbuka ditutup dulu, aplikasi tidak keluar', (tester) async {
       await boot(tester);
-      await tester.tap(find.text('Catatan').first);
+      // Pintasan bisa berada di bawah pengingat yang muncul sesuai jam.
+      final note = find.text('Catatan');
+      await tester.dragUntilVisible(note, find.byType(ListView).first, const Offset(0, -140));
+      await tester.pumpAndSettle();
+      await tester.tap(note);
       await tester.pumpAndSettle();
       expect(find.text('Titip ke Mimi ♡'), findsOneWidget);
       await back(tester);
