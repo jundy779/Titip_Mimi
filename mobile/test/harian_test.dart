@@ -44,6 +44,9 @@ void main() {
     tester.view.physicalSize = const Size(360, 780);
     await tester.pumpAndSettle();
     final dates = List.generate(7, (i) => find.byKey(ValueKey('week-$i')));
+    // Pengingat jaga diri dan rapor dapat mendorong kalender ke bawah layar.
+    await tester.dragUntilVisible(dates.first, find.byType(ListView).first, const Offset(0, -140));
+    await tester.pumpAndSettle();
     final first = tester.getRect(dates.first);
     for (final date in dates) {
       final rect = tester.getRect(date);
