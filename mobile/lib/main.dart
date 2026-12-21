@@ -468,6 +468,8 @@ class _RoomState extends ConsumerState<Room> {
   }
 
   void edit([Entry? e, String? kind]) {
+    // Pesan dari halaman sebelumnya bisa menutupi tombol simpan di editor.
+    ScaffoldMessenger.of(context).clearSnackBars();
     Navigator.push(
       context,
       MaterialPageRoute<void>(

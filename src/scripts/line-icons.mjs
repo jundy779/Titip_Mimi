@@ -1,6 +1,11 @@
 // Ikon garis untuk web (gaya sama dengan ikon navigasi di index.astro). Pengganti emoji:
 // aturan desain Ruang Iqlima melarang emoji di tampilan; yang boleh hanya ♡ teks.
 export const iconPaths = {
+  note: 'M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h4',
+  list: 'm3 7 2 2 4-5 M12 7h9 M3 16l2 2 4-5 M12 16h9',
+  bag: 'M4 7h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z M9 7V4h6v3 M3 12q9 4 18 0 M12 13v3',
+  star: 'm12 2 3 6.4 7 .9-5.1 5 1.2 7-6.1-3.4-6.1 3.4 1.2-7-5.1-5 7-.9z',
+  breeze: 'M3 8h9a3 3 0 1 0-3-3 M3 12h15a3 3 0 1 0-2.8-4 M5 16h8a2.7 2.7 0 1 1-2.6 3',
   camera: 'M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z M12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
   mic: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M5 11a7 7 0 0 0 14 0 M12 18v3 M9 21h6',
   bell: 'M6 16v-5a6 6 0 1 1 12 0v5l2 2H4z M10 20a2 2 0 0 0 4 0',
@@ -22,7 +27,7 @@ export const iconPaths = {
   globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M3 12h18 M12 3c2.5 2.7 3.5 5.7 3.5 9s-1 6.3-3.5 9c-2.5-2.7-3.5-5.7-3.5-9s1-6.3 3.5-9z',
   clip: 'M20 11.5 12 19.5a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9',
   repeat: 'M17 2l3 3-3 3 M4 11V9a4 4 0 0 1 4-4h12 M7 22l-3-3 3-3 M20 13v2a4 4 0 0 1-4 4H4',
-  key: 'M15 7a4 4 0 1 1-3.5 6L4 20.5V17h3v-3h3l1.5-1.5 M15.5 8.5h.01',
+  key: 'M10.5 10.5a5.5 5.5 0 1 1 3 3L11 16H8v3H5v2H3v-3z M16.5 7.5h.01',
   pencil: 'M4 20h4L19 9l-4-4L4 16z M14 6l4 4',
   sound: 'M4 9h4l5-4v14l-5-4H4z M16 9a4 4 0 0 1 0 6 M19 6a8 8 0 0 1 0 12',
   mute: 'M4 9h4l5-4v14l-5-4H4z M17 9l5 6 M22 9l-5 6',

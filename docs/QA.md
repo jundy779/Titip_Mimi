@@ -1,5 +1,11 @@
 # Skenario penerimaan
 
+## 21 Desember 2026 | Jurnal Ruang Iqlima
+
+- Chromium lokal dengan Playwright, lebar 320, 360, 390, 768, 1024 dan 1366 px. Pada sampel tema terang dan gelap, tujuh hari tetap sejajar dan halaman tidak melebar. Buka rincian tanggal, simpan catatan dan agenda fiktif, muat ulang, cari judul di Koleksi, buka Agenda serta Profil dan cek tujuan tautan Main. Semua lulus.
+- Build statis dan 142 tes Node lulus. Model, shader dan logika permainan tetap sama.
+- Tes widget Flutter mencakup tujuh target tanggal di lebar 360 dp, simpan saat keyboard muncul, serta ubah pengulangan segera setelah agenda selesai. Lihat hasil dan gambar tema terang serta gelap pada CI. Pengujian ini belum mencakup perangkat fisik atau akun produksi.
+
 Gunakan contoh fiktif “Ambil jahitan” dan “Canva Kampus”. Tulis tanggal, perangkat/browser, hasil aktual, serta bukti atau kendala untuk setiap pengujian. Tabel berikut adalah kriteria penerimaan.
 
 | ID | Coba | Lulus bila |

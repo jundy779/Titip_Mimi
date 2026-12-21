@@ -98,6 +98,7 @@ function configureForm(){
   const account = kind === 'account';
   el('account-fields').hidden = !account;
   el('identity').required = account;
+  el('judul').placeholder = account ? 'Misalnya, Google' : kind === 'agenda' ? 'Misalnya, ambil jahitan' : 'Misalnya, ide kado untuk Ibu';
   el('note-field').hidden = account;
   el('date-field').hidden = account;
   el('quick-days').hidden = account;
@@ -441,10 +442,12 @@ function collection(page){
     for(const item of rows){
       const button=make('button','');
       button.className='collection-item';button.dataset.kind=kindOf(item);
+      button.append(icon(({note:'note',agenda:'calendar',account:'key'})[kindOf(item)] || 'note','kind-icon'));
       const copy=make('div','');
       copy.append(make('small',kinds[kindOf(item)]+(item.attachments?.length?' · '+item.attachments.length+' lampiran':'')+(item.source==='telegram'?' · dari Telegram':'')),make('b',item.title));
       const preview=kindOf(item)==='account'?[item.identity,item.method].filter(Boolean).join(' · '):item.note;
       if(preview)copy.append(make('span',preview));
+      if(item.time)copy.append(make('time',new Date(item.time).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:item.allDay?undefined:'short'})));
       button.append(copy);
       button.onclick=()=>detail(item);
       results.append(button);
