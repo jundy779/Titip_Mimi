@@ -287,8 +287,9 @@ class _EditorState extends State<EntryEditor> {
           constraints: const BoxConstraints(maxWidth: 600),
           child: Form(
             key: form,
-            child: ListView(
-              padding: const EdgeInsets.all(20),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
               children: spaced([
                 DropdownButtonFormField<String>(
                   borderRadius: BorderRadius.circular(16),
@@ -495,21 +496,22 @@ class _EditorState extends State<EntryEditor> {
                       child: const Text('Lepas jadwal'),
                     ),
                 ],
-                if (error != null)
-                  Text(
-                    error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                const SizedBox(height: 4),
-                FilledButton(
+              ]),
+              )),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+                child: FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
                   onPressed: saving ? null : submit,
                   child: const Text('Simpan titipan'),
                 ),
-              ]),
-            ),
+              ),
+            ]),
           ),
         ),
       ),
