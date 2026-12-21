@@ -1,4 +1,3 @@
-import 'journal.dart';
 import 'package:flutter/material.dart';
 import 'sheet.dart';
 import 'bantu.dart';
@@ -291,15 +290,6 @@ class _EditorState extends State<EntryEditor> {
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: spaced([
-                JournalHeading(kind, JournalStyle.forKind(kind)),
-                if (widget.entry == null && kind != 'Akun') ...[
-                  OutlinedButton.icon(
-                    onPressed: reading ? null : readPhoto,
-                    icon: const Icon(Icons.photo_camera_outlined),
-                    label: const Text('Baca dari foto undangan'),
-                  ),
-                  if (photoNote.isNotEmpty) Text(photoNote),
-                ],
                 DropdownButtonFormField<String>(
                   borderRadius: BorderRadius.circular(16),
                   // Foto undangan bisa mengubah jenis jadi Agenda: kunci baru supaya pilihan ikut berganti.
@@ -317,6 +307,14 @@ class _EditorState extends State<EntryEditor> {
                           body.clear();
                         }),
                 ),
+                if (widget.entry == null && kind != 'Akun') ...[
+                  OutlinedButton.icon(
+                    onPressed: reading ? null : readPhoto,
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: const Text('Baca dari foto undangan'),
+                  ),
+                  if (photoNote.isNotEmpty) Text(photoNote),
+                ],
                 TextFormField(
                   controller: title,
                   maxLength: 100,
@@ -506,6 +504,7 @@ class _EditorState extends State<EntryEditor> {
                   ),
                 const SizedBox(height: 4),
                 FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
                   onPressed: saving ? null : submit,
                   child: const Text('Simpan titipan'),
                 ),

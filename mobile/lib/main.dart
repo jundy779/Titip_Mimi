@@ -203,6 +203,10 @@ class MimiApp extends ConsumerWidget {
           onSurfaceVariant: Color(dark ? 0xffd7c2ce : 0xff705965),
           outlineVariant: Color(dark ? 0xff574650 : 0xffe9d5da),
         );
+    OutlineInputBorder field(Color color, [double width = 1]) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: color, width: width),
+    );
     return ThemeData(
       useMaterial3: true,
       colorScheme: colors,
@@ -239,7 +243,10 @@ class MimiApp extends ConsumerWidget {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: colors.surface,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        border: field(colors.outlineVariant),
+        enabledBorder: field(Color.alphaBlend(colors.onSurface.withAlpha(28), colors.outlineVariant)),
+        focusedBorder: field(colors.primary, 2),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       ),
     );
   }
@@ -783,14 +790,22 @@ class _RoomState extends ConsumerState<Room> {
     );
   }
 
-  Widget row(Entry e) => Card(
+  Widget row(Entry e) => Material(
+    color: Theme.of(context).colorScheme.surface,
     child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      horizontalTitleGap: 12,
+      titleTextStyle: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       leading: e.done
           ? const Icon(Icons.check_circle_outline)
           : Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(color: JournalStyle.forKind(e.kind).color(context), borderRadius: BorderRadius.circular(14)),
-              child: JournalStyle.forKind(e.kind).sticker(40),
+              width: 40, height: 40,
+              decoration: BoxDecoration(color: JournalStyle.forKind(e.kind).color(context), borderRadius: BorderRadius.circular(12)),
+              child: Icon(switch (e.kind) {
+                'Akun' => Icons.key_outlined,
+                'Agenda' => Icons.event_outlined,
+                _ => Icons.description_outlined,
+              }, size: 21, color: Theme.of(context).colorScheme.onSurface),
             ),
       title: Text(e.title),
       trailing: coverImage(e, 52),
@@ -1003,6 +1018,7 @@ class _RoomState extends ConsumerState<Room> {
       final pending = agenda.where((e) => !e.done && DateUtils.isSameDay(e.time, date)).toList();
       final label = MaterialLocalizations.of(context).formatFullDate(date);
       return Semantics(
+        key: ValueKey('week-$offset'),
         button: true,
         label: '$label, ${pending.length} agenda tersisa',
         child: Material(
@@ -1036,18 +1052,14 @@ class _RoomState extends ConsumerState<Room> {
       );
     });
     return LayoutBuilder(builder: (context, constraints) {
-      final width = constraints.maxWidth;
-      if (width >= 7 * kMinInteractiveDimension) {
+      // Pertahankan bidang sentuh 48 dp. Hanya geser bila tujuh hari tidak muat.
+      final minimum = MediaQuery.textScalerOf(context).scale(26).clamp(kMinInteractiveDimension, 96.0).toDouble();
+      if (constraints.maxWidth >= dates.length * minimum) {
         return Row(children: [for (final date in dates) Expanded(child: date)]);
       }
-      // Jaga sasaran sentuh dan tampilkan semua tanggal tanpa geser.
-      final columns = (width / kMinInteractiveDimension).floor().clamp(1, 4);
-      return Wrap(
-        alignment: WrapAlignment.center,
-        runSpacing: 4,
-        children: [
-          for (final date in dates) SizedBox(width: width / columns, child: date),
-        ],
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [for (final date in dates) SizedBox(width: minimum, child: date)]),
       );
     });
   }
@@ -1058,39 +1070,47 @@ class _RoomState extends ConsumerState<Room> {
     final done = today.length - open.length;
     final text = Theme.of(context).textTheme;
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Sekarang', style: text.titleMedium),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text('Sekarang', style: text.titleMedium?.copyWith(
+              fontFamily: 'serif', fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+          ),
           if (open.isEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
               child: Text(today.isEmpty ? 'Belum ada agenda hari ini.' : 'Semua agenda hari ini sudah beres ♡'),
             )
           else
             ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(open.first.title, style: text.titleLarge),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+              title: Text(open.first.title, style: text.titleMedium),
               subtitle: Text([stamp(context, open.first.time!), if (open.length > 1) '+${open.length - 1} agenda lain'].join(' · ')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => detail(open.first),
             ),
           weekPreview(agenda, now),
-          if (today.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            LinearProgressIndicator(value: done / today.length, borderRadius: BorderRadius.circular(4)),
-            const SizedBox(height: 4),
-            Text('$done dari ${today.length} selesai', style: text.labelMedium),
-          ],
+          if (today.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Row(children: [
+                Expanded(child: LinearProgressIndicator(value: done / today.length, borderRadius: BorderRadius.circular(4))),
+                const SizedBox(width: 12),
+                Text('$done dari ${today.length} selesai', style: text.labelMedium),
+              ]),
+            ),
         ]),
       ),
     );
   }
 
-  // Pintasan titip seperti di web: stiker Mimi di atas warna lembut, label di bawahnya.
+  // Empat jenis titipan memakai ikon yang sama dengan daftar Koleksi.
   Widget quickActions() {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    Widget action(String pose, String label, Color wash, String hint, VoidCallback onTap) => Expanded(
+    Widget action(IconData symbol, String label, Color wash, String hint, VoidCallback onTap) => Expanded(
           child: Semantics(
             button: true,
             label: hint,
@@ -1105,9 +1125,9 @@ class _RoomState extends ConsumerState<Room> {
                   padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
                   child: Column(children: [
                     Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(color: wash, shape: BoxShape.circle),
-                      child: Image.asset('assets/mimi/v1/$pose.webp', width: 42, height: 42, cacheWidth: 126, excludeFromSemantics: true),
+                      width: 44, height: 44,
+                      decoration: BoxDecoration(color: wash, borderRadius: BorderRadius.circular(15)),
+                      child: Icon(symbol, size: 23, color: Theme.of(context).colorScheme.onSurface),
                     ),
                     const SizedBox(height: 4),
                     Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelLarge),
@@ -1117,12 +1137,18 @@ class _RoomState extends ConsumerState<Room> {
             ),
           ),
         );
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      action('write', 'Catatan', JournalStyle.note.color(context), 'Titip catatan', () => edit(null, 'Catatan')),
-      action('planner', 'Agenda', JournalStyle.agenda.color(context), 'Titip agenda', () => edit(null, 'Agenda')),
-      action('privacy', 'Akun', JournalStyle.account.color(context), 'Titip akun', () => edit(null, 'Akun')),
-      action('letter', 'Tumpahkan', Color(dark ? 0xff4a3f2a : 0xfff7e3b5), 'Tumpahkan pikiran', dump),
-    ]);
+    final items = <Widget>[
+      action(Icons.description_outlined, 'Catatan', JournalStyle.note.color(context), 'Titip catatan', () => edit(null, 'Catatan')),
+      action(Icons.event_outlined, 'Agenda', JournalStyle.agenda.color(context), 'Titip agenda', () => edit(null, 'Agenda')),
+      action(Icons.key_outlined, 'Akun', JournalStyle.account.color(context), 'Titip akun', () => edit(null, 'Akun')),
+      action(Icons.edit_outlined, 'Tumpahkan', Color(dark ? 0xff4a3f2a : 0xfff7e3b5), 'Tumpahkan pikiran', dump),
+    ];
+    return LayoutBuilder(builder: (context, box) {
+      if (box.maxWidth >= MediaQuery.textScalerOf(context).scale(320)) {
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: items);
+      }
+      return Column(children: [Row(children: items.take(2).toList()), Row(children: items.skip(2).toList())]);
+    });
   }
 
   Widget tile(Widget icon, String label, VoidCallback onTap) => Material(
@@ -1136,7 +1162,7 @@ class _RoomState extends ConsumerState<Room> {
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               icon,
               const SizedBox(height: 4),
-              Text(label, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelLarge),
+              Text(label, textAlign: TextAlign.center, maxLines: MediaQuery.textScalerOf(context).scale(20) > 24 ? 2 : 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelLarge),
             ]),
           ),
         ),
@@ -1144,9 +1170,8 @@ class _RoomState extends ConsumerState<Room> {
 
   Widget dayTiles() {
     final prefs = ref.read(prefsProvider), partner = ref.read(partnerProvider);
-    Widget sticker(String pose) => Image.asset('assets/mimi/v1/$pose.webp', width: 44, height: 44, cacheWidth: 132, excludeFromSemantics: true);
-    // Tinggi ubin mengikuti isinya (stiker + label pada ukuran huruf HP), bukan lebar layar,
-    // supaya label tidak terpotong di layar sempit atau saat huruf diperbesar.
+    Widget symbol(IconData icon) => Icon(icon, color: Theme.of(context).colorScheme.primary, size: 23);
+    // Beri dua baris untuk teks besar dan jaga ukuran sasaran sentuh.
     final label = MediaQuery.textScalerOf(context).scale(20);
     return GridView(
       shrinkWrap: true,
@@ -1155,16 +1180,16 @@ class _RoomState extends ConsumerState<Room> {
         crossAxisCount: 3,
         mainAxisSpacing: 8,
         crossAxisSpacing: 8,
-        mainAxisExtent: 10 + 44 + 4 + label + 10 + 4,
+        mainAxisExtent: 56 + label * (label > 24 ? 2 : 1),
       ),
       children: [
-        tile(sticker('done'), 'To-Do', () => openSheet(() => DailyList(prefs: prefs))),
-        tile(sticker('remind'), 'Cek keluar', () => openSheet(() => OutCard(prefs: prefs, onAllPacked: () => say('task')))),
-        tile(sticker('celebrate'), 'Bangga', () => openSheet(() => ProudCard(prefs: prefs, onWin: () => say('allDone')))),
+        tile(symbol(Icons.checklist_rounded), 'To-Do', () => openSheet(() => DailyList(prefs: prefs))),
+        tile(symbol(Icons.work_outline_rounded), 'Cek keluar', () => openSheet(() => OutCard(prefs: prefs, onAllPacked: () => say('task')))),
+        tile(symbol(Icons.star_border_rounded), 'Bangga', () => openSheet(() => ProudCard(prefs: prefs, onWin: () => say('allDone')))),
         tile(
           ListenableBuilder(
             listenable: partner,
-            builder: (ctx, child) => Badge(isLabelVisible: partner.unread > 0, child: sticker('linked')),
+            builder: (ctx, child) => Badge(isLabelVisible: partner.unread > 0, child: symbol(Icons.mail_outline_rounded)),
           ),
           'Surat',
           () => openSheet(() => ListenableBuilder(
@@ -1181,8 +1206,8 @@ class _RoomState extends ConsumerState<Room> {
                       ),
               )),
         ),
-        tile(sticker('sleep'), 'Ruang lega', () => openLega(context, prefs, say)),
-        tile(sticker('welcome'), 'Main', () => openKamar(context, ref.read(syncProvider))),
+        tile(symbol(Icons.air_rounded), 'Ruang lega', () => openLega(context, prefs, say)),
+        tile(Image.asset('assets/mimi/v1/welcome.webp', width: 30, height: 30, cacheWidth: 90, excludeFromSemantics: true), 'Main', () => openKamar(context, ref.read(syncProvider))),
       ],
     );
   }
@@ -1280,9 +1305,12 @@ class _RoomState extends ConsumerState<Room> {
       floatingActionButton: widget.index == 3 || widget.index == 0
           ? null
           : FloatingActionButton.extended(
-              onPressed: () => edit(),
+              elevation: 0,
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
+              onPressed: () => edit(null, widget.index == 1 && filter != 'Semua' ? filter : null),
               icon: const Icon(Icons.add),
-              label: const Text('Titip sesuatu'),
+              label: Text(widget.index == 2 ? 'Tambah agenda' : 'Titip sesuatu'),
             ),
       body: Stack(
         children: [
@@ -1322,7 +1350,7 @@ class _RoomState extends ConsumerState<Room> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 800),
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 100),
+                      padding: EdgeInsets.fromLTRB(width < 376 ? 12 : 18, 8, width < 376 ? 12 : 18, 100),
                       children: [
                         if (widget.index == 0)
                           HomeHero(
@@ -1405,7 +1433,13 @@ class _RoomState extends ConsumerState<Room> {
                             nowCard(agenda, now),
                             const SizedBox(height: 8),
                             quickActions(),
-                            const Divider(height: 24, indent: 8, endIndent: 8),
+                            const SizedBox(height: 10),
+                            Row(children: [
+                              Text('Teman harian', style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontFamily: 'serif', fontWeight: FontWeight.bold)),
+                              const SizedBox(width: 14),
+                              const Expanded(child: Divider()),
+                            ]),
                             dayTiles(),
                           ],
                           if (widget.index == 1) ...[
@@ -1499,8 +1533,17 @@ class _RoomState extends ConsumerState<Room> {
                             ),
                           if (widget.index == 2)
                             ...agendaSections(rows, now)
-                          else
-                            ...rows.map(row),
+                          else if (rows.isNotEmpty)
+                            Card(
+                              margin: const EdgeInsets.only(top: 8),
+                              clipBehavior: Clip.antiAlias,
+                              child: Column(children: [
+                                for (final (i, entry) in rows.indexed) ...[
+                                  if (i > 0) const Divider(height: 1, indent: 66, endIndent: 16),
+                                  row(entry),
+                                ],
+                              ]),
+                            ),
                         ],
                       ],
                     ),
@@ -1651,9 +1694,7 @@ class HomeHero extends StatelessWidget {
         ),
       ),
       child: Stack(children: [
-        Positioned(right: -40, bottom: -70, child: _blob(dark ? 0xff3c4a3a : 0xffc5d8a9, 200)),
-        Positioned(right: -10, bottom: -90, child: _blob(dark ? 0xff33402f : 0xff9fbf97, 170)),
-        Positioned(right: 22, top: 16, child: _blob(dark ? 0xffc9a650 : 0xffffd47a, 34)),
+        Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: JournalGarden(dark)))),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 12, 18),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -1674,7 +1715,7 @@ class HomeHero extends StatelessWidget {
               child: InkResponse(
                 onTap: onPet,
                 radius: 56,
-                child: Image.asset('assets/mimi/v1/$pose.webp', width: 108, height: 108, cacheWidth: 324, excludeFromSemantics: true),
+                child: Image.asset('assets/mimi/v1/$pose.webp', width: MediaQuery.sizeOf(context).width < 355 ? 80 : 114, height: 114, cacheWidth: 342, excludeFromSemantics: true),
               ),
             ),
           ]),
@@ -1683,11 +1724,6 @@ class HomeHero extends StatelessWidget {
     );
   }
 
-  static Widget _blob(int color, double size) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: Color(color), shape: BoxShape.circle),
-      );
 }
 
 /// Kartu isi halaman pengaturan Profil: tulisan dan sakelar sejajar di satu tepi.
