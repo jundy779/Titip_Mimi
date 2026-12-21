@@ -39,10 +39,9 @@ class JournalHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(bottom: 16),
-    padding: const EdgeInsets.all(14),
+    padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
     decoration: BoxDecoration(
-      color: style.color(context),
-      borderRadius: BorderRadius.circular(24),
+      border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
     ),
     child: Row(
       children: [
@@ -55,7 +54,8 @@ class JournalHeading extends StatelessWidget {
               context,
             ).textTheme.headlineSmall?.copyWith(
               fontFamily: 'serif',
-              fontSize: MediaQuery.sizeOf(context).width <= 600 ? 18 : null,
+              fontWeight: FontWeight.w700,
+              fontSize: MediaQuery.sizeOf(context).width <= 600 ? 22 : null,
             ),
           ),
         ),
@@ -92,4 +92,48 @@ class _GridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GridPainter oldDelegate) => color != oldDelegate.color;
+}
+
+// Taman mengikuti sisi kanan kartu. Ruang teks di kiri tetap tenang.
+class JournalGarden extends CustomPainter {
+  const JournalGarden(this.dark);
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint();
+    final edge = size.width;
+    final floor = size.height;
+    canvas.drawCircle(Offset(edge - 38, 33), 22, paint..color = const Color(0x29fff9e0));
+    canvas.drawCircle(Offset(edge - 38, 33), 15, paint..color = Color(dark ? 0xffffeac0 : 0xffffcf75));
+    if (dark) {
+      canvas.drawCircle(Offset(edge - 32, 29), 13, paint..color = const Color(0xff432c36));
+    }
+    canvas.save();
+    canvas.translate(edge, floor);
+    canvas.drawPath(Path()
+      ..moveTo(-176, 0)
+      ..quadraticBezierTo(-110, -90, 0, -77)
+      ..lineTo(0, 0)..close(), paint..color = Color(dark ? 0xff485344 : 0xffc9daaf));
+    canvas.drawPath(Path()
+      ..moveTo(-148, 0)
+      ..quadraticBezierTo(-78, -56, 0, -45)
+      ..lineTo(0, 0)..close(), paint..color = Color(dark ? 0xff344338 : 0xff9fbe92));
+    for (final pos in const [Offset(-122,-18), Offset(-105,-11), Offset(-24,-27), Offset(-12,-40)]) {
+      canvas.save();
+      canvas.translate(pos.dx, pos.dy);
+      canvas.drawLine(Offset.zero, const Offset(-2, 20), paint..color = const Color(0xff628661)..strokeWidth = 1.3);
+      paint.color = const Color(0xfffff7e2);
+      for (var i = 0; i < 5; i++) {
+        canvas.drawCircle(const Offset(0, -3), 2.2, paint);
+        canvas.rotate(1.256637);
+      }
+      canvas.drawCircle(Offset.zero, 2, paint..color = const Color(0xffecac64));
+      canvas.restore();
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(JournalGarden oldDelegate) => oldDelegate.dark != dark;
 }

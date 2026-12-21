@@ -39,6 +39,23 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('Tujuh hari sejajar pada HP 360 dp dan tetap bisa diketuk', (tester) async {
+    await boot(tester);
+    tester.view.physicalSize = const Size(360, 780);
+    await tester.pumpAndSettle();
+    final dates = List.generate(7, (i) => find.byKey(ValueKey('week-$i')));
+    final first = tester.getRect(dates.first);
+    for (final date in dates) {
+      final rect = tester.getRect(date);
+      expect(rect.top, closeTo(first.top, 0.1));
+      expect(rect.width, greaterThanOrEqualTo(kMinInteractiveDimension));
+      expect(rect.right, lessThanOrEqualTo(360));
+    }
+    await tester.tap(dates.last);
+    await tester.pumpAndSettle();
+    expect(find.text('Tidak ada agenda tersisa.'), findsOneWidget);
+  });
+
   testWidgets('Hari Ini: cek sebelum keluar dan dinding bangga', (tester) async {
     final prefs = await boot(tester);
     // Hari Ini muat satu layar: fitur dibuka dari ubin ke lembar bawah.

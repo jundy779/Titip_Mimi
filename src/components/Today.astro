@@ -2,32 +2,36 @@
 import DailyList from './DailyList.astro';
 import { Image } from 'astro:assets';
 import welcome from '../../assets/mimi/v1/welcome.webp';
-import write from '../../assets/mimi/v1/write.webp';
-import planner from '../../assets/mimi/v1/planner.webp';
-import privacy from '../../assets/mimi/v1/privacy.webp';
-import letter from '../../assets/mimi/v1/letter.webp';
-import done from '../../assets/mimi/v1/done.webp';
-import remind from '../../assets/mimi/v1/remind.webp';
-import celebrate from '../../assets/mimi/v1/celebrate.webp';
-import linked from '../../assets/mimi/v1/linked.webp';
-import sleep from '../../assets/mimi/v1/sleep.webp';
-// Hari Ini dibuat muat satu layar HP: sapaan, kartu Sekarang, lalu dua baris pintasan.
-// Fitur harian dibuka sebagai lembar dari bawah, bukan ditumpuk ke bawah halaman.
+import LineIcon from './LineIcon.astro';
+
 const shortcuts = [
-  {kind:'note', label:'Catatan', art:write},
-  {kind:'agenda', label:'Agenda', art:planner},
-  {kind:'account', label:'Akun', art:privacy}
-];
+  {kind:'note', label:'Catatan', symbol:'note'},
+  {kind:'agenda', label:'Agenda', symbol:'calendar'},
+  {kind:'account', label:'Akun', symbol:'key'}
+] as const;
 const daily = [
-  {sheet:'todo', label:'To-Do', art:done},
-  {sheet:'out', label:'Cek keluar', art:remind},
-  {sheet:'proud', label:'Bangga', art:celebrate},
-  {sheet:'letters', label:'Surat', art:linked},
-];
+  {sheet:'todo', label:'To-Do', symbol:'list'},
+  {sheet:'out', label:'Cek keluar', symbol:'bag'},
+  {sheet:'proud', label:'Bangga', symbol:'star'},
+  {sheet:'letters', label:'Surat', symbol:'mail'},
+] as const;
+const flowers = [[19,95,0.72],[39,83,1],[55,104,0.7],[180,76,0.95],[199,57,1.12],[209,91,0.76]];
 ---
 <div class="spread journal">
   <section class="intro">
-    <div class="garden-scene" aria-hidden="true"><i class="garden-sun"></i><i class="garden-cloud"></i></div>
+    <div class="garden-scene" aria-hidden="true"><i class="garden-sun"></i><i class="garden-cloud"></i>
+      <svg class="meadow" viewBox="0 0 220 120" fill="none">
+        <path d="M0 120Q90 4 220 26V120Z" fill="var(--hill-back)" />
+        <path d="M28 120Q105 46 220 54V120Z" fill="var(--hill-front)" />
+        {flowers.map(([x,y,scale]) => (
+          <g transform={`translate(${x} ${y}) scale(${scale})`}>
+            <path d="M0 0Q-4 14 1 39M-1 15Q-8 15-9 9Q-3 9-1 15M-1 21Q5 12 10 14Q6 21-1 21" stroke="#60865d" stroke-width="1.4" fill="#779c6e" />
+            {[0,72,144,216,288].map(a => <ellipse transform={`rotate(${a})`} cy="-4" rx="2.7" ry="3.6" fill="#fff9e9"/>)}
+            <circle r="3" fill="#f1af51" />
+          </g>
+        ))}
+      </svg>
+    </div>
     <div class="greeting"><p class="date"></p><h1>Hai, Iqlima&nbsp;♡</h1><p class="mimi-line" hidden></p><p class="celebrate" data-celebrate hidden></p></div>
     <button type="button" class="welcome-art welcome-pet" aria-label="Elus Mimi" aria-describedby="pet-status">
       <Image src={welcome} width={260} height={260} alt="" fetchpriority="high" />
@@ -42,16 +46,17 @@ const daily = [
     <button type="button" class="now-letter" data-now-letter hidden></button>
   </section>
   <div class="journal-actions" role="group" aria-label="Titip cepat">
-    {shortcuts.map(({kind,label,art}) => <button type="button" data-capture-kind={kind}>
-      <Image src={art} width={88} height={88} alt="" /><span>{label}</span>
+    {shortcuts.map(({kind,label,symbol}) => <button type="button" data-capture-kind={kind}>
+      <LineIcon name={symbol} size={23} /><span>{label}</span>
     </button>)}
-    <button type="button" data-dump><Image src={letter} width={88} height={88} alt="" /><span>Tumpahkan</span></button>
+    <button type="button" data-dump><LineIcon name="pencil" size={23} /><span>Tumpahkan</span></button>
   </div>
   <div class="daily-tiles" role="group" aria-label="Teman harian">
-    {daily.map(({sheet,label,art}) => <button type="button" data-open-sheet={sheet} aria-haspopup="dialog">
-      <Image src={art} width={88} height={88} alt="" /><span>{label}</span>
+    <h2>Teman harian</h2>
+    {daily.map(({sheet,label,symbol}) => <button type="button" data-open-sheet={sheet} aria-haspopup="dialog">
+      <LineIcon name={symbol} size={23} /><span>{label}</span>
     </button>)}
-    <button type="button" data-lega aria-haspopup="dialog"><Image src={sleep} width={88} height={88} alt="" /><span>Ruang lega</span></button>
+    <button type="button" data-lega aria-haspopup="dialog"><LineIcon name="breeze" size={23} /><span>Ruang lega</span></button>
     <a class="tile-link" href="/kamar-mimi.html"><Image src={welcome} width={88} height={88} alt="" /><span>Main</span></a>
   </div>
 

@@ -1,4 +1,3 @@
-import 'journal.dart';
 import 'package:flutter/material.dart';
 import 'sheet.dart';
 import 'bantu.dart';
@@ -288,18 +287,10 @@ class _EditorState extends State<EntryEditor> {
           constraints: const BoxConstraints(maxWidth: 600),
           child: Form(
             key: form,
-            child: ListView(
-              padding: const EdgeInsets.all(20),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
               children: spaced([
-                JournalHeading(kind, JournalStyle.forKind(kind)),
-                if (widget.entry == null && kind != 'Akun') ...[
-                  OutlinedButton.icon(
-                    onPressed: reading ? null : readPhoto,
-                    icon: const Icon(Icons.photo_camera_outlined),
-                    label: const Text('Baca dari foto undangan'),
-                  ),
-                  if (photoNote.isNotEmpty) Text(photoNote),
-                ],
                 DropdownButtonFormField<String>(
                   borderRadius: BorderRadius.circular(16),
                   // Foto undangan bisa mengubah jenis jadi Agenda: kunci baru supaya pilihan ikut berganti.
@@ -317,6 +308,14 @@ class _EditorState extends State<EntryEditor> {
                           body.clear();
                         }),
                 ),
+                if (widget.entry == null && kind != 'Akun') ...[
+                  OutlinedButton.icon(
+                    onPressed: reading ? null : readPhoto,
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: const Text('Baca dari foto undangan'),
+                  ),
+                  if (photoNote.isNotEmpty) Text(photoNote),
+                ],
                 TextFormField(
                   controller: title,
                   maxLength: 100,
@@ -497,20 +496,22 @@ class _EditorState extends State<EntryEditor> {
                       child: const Text('Lepas jadwal'),
                     ),
                 ],
-                if (error != null)
-                  Text(
-                    error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                const SizedBox(height: 4),
-                FilledButton(
+              ]),
+              )),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+                child: FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
                   onPressed: saving ? null : submit,
                   child: const Text('Simpan titipan'),
                 ),
-              ]),
-            ),
+              ),
+            ]),
           ),
         ),
       ),

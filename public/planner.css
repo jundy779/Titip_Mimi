@@ -325,11 +325,7 @@ body[data-page], body.design-guide {
 .journal .intro .date { color: #704657; }
 .journal .intro .quick { background: #823657; color: #fff9f3; }
 .garden-scene { position:absolute; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
-.garden-scene::before,.garden-scene::after {
-  content:''; position:absolute; bottom:-36%; right:-12%; width:56%; height:70%;
-  background:var(--hill-back); border-radius:55% 55% 0 0; transform:rotate(-13deg);
-}
-.garden-scene::after { right:-22%; bottom:-41%; background:var(--hill-front); transform:rotate(-19deg); }
+.garden-scene .meadow { position:absolute; right:0; bottom:0; width:52%; height:auto; }
 .garden-sun { position:absolute; top:9%; right:7%; width:clamp(1.7rem,4vw,3.75rem); aspect-ratio:1;
   border-radius:50%; background:#ffd17f; box-shadow:0 0 0 6px #fff1cf82; }
 .garden-cloud { position:absolute; top:21%; right:29%; width:3rem; height:.75rem; border-radius:2rem; background:#fff6e9; }
@@ -347,7 +343,7 @@ body[data-page], body.design-guide {
 :root[data-theme=dark] .garden-cloud { background:#998596; }
 @media(max-width:600px) {
   .journal-actions button { background:transparent; border:0; padding:.3rem .1rem; box-shadow:none; }
-  .journal-actions img { width:3.5rem; }
+  
   .room-menu nav {
     left:50%; right:auto; bottom:max(.5rem,env(safe-area-inset-bottom)); transform:translateX(-50%);
     width:min(calc(100% - 1rem),24rem); border:1px solid var(--line); border-radius:1.4rem;
@@ -635,7 +631,7 @@ body > dialog h2 { margin:.1rem 0 1rem; font:600 1.35rem/1.3 Georgia,serif; }
 @media (max-width:600px) {
   .journal-actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
-.journal .intro .celebrate { margin:.5rem 0 0; display:inline-block; padding:.3rem .8rem; border-radius:var(--mimi-radius-pill); background:#fff4d6; color:#6b4a10; font-weight:650; font-size:.9375rem; }
+.journal .intro .celebrate:not([hidden]) { margin:.5rem 0 0; display:inline-block; padding:.3rem .8rem; border-radius:var(--mimi-radius-pill); background:#fff4d6; color:#6b4a10; font-weight:650; font-size:.9375rem; }
 .iqlima-cards { grid-column:1/-1; display:grid; grid-template-columns:repeat(auto-fit,minmax(16rem,1fr)); gap:clamp(.75rem,2vw,1.25rem); }
 .iqlima-cards .sheet { margin:0; }
 .iqlima-cards h2 { margin-top:0; }
@@ -704,7 +700,7 @@ body > dialog h2 { margin:.1rem 0 1rem; font:600 1.35rem/1.3 Georgia,serif; }
 html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 body { padding-left:env(safe-area-inset-left); padding-right:env(safe-area-inset-right); }
 .list-priority select { min-height:44px; }
-.journal .intro .quick { white-space:nowrap; }
+.journal .intro .quick { max-width:100%; white-space:normal; }
 
 /* Tombol dialog selalu kelihatan walau isinya perlu digulir */
 dialog #form > .row:last-child, .iqlima-dialog .row:last-child {
@@ -931,7 +927,7 @@ dialog #form > .row:last-child, .iqlima-dialog .row:last-child {
   .journal .intro { gap:.5rem 1rem; }
   .journal-actions { gap:.45rem; }
   .journal-actions button { padding:.45rem .25rem; font-size:.8125rem; }
-  .journal-actions img { width:2.4rem; }
+  
   .now-card { padding:.85rem 1rem; }
   .day-sheet[open] { width:100%; max-width:none; margin:auto 0 0; border-radius:24px 24px 0 0; padding-bottom:max(1.25rem,env(safe-area-inset-bottom)); max-height:88dvh; overflow:auto; }
 }
@@ -1090,15 +1086,15 @@ body .page-frame .journal-heading {
 }
 .page-frame .heading-label h1 { font-size:clamp(1.4rem,3vw,2rem); letter-spacing:-.035em }
 body .page-frame .sheet, body .journal .sheet { box-shadow:none; border-radius:14px }
-body .journal .now-card { background:var(--mimi-surface); border:0; border-block:1px solid var(--line); border-radius:0; padding:.8rem .25rem }
+body .journal .now-card { background:var(--mimi-surface-container); padding:clamp(.8rem,2vw,1.4rem); border-radius:20px }
 .journal .now-card h2 { color:var(--mimi-primary) }
 .journal .next p { margin:.25rem 0 }
-.journal .daily-tiles { gap:.25rem; border-top:1px dashed var(--line); padding-top:.55rem }
+.journal .daily-tiles { gap:.25rem; padding-top:.4rem }
 body .journal .daily-tiles :is(button,a),body .journal .journal-actions button {
   background:transparent; border:0; box-shadow:none; border-radius:12px
 }
-body .journal .daily-tiles img { width:3rem; height:3rem; object-fit:contain }
-body .journal .journal-actions img { border-radius:50% }
+body .journal .daily-tiles img { width:2rem; height:2rem; object-fit:contain }
+
 .journal .greeting h1 { font-size:clamp(1.45rem,4vw,2.7rem); line-height:1.12; letter-spacing:-.035em }
 .journal .greeting .date { font-size:.82rem; font-weight:550 }
 .journal .intro { border:0; box-shadow:none }
@@ -1107,7 +1103,8 @@ body .journal .journal-actions img { border-radius:50% }
   padding:.3rem 0; min-width:0; min-height:48px; display:grid; justify-items:center;
   border:none; background:none; border-radius:12px; color:var(--ink); font:inherit; font-size:.92rem
 }
-.week-preview small { font-size:.71rem }
+.week-preview small { font-size:.76rem }
+.week-preview strong { font:600 1.05rem/1.4 system-ui,sans-serif; font-variant-numeric:tabular-nums }
 .week-preview button::after { content:""; width:4px; height:4px; border-radius:50%; margin-top:2px }
 .week-preview .busy::after { background:currentColor }
 .week-preview button[aria-current] { background:var(--mimi-primary-container); color:var(--mimi-on-primary-container) }
@@ -1127,3 +1124,104 @@ body .journal .journal-actions img { border-radius:50% }
 .timeline .agenda-query input[type=search] { min-width:0; margin:0 }
 .agenda-query button { flex:none; padding:.65rem }
 .agenda-query button[aria-pressed=true] { color:var(--mimi-on-primary); background:var(--mimi-primary) }
+
+/* Jurnal pribadi. Ilustrasi utama tetap menjadi tempat untuk mengelus Mimi. */
+.journal .greeting { min-width:0; overflow-wrap:anywhere }
+.journal .intro { border-radius:24px; grid-template-columns:minmax(0,1fr) 34%; gap:1rem .5rem }
+.journal .intro .welcome-pet { align-self:end; max-width:12rem; margin-bottom:-.3rem }
+.journal .greeting .mimi-line { font-size:clamp(.94rem,1.2vw,1.05rem); max-width:32ch }
+.journal .intro .celebrate[hidden] { display:none }
+.journal .intro .quick { padding-inline:1.2rem }
+.journal .now-card h2, .journal .daily-tiles h2 { font:700 1.22rem/1.3 Georgia,serif; letter-spacing:-.02em; margin:0 }
+.journal .now-card .next { margin:.25rem 0 .85rem }
+.journal .now-card .next h3 { font:600 1.1rem/1.4 system-ui,sans-serif }
+.journal .now-card .next > div { min-width:0; flex:1 }
+.journal .next button { color:var(--mimi-primary); background:none; font-size:.9rem }
+.journal .daily-tiles h2 { grid-column:1/-1; display:flex; align-items:center; gap:1rem; margin-bottom:.4rem }
+.journal .daily-tiles h2::after { content:''; height:1px; flex:1; background:var(--line) }
+.journal .daily-tiles .line-icon { color:var(--mimi-primary); width:1.5rem; height:2rem }
+.journal .journal-actions button { justify-content:center; flex-direction:column; gap:.4rem; padding:.45rem .1rem; font-size:.89rem; overflow-wrap:anywhere }
+.journal .journal-actions .line-icon {
+  box-sizing:content-box; background:color-mix(in srgb,var(--wash) 45%,var(--mimi-surface-container));
+  color:var(--ink); width:1.4rem; height:1.4rem; padding:.68rem; border-radius:.95rem;
+}
+:root[data-theme=dark] .journal .journal-actions .line-icon { background:color-mix(in srgb,var(--wash) 20%,var(--mimi-surface-container)) }
+.journal .rapor-banner { margin:0; align-self:start; min-width:0; padding:.4rem .8rem }
+.journal .rapor-banner img { width:2rem; height:2rem }
+@media (min-width:861px) {
+  .spread.journal {
+    grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);
+    grid-template-areas:'intro now' 'intro daily' 'actions daily';
+    gap:1.35rem 2rem; max-width:69rem; margin-inline:auto;
+  }
+  .spread.journal:has(.rapor-banner) { grid-template-areas:'intro now' 'intro report' 'actions daily' }
+  .journal .rapor-banner { grid-area:report }
+  .journal .intro { min-height:17rem }
+  .journal .intro h1 { font-size:clamp(1.7rem,3vw,2.65rem) }
+  .journal .daily-tiles { align-self:start }
+  .journal .journal-actions { align-self:start }
+  .profile-menu.sheet { max-width:none; padding:1rem }
+  .profile-menu .menu-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem 1.6rem }
+  .profile-menu .menu-list li { min-width:0 }
+  .profile-menu .menu-row .menu-text small { white-space:normal }
+}
+@media (min-width:601px) and (max-width:860px) {
+  .spread.journal { display:grid; grid-template-areas:'intro intro' 'now now' 'actions daily'; }
+  .spread.journal:has(.rapor-banner) { grid-template-areas:'intro intro' 'now now' 'report report' 'actions daily' }
+  .journal .rapor-banner { grid-area:report }
+  .journal .intro .welcome-pet { max-width:9.5rem }
+}
+@media(max-width:600px) {
+  .spread.journal { display:flex; gap:.8rem }
+  .journal .intro { padding:1.15rem; gap:.75rem .35rem }
+  .journal .intro .welcome-pet { transform:translateY(-.35rem) }
+  .journal .garden-cloud { right:30%; top:13%; width:1.6rem; height:.4rem }
+  .journal .garden-cloud::before { width:.95rem; height:.75rem }
+  .journal .journal-actions button { font-size:.82rem }
+  .journal .now-card .week-preview { margin-inline:-.54rem }
+  .journal .daily-tiles :is(button,a) { min-height:4.15rem; padding:.16rem }
+}
+@media(max-width:359px) {
+  .journal .intro .quick { grid-column:1/-1; justify-self:stretch }
+  .journal .intro .welcome-pet { align-self:center; transform:none }
+  .garden-scene .meadow { width:44% }
+  .journal .journal-actions { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .journal .journal-actions button { flex-direction:row; justify-content:flex-start; gap:.35rem }
+  .journal .journal-actions .line-icon { flex:none; padding:.48rem; width:1.2rem; height:1.2rem }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .journal :is(.daily-tiles,.journal-actions) .line-icon { transition:transform 160ms ease-out }
+  .journal :is(.daily-tiles,.journal-actions) button:active .line-icon { transform:scale(.91) }
+}
+
+/* Baca beberapa titipan sekaligus tanpa mengulang bingkai untuk setiap item. */
+.collection .collection-results { display:block }
+.collection .collection-item {
+  width:100%; padding:.95rem .35rem; border:0; border-radius:0; color:var(--ink);
+  border-bottom:1px solid var(--line); background:transparent;
+}
+.collection .collection-item:last-child { border-bottom:0 }
+.collection .collection-item:is(:hover,:focus-visible) { background:color-mix(in srgb,var(--tab-wash) 32%,transparent) }
+.collection-item .kind-icon { flex:none; box-sizing:content-box; padding:.68rem; background:var(--tab-wash); border-radius:.85rem }
+.collection .collection-item div { display:flex; flex-direction:column; gap:.18rem; flex:1 }
+.collection .collection-item b { font:600 1rem/1.4 system-ui,sans-serif; margin:0; order:-1 }
+.collection .collection-item small { padding:0; color:var(--mimi-primary); background:none; font-size:.79rem }
+.collection-item time { font-size:.9rem; color:var(--mimi-on-surface-variant) }
+.collection-item::after { content:'›'; color:var(--mimi-on-surface-variant); font-size:1.35rem }
+.collection-tools .chips { gap:.3rem }
+.collection-tools .chips .chip { font-size:.875rem; padding-inline:.75rem }
+.collection .collection-tools input, #form :is(input,textarea,select), .agenda-query input[type=search] {
+  border-color:color-mix(in srgb,var(--ink) 18%,var(--line)); border-radius:.9rem;
+  background:var(--mimi-surface-container);
+}
+#form .file-pick { border:0; background:var(--mimi-journal-rose); color:var(--ink); border-radius:12px }
+#form > h2 { font-size:1.55rem; margin-bottom:1.1rem }
+#form .row .primary { padding-inline:1.35rem; border-radius:2rem }
+@media(max-width:420px) {
+  .collection-tools .chips { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .collection-tools .chips .chip { padding-inline:0; font-size:.8rem }
+  #form .row .primary { flex:1 }
+}
+@media(max-width:349px) {
+  .collection-tools .chips { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}

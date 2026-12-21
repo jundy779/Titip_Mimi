@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:titip_mimi/main.dart';
-import 'package:titip_mimi/editor.dart';
 import 'package:titip_mimi/entry.dart';
 
 void main() {
@@ -21,12 +20,13 @@ void main() {
     await tester.tap(find.text('Titip sesuatu'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, 'Bawa buku');
-    // Form makin panjang (foto undangan, tempat): gulir dulu ke tombol simpan.
-    await tester.scrollUntilVisible(
-      find.text('Simpan titipan'),
-      200,
-      scrollable: find.descendant(of: find.byType(EntryEditor), matching: find.byType(Scrollable)).first,
-    );
+    // Simpan tetap terjangkau di luar daftar isian, juga ketika keyboard terbuka.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(find.text('Simpan titipan').hitTestable(), findsOneWidget);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Simpan titipan'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Koleksi'));
