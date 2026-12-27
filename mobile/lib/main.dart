@@ -337,7 +337,10 @@ class _RoomState extends ConsumerState<Room> {
       final e = ref.read(entriesProvider).where((x) => x.id == a.id).firstOrNull;
       if (e == null || e.done) continue;
       // Jam Android dan Flutter harus sama meskipun aplikasi baru dibuka beberapa menit kemudian.
-      if (a.tappedAt != null && e.due?.isAfter(a.tappedAt!) == true) continue;
+      // AlarmManager hanya menyimpan milidetik, sedangkan DateTime juga memuat mikrodetik.
+      final dueMs = e.due?.millisecondsSinceEpoch;
+      final tapMs = a.tappedAt?.millisecondsSinceEpoch;
+      if (dueMs == null || (tapMs != null && dueMs > tapMs)) continue;
       await update(e, snooze: a.action == 'snooze', tappedAt: a.tappedAt);
     }
   }

@@ -105,7 +105,9 @@ void main() {
 
   testWidgets('tombol Selesai dan Tunda di notifikasi diterapkan saat aplikasi dibuka', (tester) async {
     final now = DateTime.now();
-    final due = now.subtract(const Duration(minutes: 20));
+    final due = DateTime.fromMillisecondsSinceEpoch(now.millisecondsSinceEpoch)
+        .subtract(const Duration(minutes: 20))
+        .add(const Duration(microseconds: 700));
     final tap = now.subtract(const Duration(minutes: 6)).millisecondsSinceEpoch;
     var actions = <Map<String, Object>>[
       {'id': 'agenda-1', 'action': 'done', 'at': tap},
@@ -128,7 +130,7 @@ void main() {
     expect(saved['agenda-1']!.done, isTrue);
     expect(saved['agenda-2']!.done, isFalse);
     expect(saved['agenda-2']!.snooze!.millisecondsSinceEpoch, tap + 600000);
-    expect(saved['agenda-3']!.snooze!.isBefore(now), isTrue);
+    expect(saved['agenda-3']!.snooze!.millisecondsSinceEpoch, due.millisecondsSinceEpoch + 600000);
     expect(saved['agenda-4']!.snooze, isNull);
     expect(saved.length, 4);
   });
