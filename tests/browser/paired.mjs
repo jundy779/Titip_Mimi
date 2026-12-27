@@ -46,9 +46,11 @@ try {
   await page.locator('#judul').fill('Ambil jahitan');
   await page.locator('#isi').fill('Bawa nota');
   await page.locator('#quick-days button').last().click();
-  const sync = page.waitForResponse(r=>r.url()===base+'/v1/sync' && r.ok());
+  const failed = page.waitForEvent('requestfailed', r=>r.url()===base+'/v1/sync');
   await page.locator('#form button.primary').click();
   await page.locator('#box').waitFor({state:'hidden'});
+  await failed;
+  const sync = page.waitForResponse(r=>r.url()===base+'/v1/sync' && r.ok());
   await page.context().setOffline(false);
   await sync;
   console.log('OK login uji, kode perangkat, simpan offline dan sambung kembali');
@@ -56,7 +58,7 @@ try {
     'Content-Type':'application/json','X-Mimi':'1','X-Mimi-Client':'token',...(token?{Authorization:'Bearer '+token}:{})
   },body:JSON.stringify(body)});
   if (process.argv.includes('--flutter')) {
-    const phone = spawn('flutter',['test','--no-pub','tool/paired_test.dart'],{
+    const phone = spawn('flutter',['test','--no-pub','test/paired.dart'],{
       cwd:'mobile',stdio:'inherit',env:{...process.env,MIMI_QA_PORT:String(port),MIMI_QA_PAIR:code},
     });
     assert.equal((await once(phone,'exit'))[0],0);
