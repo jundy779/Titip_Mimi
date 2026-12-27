@@ -104,10 +104,16 @@ void main() {
   }
 
   testWidgets('tombol Selesai dan Tunda di notifikasi diterapkan saat aplikasi dibuka', (tester) async {
-    final soon = DateTime.now().add(const Duration(minutes: 5));
+    final now = DateTime.now();
+    final due = DateTime.fromMillisecondsSinceEpoch(now.millisecondsSinceEpoch)
+        .subtract(const Duration(minutes: 20))
+        .add(const Duration(microseconds: 700));
+    final tap = now.subtract(const Duration(minutes: 6)).millisecondsSinceEpoch;
     var actions = <Map<String, Object>>[
-      {'id': 'agenda-1', 'action': 'done', 'at': 1},
-      {'id': 'agenda-2', 'action': 'snooze', 'at': 1},
+      {'id': 'agenda-1', 'action': 'done', 'at': tap},
+      {'id': 'agenda-2', 'action': 'snooze', 'at': tap},
+      {'id': 'agenda-3', 'action': 'snooze', 'at': due.millisecondsSinceEpoch},
+      {'id': 'agenda-4', 'action': 'snooze', 'at': tap},
       {'id': 'tidak-ada', 'action': 'done', 'at': 1},
     ];
     messenger.setMockMethodCallHandler(inboxChannel, (call) async {
@@ -115,14 +121,18 @@ void main() {
       return null;
     });
     final prefs = await boot(tester, entries: [
-      Entry(id: 'agenda-1', kind: 'Agenda', title: 'Ambil paket', time: soon, updatedAt: 1),
-      Entry(id: 'agenda-2', kind: 'Agenda', title: 'Telepon Ibu', time: soon, updatedAt: 1),
+      Entry(id: 'agenda-1', kind: 'Agenda', title: 'Ambil paket', time: due, updatedAt: 1),
+      Entry(id: 'agenda-2', kind: 'Agenda', title: 'Telepon Ibu', time: due, updatedAt: 1),
+      Entry(id: 'agenda-3', kind: 'Agenda', title: 'Sudah lewat', time: due),
+      Entry(id: 'agenda-4', kind: 'Agenda', title: 'Sudah dipindah', time: now.add(const Duration(hours: 1))),
     ]);
     final saved = {for (final e in Entries(prefs).current) e.id: e};
     expect(saved['agenda-1']!.done, isTrue);
     expect(saved['agenda-2']!.done, isFalse);
-    expect(saved['agenda-2']!.snooze, isNotNull);
-    expect(saved.length, 2);
+    expect(saved['agenda-2']!.snooze!.millisecondsSinceEpoch, tap + 600000);
+    expect(saved['agenda-3']!.snooze!.millisecondsSinceEpoch, due.millisecondsSinceEpoch + 600000);
+    expect(saved['agenda-4']!.snooze, isNull);
+    expect(saved.length, 4);
   });
 
   testWidgets('pintasan Titip catatan membuka form; Bagikan membuka form terisi', (tester) async {

@@ -74,13 +74,17 @@ Future<Inbox?> takeInbox([MethodChannel channel = inboxChannel]) async {
 }
 
 /// Tombol Selesai / Tunda yang ditekan di notifikasi selagi aplikasi tertutup.
-Future<List<({String id, String action})>> takeActions([MethodChannel channel = inboxChannel]) async {
+Future<List<({String id, String action, DateTime? tappedAt})>> takeActions([MethodChannel channel = inboxChannel]) async {
   try {
     final raw = await channel.invokeMethod<List<Object?>>('actions') ?? const [];
     return [
       for (final a in raw)
         if (a is Map && a['id'] is String && (a['action'] == 'done' || a['action'] == 'snooze'))
-          (id: a['id'] as String, action: a['action'] as String),
+          (
+            id: a['id'] as String,
+            action: a['action'] as String,
+            tappedAt: a['at'] is int ? DateTime.fromMillisecondsSinceEpoch(a['at'] as int) : null,
+          ),
     ];
   } on PlatformException {
     return const [];

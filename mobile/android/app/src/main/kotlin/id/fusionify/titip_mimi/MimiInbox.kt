@@ -76,9 +76,9 @@ object MimiInbox {
     // Tombol di notifikasi menulis ke sini; Flutter mengambil dan menerapkannya saat aplikasi dibuka.
     private fun store(c: Context) = c.getSharedPreferences("mimi_actions", Context.MODE_PRIVATE)
 
-    fun record(c: Context, id: String, action: String) {
+    fun record(c: Context, id: String, action: String, at: Long) {
         val list = JSONArray(store(c).getString("list", "[]") ?: "[]")
-        list.put(JSONObject().put("id", id).put("action", action).put("at", System.currentTimeMillis()))
+        list.put(JSONObject().put("id", id).put("action", action).put("at", at))
         store(c).edit().putString("list", list.toString()).commit()
     }
 

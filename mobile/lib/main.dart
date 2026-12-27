@@ -336,7 +336,12 @@ class _RoomState extends ConsumerState<Room> {
       if (!mounted) return;
       final e = ref.read(entriesProvider).where((x) => x.id == a.id).firstOrNull;
       if (e == null || e.done) continue;
-      await update(e, snooze: a.action == 'snooze');
+      // Jam Android dan Flutter harus sama meskipun aplikasi baru dibuka beberapa menit kemudian.
+      // AlarmManager hanya menyimpan milidetik, sedangkan DateTime juga memuat mikrodetik.
+      final dueMs = e.due?.millisecondsSinceEpoch;
+      final tapMs = a.tappedAt?.millisecondsSinceEpoch;
+      if (dueMs == null || (tapMs != null && dueMs > tapMs)) continue;
+      await update(e, snooze: a.action == 'snooze', tappedAt: a.tappedAt);
     }
   }
 
@@ -492,12 +497,12 @@ class _RoomState extends ConsumerState<Room> {
     );
   }
 
-  Future<void> update(Entry e, {bool snooze = false}) async {
+  Future<void> update(Entry e, {bool snooze = false, DateTime? tappedAt}) async {
     final data = e.toJson();
     final done = snooze ? false : !e.done;
     data['done'] = done;
     data['snooze'] = snooze
-        ? DateTime.now().add(const Duration(minutes: 10)).toIso8601String()
+        ? (tappedAt ?? DateTime.now()).add(const Duration(minutes: 10)).toIso8601String()
         : null;
     // Rutinitas, sama dengan web: yang selesai jadi riwayat, jadwal berikutnya dibuat otomatis.
     final repeat = e.extra['repeat'] is String ? e.extra['repeat'] as String : null;

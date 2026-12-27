@@ -1,5 +1,13 @@
 # Skenario penerimaan
 
+## 28 Desember 2026 | Sinkron dan pengingat
+
+- **AUTH-1 dan MIG-1.** Chromium 390 × 844, server NestJS sementara, SQLite di memori, verifikasi Google tiruan. Buat agenda saat offline, tunggu pengiriman gagal, pulihkan jaringan, tukar kode sekali pakai, ubah judul di klien kedua dan muat ulang. Periksa satu agenda di akun A, kode yang sudah dipakai ditolak dan Koleksi akun B kosong. Uji kontrak HTTP lokal lulus. Jalankan `node tests/browser/paired.mjs` dari akar repo setelah memasang dependensi web, browser Playwright dan membangun server. Opsi `--flutter` memakai MimiSync dan penyimpanan uji Flutter. Edit dari Flutter kembali ke web tanpa duplikat pada uji #181. Hasilnya ada di job `paired` di GitHub Actions.
+- **OPS-1.** 116 tes server lulus, termasuk pemulihan salinan terenkripsi ke SQLite baru, pemeriksaan pemilik data dan penolakan sandi salah. 13 tes web terarah untuk sinkron dan pengingat lulus. Semuanya memakai data fiktif.
+- **REM-1.** Di Android, tunda pukul 09.00 lalu buka aplikasi pukul 09.06. Target tetap 09.10. Ulangi dengan memulai ulang HP sebelum waktunya lalu buka kunci tanpa membuka aplikasi. Periksa tidak ada pengingat kedua setelah menekan Selesai. Tes widget di `hp_test.dart` memeriksa waktu tunda, penundaan yang sudah lewat dan agenda yang sudah dipindah. Pengiriman oleh sistem operasi masih perlu diuji di perangkat.
+- **Kamar Mimi.** Chromium 390 × 844, WebGPU dengan SwiftShader. Delapan perpindahan di enam lokasi selesai. Waktu buka 123–1.375 ms, termasuk pemuatan awal. Laju 11,32–13,33 FPS ini berasal dari perender perangkat lunak dan tidak mewakili GPU atau daya HP.
+- **MOB-1.** Masih perlu login Google sungguhan, sinkron dua perangkat, penerimaan notifikasi saat terkunci, izin alarm, dan pengukuran kelancaran serta konsumsi daya pada HP. Situs produksi mengembalikan HTTP 403 dari jaringan pengujian. Tidak ada perubahan pada data produksi.
+
 ## 21 Desember 2026 | Jurnal Ruang Iqlima
 
 - Chromium lokal dengan Playwright, lebar 320, 360, 390, 768, 1024 dan 1366 px. Pada sampel tema terang dan gelap, tujuh hari tetap sejajar dan halaman tidak melebar. Buka rincian tanggal, simpan catatan dan agenda fiktif, muat ulang, cari judul di Koleksi, buka Agenda serta Profil dan cek tujuan tautan Main. Semua lulus.
