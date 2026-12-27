@@ -82,7 +82,9 @@ export function posture() {
     const toe=twitch(dreamTime,6.9,2.34,.54);
     const ear=twitch(dreamTime,5.2,1.63,.39);
     const rest=!still&&!s.habit&&(!s.gesture||s.gesture==='idle'||s.gesture==='pet')&&!active&&!s.biting&&!asleep;
-    const weight=damp('weight',rest?Math.sin(1.13*elapsed)*.61+Math.sin(2.05*elapsed+.8)*.31:0,7,dt);
+    // Ada jeda saat berat badan bertumpu di satu kaki.
+    const balance=Math.tanh(1.6*Math.sin(.83*elapsed+.46*Math.sin(.51*elapsed)));
+    const weight=damp('weight',rest?.73*balance+.13*Math.sin(1.95*elapsed):0,6,dt);
 
     const roll=damp('roll',s.habit==='roll' && !still?curve((t-.15)*4)*curve((.88-t)*4):0,14,dt);
     const restYaw={perch:.82,sleep:.93,loaf:-.37,side:-1.12,roll:-1.15,prone:-.89};
@@ -108,7 +110,8 @@ export function posture() {
     const trail=damp('trail',bank,8,dt);
     // Pertahankan fase napas ketika Mimi mulai tidur atau terbangun.
     breathPhase+=dt*(2.35-1.2*unit(side+curl)+gait*.72);
-    const breath=Math.sin(breathPhase)*(.017+.015*unit(side+curl))*(still ? .32 : 1);
+    // Tarik napas sedikit lebih singkat daripada embusan. Fase tetap kontinu.
+    const breath=Math.sin(breathPhase+.17*Math.sin(breathPhase))*(.017+.015*unit(side+curl))*(still ? .32 : 1);
     const leap=unit((s.arc||0)/.57+(s.lift||0)/.67+(s.bound||0));
     const seat=damp('seat',perch?curve((t*24-1.53)/.32):0,17,dt);
     const window=blend('window',perch?1:0,4);
@@ -125,9 +128,12 @@ export function posture() {
     const crouch=.194*stalk+.164*absorb+.056*pivot;
     const flex=still?0:run*gait*Math.sin(beat*2-.52);
     const momentum=still?0:damp('momentum',Math.min(1,velocity/2.65),12,dt);
-    const pitch=still?0:damp('pitch',(s.lift||0)*(.5-(s.reach||0))-.12*stalk+.25*absorb,18,dt);
+    // Saat melambat beban berpindah ke depan, lalu bahu kembali tegak.
+    const trailingSpeed=damp('trailingSpeed',momentum,5.4,dt);
+    const brake=still||airborne?0:Math.max(0,trailingSpeed-momentum);
+    const pitch=still?0:damp('pitch',.24*brake+(s.lift||0)*(.5-(s.reach||0))-.12*stalk+.25*absorb,18,dt);
     const faceYaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));
     const glance=-.34*faceYaw*(1-curve((Math.abs(faceYaw)-2.1)/1.04));
-    return {weight,toe,ear,glance,length,flex,momentum,pitch,absorb,bank,trail,pivot,breath,loft,pelvis,spine,chin,lead,seat,window,phase,run,gait,flat,stand,curl,loaf,down,side,roll,stretch,sniff,scratch,yaw,leap,stalk,bob,crouch};
+    return {brake,weight,toe,ear,glance,length,flex,momentum,pitch,absorb,bank,trail,pivot,breath,loft,pelvis,spine,chin,lead,seat,window,phase,run,gait,flat,stand,curl,loaf,down,side,roll,stretch,sniff,scratch,yaw,leap,stalk,bob,crouch};
   };
 }

@@ -1,10 +1,10 @@
 import {gardenWalk,locations} from './mimi-garden.js?v=taman2';
 import {careMotion} from './mimi-care.js?v=taman2';
 import {connectRoom} from './mimi-progress.js';
-import {makeScene} from './mimi-scene.js?v=bob018';
+import {makeScene} from './mimi-scene.js?v=mimi19';
 import {yarnGame} from './mimi-yarn.js?v=taman2';
 import {createLife,idleLines,moods} from './mimi-life.js?v=taman2';
-import {makeVoice} from './mimi-sound.js?v=taman2';
+import {makeVoice} from './mimi-sound.js?v=mimi19';
 const el=id=>document.getElementById(id),canvas=document.querySelector('canvas');
 let room;
 try { room=await connectRoom(); }

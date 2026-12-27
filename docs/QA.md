@@ -1,5 +1,14 @@
 # Skenario penerimaan
 
+## 28 Desember 2026 | Kamar Mimi, ekspresi dan suasana
+
+- Build Astro dan 145 tes web lulus dengan TZ Asia/Jakarta. Uji baru mencakup arah telinga, kedipan sesudah elusan panjang, dan perpindahan beban saat berhenti pada simulasi 30, 60 dan 120 fps. Angka ini adalah langkah waktu pengujian.
+- Chromium 390 × 800 dengan SwiftShader, `npm run test:game` lulus pada WebGPU dan WebGL. Ganti ke makan saat melompat, tunggu Mimi mendarat, lalu coba keliling pohon, makan sendiri dan berendam. Uji juga mencakup pemulihan setelah kehilangan perangkat WebGPU dan kegagalan memuat aset.
+- Perbandingan tangkapan layar lokal pada lebar 460 piksel mencakup teras, taman sakura, dapur dan kamar mandi. Periksa garis pipi, pola dahi dan ujung ekor ketika kamera menjauh.
+- Setelah build, `node tests/browser/mimi-audio.mjs` lulus. Chromium merender sinyal mono 48 kHz di memori. Meong, dengkur, langkah, pendaratan dan percikan menghasilkan sinyal di bawah batas kliping. Mode senyap dan jeda menghasilkan nol pada percobaan ini.
+- Uji `tests/browser/mimi-rooms.mjs` di Chromium 390 × 844, WebGPU SwiftShader, delapan kunjungan di enam lokasi, 40 interval per kunjungan. Rata-rata dari delapan angka FPS adalah 12,75 pada 9944eb2, 11,08 pada revisi awal dan 12,76 setelah memisahkan shader wajah, material biasa dan latar. Waktu buka lokal terakhir 134–1.379 ms. Sampel terbatas ini belum menunjukkan peningkatan FPS atas versi lama. Saat preferensi kurangi gerakan diaktifkan di tengah berendam, uap berhenti.
+- Masih perlu pemeriksaan di HP fisik untuk kelancaran, suhu, respons sentuhan dan hasil di speaker. Uji lokal tidak memeriksa versi yang sedang disajikan server. Belum ada tinjauan terpisah Claude atau Cursor untuk perubahan game ini.
+
 ## 28 Desember 2026 | Sinkron dan pengingat
 
 - **AUTH-1 dan MIG-1.** Chromium 390 × 844, server NestJS sementara, SQLite di memori, verifikasi Google tiruan. Buat agenda saat offline, tunggu pengiriman gagal, pulihkan jaringan, tukar kode sekali pakai, ubah judul di klien kedua dan muat ulang. Periksa satu agenda di akun A, kode yang sudah dipakai ditolak dan Koleksi akun B kosong. Uji kontrak HTTP lokal lulus. Jalankan `node tests/browser/paired.mjs` dari akar repo setelah memasang dependensi web, browser Playwright dan membangun server. Opsi `--flutter` memakai MimiSync dan penyimpanan uji Flutter. Edit dari Flutter kembali ke web tanpa duplikat pada uji #181. Hasilnya ada di job `paired` di GitHub Actions.

@@ -76,3 +76,34 @@ test('sisa transisi lari dan tidur tidak menghalangi elusan', () => {
   for(let i=0;i<60;i++) rig.frame(i/60,1/60,state,false,.002);
   assert.ok(rig.frame(1,1/60,state,false,.002).knead>.9);
 });
+
+test('telinga terdekat mendahului leher dan rileks ketika perhatian beralih',()=>{
+  for(const direction of [-1,1]){
+    const e=expressions(()=>.5);
+    e.notice(0,direction,.1);
+    const p=e.frame(.05,.05,idle,false,0);
+    const near=direction<0?p.swivelL:p.swivelR;
+    const far=direction<0?p.swivelR:p.swivelL;
+    assert.ok(direction*near>direction*far && direction*far>0);
+    assert.ok(Math.abs(near)>.34*Math.abs(p.hx));
+    const still=e.frame(.1,.05,idle,true,0);
+    assert.equal(still.swivelL,0);
+    assert.equal(still.swivelR,0);
+    const asleep=e.frame(.7,.6,idle,false,1);
+    assert.ok(Math.abs(asleep.swivelL)+Math.abs(asleep.swivelR)<.001);
+  }
+});
+
+test('elusan lama membuka mata pelan, sentuhan singkat dan kejar benang tidak tertunda',()=>{
+  for(const fps of [30,60,120]){
+    const e=expressions(()=>.5), pet={...idle,petted:true};
+    const dt=1/fps;
+    for(let i=0;i<fps/2;i++)e.frame(i*dt,dt,pet,false,0);
+    assert.equal(e.frame(.5,dt,idle,false,0).lid,0);
+    const mid=e.frame(.825,dt,idle,false,0);
+    assert.ok(Math.abs(mid.lid-.5)<.01);
+    assert.equal(e.frame(.9,dt,{...idle,motion:'stalk'},false,0).lid,1);
+    e.frame(1,dt,pet,false,0);
+    assert.equal(e.frame(1.05,dt,idle,false,0).lid,1);
+  }
+});

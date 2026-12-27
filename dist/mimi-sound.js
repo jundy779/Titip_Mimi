@@ -53,10 +53,15 @@ export function makeVoice(storage = globalThis.localStorage) {
     osc.setPeriodicWave(a.createPeriodicWave(new Float32Array(9),
       Float32Array.of(0,1,.55,.34,.19,.14,.085,.046,.021)));
     osc.frequency.setValueAtTime(f0, now);
-    osc.frequency.exponentialRampToValueAtTime(peak, now + len * .3);
+    // Serangan vokal sedikit serak, lalu rahang terbuka dan menutup.
+    osc.frequency.exponentialRampToValueAtTime(f0*.94, now + len*.065);
+    osc.frequency.exponentialRampToValueAtTime(peak, now + len * .32);
+    osc.frequency.exponentialRampToValueAtTime(peak*(kind==='ask'?.99:.88), now + len*.59);
     osc.frequency.exponentialRampToValueAtTime(end, now + len);
     const vib = a.createOscillator(), vibGain = a.createGain();
-    vib.frequency.value = 6+Math.random()*2; vibGain.gain.value = 8;
+    vib.frequency.value = 6+Math.random()*2; vibGain.gain.setValueAtTime(2,now);
+    vibGain.gain.linearRampToValueAtTime(kind==='sleepy'?5:10,now+len*.67);
+    vibGain.gain.linearRampToValueAtTime(2,now+len);
     vib.connect(vibGain).connect(osc.frequency);
     const env = a.createGain();
     env.gain.setValueAtTime(0, now);
@@ -93,6 +98,10 @@ export function makeVoice(storage = globalThis.localStorage) {
       lfo.connect(depth).connect(pulse.gain);
       const breath=a.createOscillator(), depthBreath=a.createGain(), air=a.createGain();
       air.gain.value=.78; breath.frequency.value=.39; depthBreath.gain.value=.21;
+      // Kecepatan dengkur mengikuti tarikan napas.
+      const pulseDrift=a.createGain();
+      pulseDrift.gain.value=1.65;
+      breath.connect(pulseDrift).connect(lfo.frequency);
       breath.connect(depthBreath).connect(air.gain); breath.start(now);
       const vol = a.createGain(); vol.gain.setValueAtTime(0, now); vol.gain.linearRampToValueAtTime(.36, now + .35);
       src.connect(lp).connect(pulse).connect(air).connect(vol).connect(master);
@@ -130,6 +139,15 @@ export function makeVoice(storage = globalThis.localStorage) {
     osc.connect(g).connect(master); osc.start(now); osc.stop(now + len + .02);
   }
 
+  function footfall(run, room, landing=false) {
+    if(!enabled || !unlocked || paused)return;
+    const grass=room==='sakura', tile=room==='bath'||room==='kitchen';
+    const strength=landing?1.8:1;
+    const freq=(grass?235:tile?440:305)*(1+Math.random()*.18);
+    burstNoise(landing?[0,.064]:[0],freq,(.036+.026*run)*strength,landing?.12:.064);
+    if(grass)burstNoise([.014],1380+Math.random()*450,.019*strength,.115);
+    if(tile)burstNoise([.009],1080,.021*strength,.043);
+  }
   return {
     get enabled() { return enabled; },
     unlock() { unlocked=true; audio(); },
@@ -154,6 +172,10 @@ export function makeVoice(storage = globalThis.localStorage) {
       burstNoise([0,.075,.18],660,.083,.21);
       tone(390,890,.105,.044,'sine',.03);
       tone(670,1160,.081,.03,'sine',.18);
+      for(const delay of [.32,.47,.69]){
+        const pitch=530+Math.random()*300;
+        tone(pitch,pitch*1.51,.072,.014,'sine',delay);
+      }
     },
     wash(id) {
       burstNoise([0,.046],850+Math.random()*780,.09,.16);
@@ -165,8 +187,8 @@ export function makeVoice(storage = globalThis.localStorage) {
         tone(790+Math.random()*340,1460,.062,.024,'sine',.32+i*.089);
       }
     },
-    step(run) { burstNoise([0],310+Math.random()*90,.036+run*.026,.064); },
-    land() { burstNoise([0,.053],260,.13,.12); burstNoise([.018],730,.054,.081); },
+    step: footfall,
+    land(room) { footfall(1,room,true); },
     pop: () => tone(900, 240, .09, .12),
     chirp: () => { tone(1300, 1900, .1, .08, 'triangle'); tone(1500, 2200, .1, .07, 'triangle', .13); },
     sparkle: () => { tone(1800, 2600, .18, .05); tone(2400, 3200, .2, .04, 'sine', .08); },
