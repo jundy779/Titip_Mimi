@@ -25,9 +25,9 @@ export async function nativeScene(canvas,fail) {
   ]});
   const layout=gpu.createPipelineLayout({bindGroupLayouts:[frameLayout,materialLayout]});
   const pipelines=new Map(), samples=4;
-  function pipeline(cullMode,transparent,add,lines) {
+  function pipeline(cullMode,transparent,add,lines,paint) {
     const key=(cullMode==='none'?0:cullMode==='front'?1:2) |
-      (transparent?4:0) | (add?8:0) | (lines?16:0);
+      (transparent?4:0) | (add?8:0) | (lines?16:0) | (paint<<5);
     if(pipelines.has(key))return pipelines.get(key);
     const blend=transparent?{
       color:{srcFactor:'src-alpha',dstFactor:add?'one':'one-minus-src-alpha'},
@@ -36,7 +36,7 @@ export async function nativeScene(canvas,fail) {
     const value=gpu.createRenderPipeline({
       layout,vertex:{module,entryPoint:'vertex',buffers:[{arrayStride:76,
         attributes:[3,3,2,4,4,3].map((n,i)=>({shaderLocation:i,offset:[0,12,24,32,48,64][i],format:'float32x'+n}))}]},
-      fragment:{module,entryPoint:'fragment',targets:[{format,blend}]},
+      fragment:{module,entryPoint:['flatPaint','fragment','facePaint'][paint],targets:[{format,blend}]},
       primitive:{topology:lines?'line-list':'triangle-list',cullMode},
       multisample:{count:samples},
       depthStencil:{format:'depth24plus',depthCompare:'less-equal',depthWriteEnabled:!transparent}
@@ -50,7 +50,8 @@ export async function nativeScene(canvas,fail) {
   const objects=buffer(items.byteLength,GPUBufferUsage.STORAGE);
   const bones=buffer(palette.byteLength,GPUBufferUsage.STORAGE);
   const sceneGroup=gpu.createBindGroup({layout:frameLayout,entries:[globals,objects,bones].map((buffer,binding)=>({binding,resource:{buffer}}))});
-  const sampler=gpu.createSampler({magFilter:'linear',minFilter:'linear',mipmapFilter:'linear'});
+  const sampler=gpu.createSampler({magFilter:'linear',minFilter:'linear'});
+  const coatSampler=gpu.createSampler({magFilter:'linear',minFilter:'linear',mipmapFilter:'linear'});
   const maps=new Map(),meshes=new WeakMap();
   function texture(map) {
     const image=map?.image;
@@ -62,7 +63,7 @@ export async function nativeScene(canvas,fail) {
         usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.RENDER_ATTACHMENT});
       if(!image)gpu.queue.writeTexture({texture:value},new Uint8Array([255,255,255,255]),{},size);
       const group=gpu.createBindGroup({layout:materialLayout,entries:[
-        {binding:0,resource:value.createView()},{binding:1,resource:sampler}]});
+        {binding:0,resource:value.createView()},{binding:1,resource:levels>1?coatSampler:sampler}]});
       data={group,value,size,levels,version:-1};
       maps.set(map,data);
     }
@@ -179,7 +180,8 @@ export async function nativeScene(canvas,fail) {
     command.count=count;
     command.order=bg?-1:m.transparent?1+(node.renderOrder||0):0;
     command.paint=texture(m.map);
-    command.program=pipeline(cull,m.transparent,m.blending===AdditiveBlending,!!node.isLineSegments);
+    command.program=pipeline(cull,m.transparent,m.blending===AdditiveBlending,!!node.isLineSegments,
+      m.userData.face?2:m.isMeshToonMaterial?1:0);
     draws.push(command);
   }
   function render(scene,camera,sun) {

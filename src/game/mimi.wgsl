@@ -55,40 +55,45 @@ fn srgb(c:vec3f)->vec3f{
   return select(1.055*pow(v,vec3f(1./2.4))-.055,12.92*v,v<vec3f(.0031308));
 }
 @fragment fn fragment(v: Out) -> @location(0) vec4f {
-  let obj=objects[v.id];
-  // Empat sampel di area satu piksel menjaga garis kelopak saat kamera menjauh.
+  return shade(v,textureSample(paint,brush,v.uv));
+}
+@fragment fn flatPaint(v: Out) -> @location(0) vec4f {
+  let color=textureSample(paint,brush,v.uv)*objects[v.id].tint;
+  return vec4f(srgb(color.rgb),color.a);
+}
+@fragment fn facePaint(v: Out) -> @location(0) vec4f {
+  // Empat sampel hanya untuk kelopak dan wajah di atas kepala.
   let dx=dpdx(v.uv)*.23;
   let dy=dpdy(v.uv)*.23;
-  var tex=textureSample(paint,brush,v.uv);
-  if(obj.flags.w==4.){
-    let a=textureSampleLevel(paint,brush,v.uv+dx+dy,0.);
-    let b=textureSampleLevel(paint,brush,v.uv-dx+dy,0.);
-    let c=textureSampleLevel(paint,brush,v.uv+dx-dy,0.);
-    let d=textureSampleLevel(paint,brush,v.uv-dx-dy,0.);
-    let coverage=a.a+b.a+c.a+d.a;
-    tex=vec4f((a.rgb*a.a+b.rgb*b.a+c.rgb*c.a+d.rgb*d.a)/max(.0001,coverage),coverage*.25);
-  }
+  let a=textureSampleLevel(paint,brush,v.uv+dx+dy,0.);
+  let b=textureSampleLevel(paint,brush,v.uv-dx+dy,0.);
+  let c=textureSampleLevel(paint,brush,v.uv+dx-dy,0.);
+  let d=textureSampleLevel(paint,brush,v.uv-dx-dy,0.);
+  let coverage=a.a+b.a+c.a+d.a;
+  let tex=vec4f((a.rgb*a.a+b.rgb*b.a+c.rgb*c.a+d.rgb*d.a)/max(.0001,coverage),coverage*.25);
+  return shade(v,tex);
+}
+fn shade(v:Out,tex:vec4f)->vec4f{
+  let obj=objects[v.id];
   var c=tex.rgb*obj.tint.rgb;
-  if(obj.flags.w==1. || obj.flags.w>=3.){
-    let n=normalize(v.normal);
-    let L=normalize(vec3f(-.44,.78,.55));
-    let d=dot(n,L);
-    let band=.32+.28*smoothstep(-.19,-.02,d)+.31*smoothstep(.11,.28,d)+.09*smoothstep(.62,.74,d);
-    let rim=pow(1.-clamp(dot(normalize(v.view),n),0.,1.),3.);
-    let ambient=mix(vec3f(.35,.18,.25),vec3f(.46,.41,.42),.5+.5*n.y);
-    let direct=frame.sun.xyz*frame.sun.w*band*.31831;
-    c=c*(ambient+direct)*mix(vec3f(.96,.84,.91),vec3f(1.),smoothstep(-.12,.08,d));
-    let sky=mix(vec3f(.11,.105,.21),vec3f(.30,.19,.113),smoothstep(1.4,2.05,frame.sun.w));
-    if(obj.flags.w!=4.){ c+=sky*rim*smoothstep(-.18,.7,d); }
-    if(obj.flags.w==3.){
-      // Pantulan hangat dari lantai dan garis cahaya lembut di tepi bulu.
-      let back=smoothstep(-.15,.68,dot(n,normalize(vec3f(.65,.73,-.29))));
-      let sheen=pow(max(0.,dot(n,normalize(L+normalize(v.view)))),12.);
-      let highlight=mix(vec3f(.17,.21,.38),vec3f(.34,.205,.079),smoothstep(1.4,2.05,frame.sun.w));
-      c+=highlight*rim*back+frame.sun.xyz*vec3f(.086,.064,.045)*sheen;
-      c+=vec3f(.058,.027,.012)*tex.rgb*(1.-band);
-    }
-    c+=vec3f(.049,.022,.016)*max(-n.y,0.)*obj.tint.rgb;
+  let n=normalize(v.normal);
+  let L=normalize(vec3f(-.44,.78,.55));
+  let d=dot(n,L);
+  let band=.32+.28*smoothstep(-.19,-.02,d)+.31*smoothstep(.11,.28,d)+.09*smoothstep(.62,.74,d);
+  let rim=pow(1.-clamp(dot(normalize(v.view),n),0.,1.),3.);
+  let ambient=mix(vec3f(.35,.18,.25),vec3f(.46,.41,.42),.5+.5*n.y);
+  let direct=frame.sun.xyz*frame.sun.w*band*.31831;
+  c=c*(ambient+direct)*mix(vec3f(.96,.84,.91),vec3f(1.),smoothstep(-.12,.08,d));
+  let sky=mix(vec3f(.11,.105,.21),vec3f(.30,.19,.113),smoothstep(1.4,2.05,frame.sun.w));
+  if(obj.flags.w!=4.){ c+=sky*rim*smoothstep(-.18,.7,d); }
+  if(obj.flags.w==3.){
+    // Pantulan hangat dari lantai dan garis cahaya lembut di tepi bulu.
+    let back=smoothstep(-.15,.68,dot(n,normalize(vec3f(.65,.73,-.29))));
+    let sheen=pow(max(0.,dot(n,normalize(L+normalize(v.view)))),12.);
+    let highlight=mix(vec3f(.17,.21,.38),vec3f(.34,.205,.079),smoothstep(1.4,2.05,frame.sun.w));
+    c+=highlight*rim*back+frame.sun.xyz*vec3f(.086,.064,.045)*sheen;
+    c+=vec3f(.058,.027,.012)*tex.rgb*(1.-band);
   }
+  c+=vec3f(.049,.022,.016)*max(-n.y,0.)*obj.tint.rgb;
   return vec4f(srgb(c),obj.tint.a*tex.a);
 }
