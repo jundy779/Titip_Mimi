@@ -164,11 +164,11 @@ export async function makeScene(canvas) {
             vec3 nv = normalize(normal);
             float f = 1.0 - abs(dot(nv, normalize(vViewPosition)));
             float light = dot(nv,normalize(vec3(-0.54,0.75,0.39)));
-            float band = smoothstep(-0.05,0.035,light);
+            float band = smoothstep(-0.12,0.08,light);
             gl_FragColor.rgb *= mix(vec3(.91,.80,.88),vec3(1.),band);
             gl_FragColor.rgb += vec3(.068,.043,.013)*smoothstep(.83,.98,light)*rimStrength;
             float side = 0.35 + 0.65 * smoothstep(-0.3, 0.5, -nv.x + nv.y * 0.4);
-            gl_FragColor.rgb += vec3(1.0, 0.95, 0.9) * smoothstep(0.6, 0.7, f) * rimStrength * side;
+            gl_FragColor.rgb += vec3(1.0, 0.95, 0.9) * smoothstep(0.44, 0.86, f) * rimStrength * side;
           }`);
     };
     return m;
@@ -217,6 +217,7 @@ export async function makeScene(canvas) {
       g.stroke();
     }
   });
+  coat.userData.coat=true;
   const mat = {
     cream: toon(C.cream, { map: coat }), chest: toon(C.chest, { map: coat, rim: .4 }), inner: toon(C.inner, { rim: .2 }),
     pad: toon(C.pad, { rim: .2 }), nose: toon(C.nose, { rim: .3 }),
@@ -224,6 +225,7 @@ export async function makeScene(canvas) {
 
   const fur = kind => {
     const m=toon(0xffffff,{map:canvasTexture(kind==='head'?768:512,(g,n)=>paintCoat(g,n,kind)),rim:.29});
+    m.map.userData.coat=true;
     m.userData.fur=true;
     return m;
   };
@@ -391,16 +393,16 @@ export async function makeScene(canvas) {
   }
 
   const head = joint(cat,'HeadPivot');
-  head.scale.set(.695,.715,.732);
+  head.scale.set(.724,.734,.732);
   const skull = part(shape('Head'), fur('head'), {outline:.011});
   head.add(skull);
   // Bulu pipi meruncing ke belakang dan membingkai rahang.
   for (const side of [-1,1]) {
     for(let j=0;j<3;j++) {
       const tuft=part(shape('Ruff'),j===0?ginger:mat.chest,{outline:.002});
-      tuft.scale.set(side*(1-j*.12),1-j*.08,1.26);
-      tuft.position.set(side*(.621-.055*j),-.146-.087*j,-.008);
-      tuft.rotation.z=side*(.53-.15*j);
+      tuft.scale.set(side*(.87-j*.105),.81-j*.09,1.18);
+      tuft.position.set(side*(.625-.052*j),-.139-.077*j,-.034);
+      tuft.rotation.z=side*(.39-.15*j);
       tuft.rotation.y=side*.86;
       head.add(tuft);
     }
@@ -411,8 +413,8 @@ export async function makeScene(canvas) {
     pivot.position.set(side * .439, .292, -.025);
     const outer = part(shape('Ear'), ginger, { outline: .011 });
     const innerEar = part(shape('Ear'), mat.inner, { outline: 0, cast: false });
-    innerEar.scale.set(.756,.812,.47);
-    innerEar.position.set(0,.047,.067);
+    innerEar.scale.set(.742,.79,.49);
+    innerEar.position.set(0,.051,.071);
     innerEar.rotation.y = -side * .16;
     outer.add(innerEar);
     for(let j=0;j<3;j++) {
@@ -520,13 +522,14 @@ export async function makeScene(canvas) {
   }
   const face = new THREE.Mesh(faceGeo, toon(0xffffff, { map: faceTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, rim: 0 }));
   face.renderOrder = 2;
+  face.material.userData.face=true;
   head.add(face);
   const P = (x, y) => [(x / 1.6 + .5) * 768, (.5 - y / 1.36) * 768];
   let shine=0, alert=0, squint=0;
   let faceKey = '', dilation=0, jawOpen=0;
   function drawEye(side, open, gx, gy, happy) {
     const [cx, cy] = P(side * .318, .038);
-    const rx = 82, ry = 80;
+    const rx = 84, ry = 82;
     open=Math.min(1.13,open*(1+.115*alert-.19*squint));
     fg.save();
     if (happy || open < .28) {
@@ -539,12 +542,12 @@ export async function makeScene(canvas) {
       return;
     }
     fg.translate(cx, cy);
-    fg.scale(side*.954, open*1.016);
+    fg.scale(side*.978, open*1.044);
     fg.rotate(-.062);
     // Siluet almond dengan sudut luar sedikit terangkat.
     fg.beginPath();
     fg.moveTo(-rx, 10);
-    fg.bezierCurveTo(-75,-68,0,-100,rx,-34);
+    fg.bezierCurveTo(-78,-73,8,-104,rx,-32);
     fg.bezierCurveTo(68,87,-41,96,-rx,10);
     fg.closePath();
     fg.fillStyle='#452231'; fg.fill();
@@ -554,7 +557,7 @@ export async function makeScene(canvas) {
     iris.addColorStop(0,'#382238'); iris.addColorStop(.37,'#a25626');
     iris.addColorStop(.62,'#e59623'); iris.addColorStop(.88,'#ffe352'); iris.addColorStop(1,'#ffffb8');
     fg.fillStyle=iris;
-    fg.beginPath();fg.ellipse(ix,iy+1,70,71,0,0,Math.PI*2);fg.fill();
+    fg.beginPath();fg.ellipse(ix,iy+1,73,74,0,0,Math.PI*2);fg.fill();
     for(let k=0;k<17;k++){
       const a=.22+k*.169;
       fg.strokeStyle='rgba(255,247,166,.55)'; fg.lineWidth=2.4;
@@ -562,7 +565,7 @@ export async function makeScene(canvas) {
       fg.lineTo(ix+Math.cos(a)*63,iy+Math.sin(a)*61);fg.stroke();
     }
     fg.fillStyle='#251827';
-    fg.beginPath();fg.ellipse(ix,iy-6,24+12*dilation,57,0,0,Math.PI*2);fg.fill();
+    fg.beginPath();fg.ellipse(ix,iy-6,26+15*dilation,57,0,0,Math.PI*2);fg.fill();
     fg.fillStyle='rgba(44,18,42,.4)';
     fg.fillRect(-rx,-ry,rx*2,ry-18);
     fg.fillStyle='rgba(165,184,230,.32)';
@@ -585,12 +588,12 @@ export async function makeScene(canvas) {
     fg.restore();
     fg.save();fg.translate(cx,cy);fg.scale(side*.954,open*1.016);fg.rotate(-.062);
     fg.lineCap='round';fg.strokeStyle='#402031';fg.lineWidth=11;
-    fg.beginPath();fg.moveTo(-rx,10);fg.bezierCurveTo(-75,-68,0,-100,rx,-34);
+    fg.beginPath();fg.moveTo(-rx,10);fg.bezierCurveTo(-78,-73,8,-104,rx,-32);
     fg.lineTo(rx+11,-44);fg.stroke();
     fg.restore();
   }
   function drawFace(open, gx, gy, happy, mouth) {
-    const key = [Math.round(open * 8), Math.round(gx * 14), Math.round(gy * 10), happy, mouth, Math.round(dilation*5),Math.round(shine*6),Math.round(alert*6),Math.round(squint*6)].join();
+    const key = [Math.round(open * 17), Math.round(gx * 14), Math.round(gy * 10), happy, mouth, Math.round(dilation*5),Math.round(shine*6),Math.round(alert*6),Math.round(squint*6)].join();
     if (key === faceKey) return;
     faceKey = key;
     fg.clearRect(0, 0, 768, 768);
@@ -785,6 +788,8 @@ export async function makeScene(canvas) {
   for (let i = 0; i < sparkleN; i++) sparklePos.set([(Math.random() - .5) * 6, .2 + Math.random() * 3, -1.5 + Math.random() * 3.5], i * 3);
   sparkleGeo.setAttribute('position', new THREE.BufferAttribute(sparklePos, 3));
   const sparkles = new THREE.Points(sparkleGeo, new THREE.PointsMaterial({ map: sparkleTex, size: .09, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xfff1d6 }));
+  const sparkleHome=sparklePos.slice();
+  sparkles.frustumCulled=false;
   scene.add(sparkles);
   const rayTex = canvasTexture(64, (g, s) => {
     const r = g.createLinearGradient(0, 0, 0, s);
@@ -1008,7 +1013,8 @@ export async function makeScene(canvas) {
     if(id==='bath')animateWater?.(t,s,still);
     const soak=immersion(s.soaking?1:0,9,dt);
     const splash=s.soaking&&!still?Math.sin(Math.min(1,(t-(s.splashAt??-10))/.55)*Math.PI):0;
-    petals.visible=outdoors;
+    petals.visible=outdoors&&!still;
+    sparkles.visible=!still&&id!=='bath';
     if(exploring && outdoors && s.habit==='look'){
       s.lookX=.64+.27*Math.sin(still?0:t*2);
       s.lookY=.78+.15*Math.sin(still?0:t*3);
@@ -1021,8 +1027,8 @@ export async function makeScene(canvas) {
     camera.position.y+=wide*3.57+.77*platform;
     camera.position.z+=wide*(Math.max(2.26,4.3-1.55*aspect))+.44*depth+.45*roomFocus;
     const jumping=s.arc>.01||s.bound>.01||s.lift>.01;
-    if((wasJumping&&!jumping)||(s.impact>.44&&!landed&&!wasJumping))voice?.land();
-    else if(m.gait>.5&&!jumping&&Math.floor(m.phase*2)!==Math.floor(lastPhase*2))voice?.step(m.run);
+    if((wasJumping&&!jumping)||(s.impact>.44&&!landed&&!wasJumping))voice?.land(id);
+    else if(m.gait>.5&&!jumping&&Math.floor(m.phase*2)!==Math.floor(lastPhase*2))voice?.step(m.run,id);
     wasJumping=jumping;
     landed=s.impact>.44;
     lastPhase=m.phase;
@@ -1047,7 +1053,7 @@ export async function makeScene(canvas) {
     const sleepW = Math.min(1,m.side + m.curl), groomW = habitW.groom, stretchW = m.stretch, yawnW = habitW.yawn * bell, askW = habitW.ask;
     // Mimi: posisi, jongkok, lompat, dan napas.
     const pose = expression.frame(t, dt, s, still, sleepW);
-    const inertia=still?0:m.bank-m.trail+.65*m.pitch+.36*m.flex+.26*m.absorb;
+    const inertia=still?0:m.bank-m.trail+.65*m.pitch+.36*m.flex+.26*m.absorb+.48*m.brake;
     const fan=whiskDrift(inertia,24,dt), ribbon=bowDrift(inertia,11,dt), pinna=earDrift(inertia,16,dt);
     for (const {side, whiskers} of cheekFans) {
       const brush = Math.max(0, side * pose.rub);
@@ -1093,7 +1099,7 @@ export async function makeScene(canvas) {
     body.rotation.x=tilt+.061*m.flex+.31*m.pitch;
     body.scale.set(1-.133*stand+.075*down,1+.085*stand+.08*leap-.055*m.flex-.11*curl-.075*stalk,1-.16*flat+breath*.4-.12*down);
     rig.spine(.22*curl+m.spine*.051+.092*m.bank,
-      (.032+.081*m.run)*gait*Math.sin(4*Math.PI*m.phase-.65)+.09*stalk+.075*stretchW,
+      (.032+.109*m.run)*gait*Math.sin(4*Math.PI*m.phase-.65)+.09*stalk+.075*stretchW+.1*m.brake,
       step*(.093+.061*m.run)+.29*m.lead);
     chest.position.set(.055*curl+step*.015,.026*flat,.012-.063*flat);
     chest.scale.set(1-.16*flat+breath*.68,1-.27*flat+breath*.55,1-.21*flat+breath*.91);
@@ -1160,7 +1166,7 @@ export async function makeScene(canvas) {
       const press = Math.max(0, -side * pose.shift);
       py += lift * .105 - press * .018;
       pz += pose.knead * .055 + lift * .055;
-      paws[i].scale.set(1 + press * .07, 1 - press * .09, 1);
+      paws[i].scale.set(1.075 + press * .07, 1 - press * .09, .99);
       px += side * swipe * .24;
       py += swipe * .83;
       pz += swipe * .34;
@@ -1181,7 +1187,7 @@ export async function makeScene(canvas) {
     updateTail(s.tailPhase || t*1.7,gait,down,flat,hip,Math.sin(t*6)*stalk*.31+Math.sin(t*22)*(s.flick||0)*.43,curl,turnTail(m.trail,12,dt));
 
     // Kepala: menoleh, mengangguk, miring manja saat dielus.
-    const nod = breath - compress - .084*soak + .046*splash - .169*eatLean - .032*chew - .074*rinse;
+    const nod = breath - .074*m.brake - compress - .084*soak + .046*splash - .169*eatLean - .032*chew - .074*rinse;
     const lick = groomW * Math.sin(t * 9) * .04;
     const neck=1.504-.194*stand-.712*down-.44*stretchW-.48*sniff-.236*stalk
       -.302*curl-.237*lying-.23*roll-.1*leap;
@@ -1189,7 +1195,7 @@ export async function makeScene(canvas) {
     head.position.set(.068*m.weight+.08*pose.hx+.085*pose.rub+.12*(s.nuzzle||0)+groomW*.06
         +.034*m.spine+.065*m.bank-.276*curl+.044*lying+.116*scratch+.058*Math.sin(recline)+.053*shake+.068*rub,
       neck+nod-.023*m.absorb+.085*pose.liftChin-.06*pose.press+.045*pose.pet+lick+m.chin+.025*sniffBeat+askW*Math.abs(Math.sin(t*3))*.03,
-      .183+.092*eatLean+.657*flat-.277*curl-.1*loaf+.066*sniff-pose.boop*.14+pose.rub**2*.06);
+      .183+.09*m.brake+.092*eatLean+.657*flat-.277*curl-.1*loaf+.066*sniff-pose.boop*.14+pose.rub**2*.06);
     head.rotation.set(
       .212*eatLean-.068*chew-pose.hy*.22-pose.liftChin*.29+pose.press*.15-pose.boop*.16+pose.bite*.1+
         sleepW*.226+.024*step+.23*m.pitch+.31*(m.bob-m.chin)+groomW*.3-yawnW*.35+sniff*(s.dining ? .58 : .72)+.046*sniffBeat+.208*stretchW,
@@ -1200,6 +1206,8 @@ export async function makeScene(canvas) {
     mane.visible = Boolean(s.leo);
     if (mane.visible) mane.rotation.z = Math.sin(t * 1.3) * .04;
     const spread = .19*rinse+.124*Math.abs(rub)+.322 + pose.pet * .22 + sleepW * .25 - askW * .08;
+    ears[0].rotation.y = pose.swivelL;
+    ears[1].rotation.y = pose.swivelR;
     ears[0].rotation.z = spread + Math.max(0, -pose.fold) * .38 + pose.left - pose.hx * .08;
     ears[1].rotation.z = -spread - Math.max(0, pose.fold) * .38 - pose.right - pose.hx * .08;
     ears[0].rotation.x = ears[1].rotation.x = -.25*pose.hunt+.29*rinse-.18*bodyShake;
@@ -1213,7 +1221,7 @@ export async function makeScene(canvas) {
     const happy = sleepW < .5 && Boolean(pose.pet > .6 || (s.cover || 0) > .5 || s.gesture === 'highfive' || s.motion === 'hug' || groomW > .5);
     const mouth = care.lick ? 'tongue' : yawnW > .25 ? 'yawn' : groomW > .5 ? 'tongue'
       : ((s.biting && chew>.32) || (s.mode === 'chat' && t < s.talkUntil && Math.sin(t * 16) > -.25) || s.gesture === 'reveal' || s.motion === 'pounce' || (askW > .5 && Math.sin(t * 3) > .3)) ? 'open' : 'smile';
-    dilation += (Math.max(pose.hunt,pose.pet*.7,.25+.6*pose.paw**2)-dilation)*(1-Math.exp(-9*dt));
+    dilation += (Math.max(pose.hunt,pose.pet*.7,.22+.54*(1-lightWarmth)+.24*pose.paw**2)-dilation)*(1-Math.exp(-9*dt));
     const targetJaw = s.biting ? .72*chew : mouth === 'yawn' ? 1 : mouth === 'open' ? .45 : 0;
     jawOpen += (targetJaw-jawOpen)*(1-Math.exp(-19*dt));
     skull.morphTargetInfluences[0]=face.morphTargetInfluences[0]=skull.children[0].morphTargetInfluences[0]=jawOpen;
@@ -1313,7 +1321,20 @@ export async function makeScene(canvas) {
       }
       petals.instanceMatrix.needsUpdate = true;
     }
-    if (sparkleN) sparkles.material.opacity = .55 + .35 * Math.sin(t * 2.1);
+    if (sparkleN && sparkles.visible) {
+      // Di kebun selepas senja, titik cahaya berkumpul dekat rerumputan.
+      const dusk=outdoors ? 1-lightWarmth : 0;
+      sparkles.material.color.setHex(dusk>.5?0xffdc72:0xfff1d6);
+      sparkles.material.size=.084+.081*dusk;
+      sparkles.material.opacity=(outdoors?.53:.32)+.19*Math.sin(t*1.37)+.21*dusk;
+      for(let j=0;j<sparkleN;j++){
+        const k=j*3, a=t*(.39+.06*(j%5))+j*2.4;
+        sparklePos[k]=sparkleHome[k]+(.13+.36*dusk)*Math.sin(a);
+        sparklePos[k+1]=sparkleHome[k+1]*(1-.61*dusk)+.16+.14*Math.cos(a*1.7);
+        sparklePos[k+2]=sparkleHome[k+2]+.25*Math.sin(a*.71);
+      }
+      sparkleGeo.attributes.position.needsUpdate=true;
+    }
     rays.forEach((r, i) => { r.material.opacity = still ? .09 : .07 + .045 * Math.sin(t * .6 + i * 1.7); });
 
     if(gpu) {

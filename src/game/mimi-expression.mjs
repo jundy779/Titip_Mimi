@@ -12,7 +12,9 @@ export function spring() {
 }
 
 export function expressions(random = Math.random) {
-  const settle = spring();
+  const settle = spring(), listenLeft = spring(), listenRight = spring();
+  let caress = 0, release = -10;
+  const ease = u => u*u*(3-2*u);
   const chin = spring(), ear = spring(), cheek = spring(), crown = spring();
   let tapped = -10, pawAt = -10, pawSide = 1, lastMove = -10, lastX = 0;
   const gazeX = spring(), gazeY = spring(), neckX = spring(), neckY = spring();
@@ -56,9 +58,23 @@ export function expressions(random = Math.random) {
       const pet = touch(s.petted ? 1 : 0, s.petted ? 23 : 10, dt);
       const lean = tilt(still ? 0 : interested ? -.16 * gx : -.08 * gx, 8, dt);
       const hunt = stalk(s.mode === 'play' && s.motion === 'stalk' ? 1 : 0, 17, dt);
-      if (t > blinkAt + .26) blinkAt = t + 2.1 + random() * 3.8;
+      // Telinga dekat sumber bergerak lebih cepat daripada leher dan telinga jauh.
+      const attention = interested && sleep < .08 ? gx : 0;
+      const swivelL = listenLeft(attention * (attention < 0 ? .34 : .12), 26, dt);
+      const swivelR = listenRight(attention * (attention > 0 ? .34 : .12), 26, dt);
+      if (s.petted && !still) caress += dt;
+      else {
+        if (caress >= .36) release = t;
+        caress = 0;
+      }
+      if (!free || sleep > .08 || s.petted) release = -10;
+      // Jangan menumpuk kedipan biasa di atas mata yang baru terbuka.
+      const relaxed = t-release < .65;
+      if (t > blinkAt + .26 || (relaxed && blinkAt < release+.85))
+        blinkAt = t + 2.1 + random() * 3.8;
       const u = t - blinkAt;
-      const lid = u < 0 ? 1 : u < .09 ? 1 - u / .09 : (u - .09) / .17;
+      const blink = u < 0 ? 1 : u < .09 ? 1-ease(u/.09) : ease((u-.09)/.17);
+      const lid = relaxed ? ease((t-release)/.65) : blink;
       if (t > flickAt + .4) {
         flickAt = t + 2 + random() * 5;
         side = random() < .5 ? -1 : 1;
@@ -73,7 +89,7 @@ export function expressions(random = Math.random) {
       const strength = settle(resting && s.petted ? 1 : 0, resting ? 6 : 24, dt);
       const knead = resting ? strength : 0;
       const shift = Math.sin(t * 7.2) * knead;
-      return { knead, shift, liftChin, rub, press, fold, boop, paw, bite: bite(s.biting ? 1 : 0, 24, dt), gx, gy, hx, hy, pet, lean, hunt, lid, bow, left: side < 0 ? flick : 0, right: side > 0 ? flick : 0 };
+      return { swivelL:still?0:swivelL, swivelR:still?0:swivelR, knead, shift, liftChin, rub, press, fold, boop, paw, bite: bite(s.biting ? 1 : 0, 24, dt), gx, gy, hx, hy, pet, lean, hunt, lid, bow, left: side < 0 ? flick : 0, right: side > 0 ? flick : 0 };
     },
   };
 }

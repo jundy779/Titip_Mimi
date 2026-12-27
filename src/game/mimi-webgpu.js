@@ -50,23 +50,35 @@ export async function nativeScene(canvas,fail) {
   const objects=buffer(items.byteLength,GPUBufferUsage.STORAGE);
   const bones=buffer(palette.byteLength,GPUBufferUsage.STORAGE);
   const sceneGroup=gpu.createBindGroup({layout:frameLayout,entries:[globals,objects,bones].map((buffer,binding)=>({binding,resource:{buffer}}))});
-  const sampler=gpu.createSampler({magFilter:'linear',minFilter:'linear'});
+  const sampler=gpu.createSampler({magFilter:'linear',minFilter:'linear',mipmapFilter:'linear'});
   const maps=new Map(),meshes=new WeakMap();
   function texture(map) {
     const image=map?.image;
     let data=maps.get(map);
     if(!data) {
       const size=[image?.width??1,image?.height??1];
-      const value=gpu.createTexture({size,format:'rgba8unorm-srgb',
+      const levels=map?.userData?.coat ? 1+Math.floor(Math.log2(Math.max(...size))) : 1;
+      const value=gpu.createTexture({size,mipLevelCount:levels,format:'rgba8unorm-srgb',
         usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.RENDER_ATTACHMENT});
       if(!image)gpu.queue.writeTexture({texture:value},new Uint8Array([255,255,255,255]),{},size);
       const group=gpu.createBindGroup({layout:materialLayout,entries:[
         {binding:0,resource:value.createView()},{binding:1,resource:sampler}]});
-      data={group,value,size,version:-1};
+      data={group,value,size,levels,version:-1};
       maps.set(map,data);
     }
     if(image&&data.version!==map.version) {
       gpu.queue.copyExternalImageToTexture({source:image,flipY:map.flipY},{texture:data.value},data.size);
+      // Hanya atlas bulu statis. Wajah dan air tetap diperbarui pada satu tingkat.
+      let source=image;
+      for(let level=1;level<data.levels;level++){
+        const small=document.createElement('canvas');
+        const w=small.width=Math.max(1,data.size[0]>>level);
+        const h=small.height=Math.max(1,data.size[1]>>level);
+        small.getContext('2d').drawImage(source,0,0,w,h);
+        gpu.queue.copyExternalImageToTexture({source:small,flipY:map.flipY},
+          {texture:data.value,mipLevel:level},[w,h]);
+        source=small;
+      }
       data.version=map.version;
     }
     return data.group;
@@ -152,7 +164,7 @@ export async function nativeScene(canvas,fail) {
       items[k+36]=base;
       items[k+37]=node.morphTargetInfluences?.[0]||0;
       items[k+38]=m.userData.outline||0;
-      items[k+39]=bg?2:m.userData.fur?3:m.isMeshToonMaterial?1:0;
+      items[k+39]=bg?2:m.userData.face?4:m.userData.fur?3:m.isMeshToonMaterial?1:0;
       items[k+40]=bg?m.map.repeat.x:1;
       items[k+41]=bg?m.map.repeat.y:1;
       items[k+42]=bg?m.map.offset.x:0;

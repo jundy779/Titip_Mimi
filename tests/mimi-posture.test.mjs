@@ -194,3 +194,23 @@ test('berganti mode mendekati tujuan dari posisi terakhir dan bisa dibatalkan',(
     assert.ok(Math.abs(s.catX-(habit==='supper' ? .09 : 0))<1e-6);
   }
 });
+
+test('berhenti berlari memindahkan beban ke depan tanpa menggeser fase telapak',()=>{
+  for(const fps of [30,60,120]){
+    const frame=posture(), s={...state(),habit:'dash',direction:1};
+    const dt=1/fps;
+    let p=frame(0,s);
+    for(let i=1;i<=fps;i++){s.catX=2.5*i*dt;p=frame(dt,s)}
+    const phase=p.phase;
+    s.habit=null;
+    let peak=0;
+    for(let i=0;i<fps*2;i++){
+      p=frame(dt,s);
+      peak=Math.max(peak,p.brake);
+      assert.equal(p.phase,phase);
+    }
+    assert.ok(peak>.3&&peak<.8);
+    assert.ok(p.brake<.002);
+    assert.equal(frame(dt,s,true).brake,0);
+  }
+});

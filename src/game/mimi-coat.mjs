@@ -20,8 +20,12 @@ export function paintCoat(g, n, kind) {
       stroke('M-1 0 H16 Q15 132 0 187 Q-6 99 -1 0',copper);
       stroke('M26 0 H54 Q33 87 33 150 L27 137 L22 161 Q18 96 26 0',copper);
       stroke('M65 0 H101 Q62 57 61 136 L55 120 L51 135 Q52 42 65 0','#dc8041');
+      // Tepi warna gading di pipi terurai mengikuti lengkung tulang pipi.
+      stroke('M12 278 Q25 310 60 325 L47 323 Q79 344 119 337 Q73 360 30 332Z','#fff6deaa');
+      stroke('M36 166 Q41 101 53 98 Q45 142 36 166 M70 135 Q76 92 99 65 Q81 103 70 135','#ffe6aa9c');
       stroke('M256 205 Q197 178 162 232 L172 212 Q128 226 73 302 Q124 273 171 249 L167 258 Q217 229 256 260Z',copper);
       stroke('M256 304 Q186 232 89 324 Q166 299 183 301 L178 306 Q229 301 256 323Z','#db7f45');
+      stroke('M80 312 Q106 281 144 274 L124 284 Q162 269 185 274 Q129 280 80 312','#ffe6aa94');
       g.restore();
     }
   } else if (tail) {
@@ -75,7 +79,7 @@ export function paintCoat(g, n, kind) {
     const x=rand()*512,y=rand()*512,dx=(x-256)*(head ? .069 : .034)+2.8*Math.sin(y*.05);
     const long=i%5===0;
     g.lineWidth=long?1.9:.85;
-    g.strokeStyle=i%3?(long?'#fff4d637':'#fffbe833'):'#a659321d';
+    g.strokeStyle=i%3?(long?'#fff4d628':'#fffbe822'):'#a6593214';
     g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+dx*.6,y+6,x+dx,y+(long?15:4)+rand()*7);g.stroke();
   }
   g.restore();

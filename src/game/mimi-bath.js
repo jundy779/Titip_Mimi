@@ -40,6 +40,18 @@ export function bathWater(tub,canvasTexture){
   const spray=new T.InstancedMesh(new T.SphereGeometry(1,8,5),new T.MeshBasicMaterial({color:0xc7ffff}),12);
   spray.frustumCulled=false;
   pool.add(spray);
+  // Enam helai uap dalam satu draw call, menempel ke bak saat berganti mode.
+  const mist=canvasTexture(64,(g,n)=>{
+    const r=g.createRadialGradient(32,32,0,32,32,32);
+    r.addColorStop(0,'#ffffff');r.addColorStop(1,'#ffffff00');
+    g.fillStyle=r;g.fillRect(0,0,n,n);
+  });
+  const steam=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+    map:mist,transparent:true,depthWrite:false,opacity:.23
+  }),6);
+  steam.name='Uap air';
+  steam.frustumCulled=false;
+  pool.add(steam);
   const bead=new T.Object3D();
   return (time,s,still)=>{
     const age=s.soaking?time-(s.splashAt??-10):10;
@@ -56,6 +68,20 @@ export function bathWater(tub,canvasTexture){
       ring.position.set((1-u)*.29,.008+i*.002,(1-u)*.53);
       ring.material.opacity=(.31+.64*impact)*Math.sin(u*Math.PI);
     });
+    steam.visible=!still;
+    if(steam.visible){
+      for(let i=0;i<steam.count;i++){
+        const u=(t*(.33+.043*(i%3))+i*.382)%1;
+        const w=Math.sin(Math.PI*u);
+        bead.position.set((i%2?1:-1)*(.49+.15*(i%3))+.12*Math.sin(4*u+i),.06+.76*u,-.24+.13*(i%3));
+        bead.rotation.z=.19*Math.sin(5*u+i);
+        bead.scale.set(.33*w,.56*w,1);
+        bead.updateMatrix();
+        steam.setMatrixAt(i,bead.matrix);
+      }
+      steam.instanceMatrix.needsUpdate=true;
+      bead.rotation.z=0;
+    }
     spray.visible=!still&&age>.14&&age<.94;
     if(!spray.visible)return;
     for(let i=0;i<spray.count;i++){
