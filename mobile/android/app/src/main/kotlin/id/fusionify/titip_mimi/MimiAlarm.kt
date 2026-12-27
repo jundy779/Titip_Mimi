@@ -152,10 +152,17 @@ class MimiAlarm : BroadcastReceiver() {
         // Tombol Selesai / Tunda di notifikasi: dicatat untuk Flutter, tunda langsung dijadwalkan ulang.
         if (intent.action == actionDone || intent.action == actionSnooze) {
             val id = intent.data?.lastPathSegment ?: return
+            val at = System.currentTimeMillis()
+            val schedule = current(context)
+            if (!schedule.has(id) || schedule.getLong(id) > at) return
+            val snooze = intent.action == actionSnooze
             (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(id, 1)
             cancelLive(context, id)
-            MimiInbox.record(context, id, if (intent.action == actionDone) "done" else "snooze")
-            if (intent.action == actionSnooze) set(context, id, System.currentTimeMillis() + snoozeMs)
+            MimiInbox.record(context, id, if (snooze) "snooze" else "done", at)
+            // BOOT_COMPLETED juga harus memulihkan penundaan ketika Flutter belum dibuka.
+            if (snooze) schedule.put(id, at + snoozeMs) else schedule.remove(id)
+            store(context).edit().putString("schedule", schedule.toString()).commit()
+            if (snooze) set(context, id, at + snoozeMs)
             return
         }
         val schedule = current(context)

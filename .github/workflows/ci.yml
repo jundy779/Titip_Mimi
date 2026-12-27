@@ -175,3 +175,28 @@ jobs:
       - if: always()
         name: Podfile hasil Flutter
         run: cat ios/Podfile || true
+
+  paired:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+        working-directory: mobile
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Sinkron dua arah Chromium dan Flutter dengan akun uji
+        timeout-minutes: 6
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+          TZ: Asia/Jakarta
+        run: |
+          npm ci
+          npm ci --prefix server
+          npm run build --prefix server
+          node tests/browser/paired.mjs --flutter

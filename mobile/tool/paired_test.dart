@@ -1,0 +1,39 @@
+// Dipanggil oleh tests/browser/paired.mjs --flutter dengan server uji sementara.
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/io_client.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:titip_mimi/entry.dart';
+import 'package:titip_mimi/server.dart';
+
+void main() {
+  test('Tukar kode web, baca agenda, lalu kirim edit dari Flutter', () async {
+    final port = int.parse(Platform.environment['MIMI_QA_PORT']!);
+    final code = Platform.environment['MIMI_QA_PAIR']!;
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final client = IOClient();
+    addTearDown(client.close);
+    final sync = MimiSync(prefs, client: client);
+    addTearDown(sync.dispose);
+    var entries = <Entry>[];
+    sync.attach(read: () => entries, writeQuiet: (next) async { entries = next; });
+    await sync.connect('http://127.0.0.1:$port', code);
+    expect(sync.ready, isTrue);
+    expect(sync.status, isEmpty);
+    final original = entries.single;
+    expect(original.kind, 'Agenda');
+    expect(original.title, 'Ambil jahitan');
+    expect(original.body, 'Bawa nota');
+    expect(original.time, isNotNull);
+    final updated = Entry.fromJson({...original.toJson(), 'title': 'Jahitan sudah diambil'});
+    entries = sync.stamp(entries, [updated]);
+    await sync.sync();
+    expect(sync.status, isEmpty);
+    expect(sync.dirty, isEmpty);
+    await sync.call('/v1/auth/logout', {});
+    await sync.sync();
+    expect(sync.signedIn, isFalse);
+  });
+}
