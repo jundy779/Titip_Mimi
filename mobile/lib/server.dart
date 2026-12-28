@@ -232,9 +232,18 @@ class MimiSync extends ChangeNotifier {
       throw ApiError(0, 'Server Mimi belum terjangkau. Cek internet, ya.');
     }
     // Selalu UTF-8: surat berisi emoji, apa pun charset yang ditulis server.
-    final text = utf8.decode(res.bodyBytes);
-    final data = text.isEmpty ? <String, dynamic>{} : (jsonDecode(text) as Map).cast<String, dynamic>();
-    if (res.statusCode >= 400) throw ApiError(res.statusCode, (data['message'] ?? 'Gagal') as String, (data['code'] ?? '') as String);
+    // A proxy can send an HTML error instead of JSON. Keep the offline queue intact.
+    final Object? data;
+    try {
+      data = res.bodyBytes.isEmpty ? <String, dynamic>{} : jsonDecode(utf8.decode(res.bodyBytes));
+    } on FormatException {
+      throw ApiError(res.statusCode >= 400 ? res.statusCode : 502, 'Server Mimi belum siap.');
+    }
+    if (data is! Map<String, dynamic>) throw ApiError(res.statusCode >= 400 ? res.statusCode : 502, 'Respons server tidak sesuai.');
+    if (res.statusCode >= 400) {
+      throw ApiError(res.statusCode, data['message'] is String ? data['message'] as String : 'Gagal',
+          data['code'] is String ? data['code'] as String : '');
+    }
     return data;
   }
 
@@ -422,13 +431,22 @@ class MimiSync extends ChangeNotifier {
         if ((res['more'] == true && cursor > previousCursor) ||
             (pending && changes.length == 500 && results.isNotEmpty)) _again = true;
       } while (_again);
+      var journalPending = false;
+      var profilePending = false;
       // Catatan harian (dinding bangga, lega, cek keluar, To-Do harian) ikut sinkron dengan web.
       try {
-        final changed = await syncJournal(_call, prefs, '${user?['id'] ?? ''}');
+        final changed = await syncJournal(_call, prefs, '${user?['id'] ?? ''}',
+            onProfilePending: () { profilePending = true; });
         if (changed.isNotEmpty) journalRevision.value++;
+        if (changed.contains('mimi-care-settings-v1') && (prefs.getBool(reminderPreference) ?? false)) {
+          unawaited(syncDeviceReminders(prefs, _read()));
+        }
       } on ApiError catch (e) {
         if (e.status == 401) rethrow;
+        journalPending = true;
         // Server lama tanpa /v1/journal atau gangguan sesaat: titipan tetap tersinkron, catatan harian dicoba lagi nanti.
+      } on StateError {
+        journalPending = true;
       }
       // Saluran pengingat dipilih di web atau HP: HP berhenti/mulai lagi menitipkan alarm agenda dan tagihan.
       try {
@@ -438,7 +456,10 @@ class MimiSync extends ChangeNotifier {
       } on ApiError catch (e) {
         if (e.status == 401) rethrow;
       }
-      status = rejected.isEmpty ? '' : '${rejected.length} perubahan belum diterima. Periksa isi titipan.';
+      status = rejected.isNotEmpty
+          ? '${rejected.length} perubahan belum diterima. Periksa isi titipan.'
+          : journalPending ? 'Titipan tersinkron. Profil dan jurnal akan dicoba lagi.'
+          : profilePending ? 'Profil tersimpan di HP. Sinkron otomatis setelah server diperbarui.' : '';
     } on ApiError catch (e) {
       if (e.status == 401) {
         await _signedOut('Sesi berakhir. Sambungkan lagi dari Profil, ya.');

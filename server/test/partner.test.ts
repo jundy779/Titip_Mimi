@@ -226,3 +226,18 @@ test('langganan di kartu akun: disimpan hanya bila lengkap dan masuk akal', asyn
   await push({ billEvery: 'monthly', billDay: 40, billPrice: -5 });
   assert.equal((await get()).billDay, undefined);
 });
+
+test('kenangan membaca surat hanya sekali untuk penerima, tanpa isi surat',async()=>{
+  await pair();
+  const {http,a,b,ids}=ctx;
+  const msg=await http.post('/v1/partner/letters').set(as(b)).send({body:'Surat privat untuk uji'});
+  const read=()=>http.post('/v1/partner/letters/'+msg.body.id+'/read').set(as(a)).send({});
+  await read().expect(204);
+  await read().expect(204);
+  const get=(token:string,owner:string)=>http.post('/v1/room/sync').set(as(token)).send({owner,events:[],since:0,personal:1});
+  const events=(await get(a,ids['cred-a'])).body.events;
+  assert.equal(events.length,1);
+  assert.equal(events[0].kind,'read');
+  assert.deepEqual(Object.keys(events[0]).sort(),['at','id','kind']);
+  assert.deepEqual((await get(b,ids['cred-b'])).body.events,[]);
+});

@@ -11,6 +11,7 @@ import 'bantu.dart';
 import 'harian.dart' show logWin;
 import 'entry.dart';
 import 'iqlima.dart';
+import 'jurnal.dart' show profileField;
 import 'server.dart';
 
 const careShownKey = 'care_shown';
@@ -197,7 +198,7 @@ class CareBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shown = _shown(prefs);
-    final due = dueCare(readCareSettings(prefs.getString(careSettingsKey)), now, shown);
+    final due = dueCare(readCareSettings(prefs.getString(profileField(prefs, careSettingsKey))), now, shown);
     if (due == null) return const SizedBox.shrink();
     Future<void> close() async {
       await prefs.setString(careShownKey, jsonEncode({...shown, due.id: dayKeyOf(now)}));
@@ -242,7 +243,7 @@ class CareSettings extends StatefulWidget {
 class _CareSettingsState extends State<CareSettings> {
   @override
   Widget build(BuildContext context) {
-    final care = readCareSettings(widget.prefs.getString(careSettingsKey));
+    final care = readCareSettings(widget.prefs.getString(profileField(widget.prefs, careSettingsKey)));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Jaga diri', style: Theme.of(context).textTheme.titleMedium),
       const Text('Mimi ingetin minum, makan, istirahat, dan tidur. Kalau pengingat HP aktif, tetap muncul walau aplikasi ditutup.'),
@@ -252,9 +253,11 @@ class _CareSettingsState extends State<CareSettings> {
           subtitle: Text(careKinds[kind]!.slots.map((s) => s.replaceAll(':', '.')).join(', ')),
           value: care[kind] == true,
           onChanged: (on) async {
-            await widget.prefs.setString(careSettingsKey, jsonEncode({...care, kind: on}));
-            if (mounted) setState(() {});
-            widget.changed();
+            await widget.prefs.setString(profileField(widget.prefs, careSettingsKey), jsonEncode({...care, kind: on}));
+            if (mounted) {
+              setState(() {});
+              widget.changed();
+            }
           },
         ),
     ]);
@@ -263,7 +266,8 @@ class _CareSettingsState extends State<CareSettings> {
 
 // ---------- Ulang tahun dan kontak Jundy ----------
 class PersonalSettings extends StatefulWidget {
-  const PersonalSettings({super.key, required this.prefs});
+  const PersonalSettings({super.key, required this.prefs, this.changed});
+  final VoidCallback? changed;
   final SharedPreferences prefs;
   @override
   State<PersonalSettings> createState() => _PersonalSettingsState();
@@ -277,7 +281,7 @@ class _PersonalSettingsState extends State<PersonalSettings> {
 
   @override
   Widget build(BuildContext context) {
-    final bday = widget.prefs.getString(birthdayKey);
+    final bday = widget.prefs.getString(profileField(widget.prefs, birthdayKey));
     final parsed = bday == null ? null : RegExp(r'^(\d{2})-(\d{2})$').firstMatch(bday);
     const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -291,8 +295,11 @@ class _PersonalSettingsState extends State<PersonalSettings> {
             final picked = await showDatePicker(context: context, initialDate: DateTime(2000, now.month, now.day), firstDate: DateTime(2000), lastDate: DateTime(2000, 12, 31), helpText: 'Tanggal ulang tahun');
             if (picked == null) return;
             final mmdd = '${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
-            await widget.prefs.setString(birthdayKey, mmdd);
-            if (mounted) setState(() {});
+            await widget.prefs.setString(profileField(widget.prefs, birthdayKey), mmdd);
+            if (mounted) {
+              setState(() {});
+              widget.changed?.call();
+            }
           },
           child: const Text('Pilih'),
         ),

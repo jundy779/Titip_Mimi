@@ -99,3 +99,18 @@ test('tema pilihan web diterima HP dan dapat diganti dari HP', async () => {
   await syncJournal(server.call,web,'iqlima',4000);
   assert.equal(JSON.parse(web.getItem(key)).mode,'light');
 });
+
+test('ulang tahun dan Jaga Diri dua arah tanpa kontak atau waktu notifikasi lokal',async()=>{
+  const server=fakeServer(),a=new Store(),b=new Store();
+  a.setItem('mimi-iqlima-v1',JSON.stringify({birthday:'02-29',waPhone:'privat'}));
+  a.setItem('mimi-selfcare-v1',JSON.stringify({settings:{water:false},shown:{private:true}}));
+  await syncJournal(server.call,a,'uji',1);
+  await syncJournal(server.call,b,'uji',2);
+  assert.deepEqual(JSON.parse(b.getItem('mimi-birthday-v1')),{md:'02-29'});
+  assert.deepEqual(JSON.parse(b.getItem('mimi-care-settings-v1')),{water:false});
+  assert.equal(server.docs.size,2);
+  b.setItem('mimi-birthday-v1',JSON.stringify({md:''}));
+  await syncJournal(server.call,b,'uji',3);
+  await syncJournal(server.call,a,'uji',4);
+  assert.deepEqual(JSON.parse(a.getItem('mimi-birthday-v1')),{md:''});
+});

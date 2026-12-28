@@ -1,6 +1,7 @@
+import {mountPersonal,sharedMood} from './mimi-personal.js?v=1';
 import {gardenWalk,locations} from './mimi-garden.js?v=taman2';
 import {careMotion} from './mimi-care.js?v=taman2';
-import {connectRoom} from './mimi-progress.js';
+import {connectRoom} from './mimi-progress.js?v=personal1';
 import {makeScene} from './mimi-scene.js?v=mimi19';
 import {yarnGame} from './mimi-yarn.js?v=taman2';
 import {createLife,idleLines,moods} from './mimi-life.js?v=taman2';
@@ -50,8 +51,17 @@ const soundButton=el('sound');
 function showSound(){soundButton.setAttribute('aria-pressed',String(voice.enabled));soundButton.textContent=voice.enabled?'Suara nyala':'Suara mati'}
 soundButton.onclick=()=>{voice.setEnabled(!voice.enabled);room?.record(voice.enabled?"soundOn":"soundOff");showSound();if(voice.enabled)voice.meow('happy')};
 showSound();
-let shownMood='';
-function showMood(){const m=life.mood();if(m===shownMood)return;shownMood=m;el('mood').textContent=moods[m].icon+' '+moods[m].label}
+let shownMood='',moodCheck=0,activityMood='',moodHistory=[];
+function showMood(){
+ const base=life.mood();
+ const now=Date.now();
+ if(now>=moodCheck){activityMood=sharedMood(moodHistory,now);moodCheck=now+1000;}
+ const label=activityMood && base!=='ngantuk' && base!=='kenyang'
+   ?activityMood:moods[base].label;
+ if(label===shownMood)return;
+ shownMood=label;
+ el('mood').textContent='♡ '+label;
+}
 const stories=[
  ['Hari ini capek','Mimi geser sedikit, sini rebahan bareng.','Mau dielus','Prrr… Mimi temenin di sini.'],
  ['Ada kabar baik','Wah! Mimi sampai tegak kupingnya.','Rayakan bareng','Tos kecil dari Mimi buat kamu!'],
@@ -177,6 +187,7 @@ async function changePlace(id){
    if(ticket===locationRequest)garden.leave(()=>{
      if(ticket!==locationRequest)return;
      place(id);
+     if(room?.record('visit',{place:id}))refreshRoom(room.view());
      // Hindari mengawali tur di dalam furnitur ruangan yang lebih sempit.
      if(s.catZ<locations[id].back)garden.go(s.catX,.12);
    });
@@ -486,7 +497,12 @@ life.setFull(full());
  }catch{}
  const mmdd=String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  s.leo=(md>=723&&md<=822)||bday===mmdd||location.search.includes('leo');s.birthday=bday===mmdd}
-const labels={play:'Main benang',feed:'Makan',wash:'Mandi',pet:'Dielus',chat:'Ngobrol',highfive:'Tos',peek:'Cilukba',import:'Progres lama'};
+const renderPersonal=room&&mountPersonal(room,({bday,hello})=>{
+  const now=new Date(),md=(now.getMonth()+1)*100+now.getDate();
+  s.birthday=bday;
+  s.leo=bday||(md>=723&&md<=822)||location.search.includes('leo');
+  if(hello)say(hello);
+});
 function refreshRoom(data){
   hearts=data.hearts;
   el('score').textContent=hearts;
@@ -494,26 +510,24 @@ function refreshRoom(data){
   Object.assign(life.life,data.life);
   life.setFull(full());
   if(voice.enabled!==data.sound)voice.setEnabled(data.sound);
+  moodHistory=data.album;
+  moodCheck=0;
   showSound();showMood();
   el('room-book').hidden=false;
   if(data.theme)document.documentElement.dataset.theme=data.theme;
   const when=t=>t?new Date(t).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'belum tercatat';
   el('room-stats').textContent='Energi '+Math.round(data.life.energy)+'% · Kedekatan '+Math.round(data.life.affection)+'%\nMakan terakhir '+when(pet.lastMeal)+' · Mandi terakhir '+when(pet.washed);
-  el('room-history').replaceChildren(...data.recent.map(event=>{
-    const li=document.createElement('li');
-    li.textContent=labels[event.kind]+' · '+when(event.at);
-    return li;
-  }));
+  renderPersonal(data);
 }
 el('room-theme').onclick=()=>{
   const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';
   document.documentElement.dataset.theme=theme;
   room?.record(theme);
 };
-room?.start(refreshRoom);
 select('play');say(life.greeting());showMood();
 if(s.birthday)say('Selamat ulang tahun, Iqlima! Mimi pakai surai singa khusus buat kamu ♡');
 else if(s.leo)say('Rawr! Musim Leo, Mimi pakai surai singa biar kembaran sama kamu ♡');
 if(life.mood()==='kangen')setTimeout(()=>{react('reveal',1050,life.greeting())},400);
+room?.start(refreshRoom);
 requestAnimationFrame(tick);
 if(location.search.includes('mimi-debug'))Object.assign(globalThis,{__life:life,__kitten:s,__garden:garden});

@@ -123,3 +123,24 @@ nav.with-garden { grid-template-columns:repeat(5,minmax(0,1fr)) }
   background:var(--mimi-primary-container); color:var(--mimi-on-primary-container); font-weight:650;
 }
 #locations button[aria-busy=true] { cursor:progress; }
+
+#room-book button, #day-form input:not([type=checkbox]), #day-form textarea { min-height:48px }
+#room-book { max-width:42rem; margin:0 auto .7rem; background:var(--mimi-surface-container) }
+#room-book h2 { margin:1.5rem 0 .3rem }
+#room-book ol, #room-book ul { margin:.25rem 0; padding:0; list-style:none }
+#room-book li { display:flex; align-items:center; gap:.35rem; padding:.35rem 0; border-bottom:1px solid var(--mimi-outline-variant) }
+#room-book li span { min-width:0; overflow-wrap:anywhere; flex:1 }
+#room-book small { display:block; color:var(--mimi-on-surface-variant); font-size:.8rem }
+#room-book button { color:var(--mimi-primary); min-width:48px; margin:.12rem 0 }
+#room-book .star-filter, #day-form label:has(input[type=checkbox]) { display:flex; align-items:center; min-height:48px; gap:.5rem }
+#room-book input[type=checkbox] { width:20px; height:20px; accent-color:var(--mimi-primary) }
+#album button { font-size:1.2rem; border:0 }
+#album button[aria-pressed=true], #special-today { background:var(--mimi-primary-container); color:var(--mimi-on-primary-container) }
+#day-form { padding:.4rem 0 1rem }
+#day-form label { display:block; margin-top:.5rem; font-weight:600 }
+#day-form input:not([type=checkbox]), #day-form textarea { display:block; width:100%; min-width:0; padding:.55rem; font:inherit; font-weight:400; color:inherit; border:1px solid var(--mimi-outline); background:var(--mimi-surface); border-radius:.65rem }
+#room-book #day-save { background:var(--mimi-primary); color:var(--mimi-on-primary) }
+#special-today { overflow-wrap:anywhere; padding:.8rem; border-radius:1rem }
+#room-book[hidden], #room-book [hidden] { display:none }
+#album button svg { width:21px; height:21px; vertical-align:middle; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; fill:none }
+#album button[aria-pressed=true] svg { fill:currentColor }

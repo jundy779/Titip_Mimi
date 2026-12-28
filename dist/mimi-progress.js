@@ -1,3 +1,4 @@
+import {collect,specialKinds} from './mimi-personal.js?v=1';
 import { arrive, applyBond, readLife, lifeKey } from './mimi-life.js';
 
 const read = (key, fallback) => {
@@ -5,13 +6,14 @@ const read = (key, fallback) => {
 };
 const numeric = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
 export function blank() {
-  return { life:readLife(null), care:{lastMeal:0,bites:0,washed:0}, hearts:0, recent:[], sound:true };
+  return { life:readLife(null), care:{lastMeal:0,bites:0,washed:0}, hearts:0, album:[], days:[], recent:[], sound:true };
 }
 
 // Rekonstruksi menurut urutan server yang sama di semua perangkat.
 export function advance(state, event) {
   const {kind,at,seed} = event;
   const {care,life} = state;
+  if(collect(state,event))return;
   if (kind==='import' && seed) {
     const old=readLife({getItem:()=>JSON.stringify(seed.life)});
     state.hearts=Math.max(state.hearts,numeric(seed.hearts));
@@ -78,14 +80,16 @@ export async function connectRoom() {
   }
   if(!owner){message('Tersimpan di browser ini');return null;}
   const prefix='room-v2:'+owner+':', queue=prefix+'pending:';
+  // Replay from the server once. Old checkpoints omitted event IDs. Keep unsent events.
+  const extra=prefix+'personal-pending:', checkpointKey=prefix+'personal-cache-v1';
   const legacy=read('mimi-room-hearts-v2',0);
   const importButton=document.getElementById('room-import');
   importButton.hidden=Boolean(localStorage.getItem('room-imported-v2'))||
     !(legacy||read('mimi-care-v1',null)||read(lifeKey,null));
-  const pending=()=>Object.keys(localStorage).filter(k=>k.startsWith(queue))
+  const pending=()=>Object.keys(localStorage).filter(k=>k.startsWith(queue)||k.startsWith(extra))
     .map(k=>read(k,null)).filter(Boolean).sort((a,b)=>a.at-b.at);
   let busy=false, changed=false, retry=false, apply, timer;
-  let cache=read(prefix+'cache',{cursor:0,state:blank()});
+  let cache=read(checkpointKey,{cursor:0,state:blank()});
   function view(){
     const state=structuredClone(cache.state);
     for(const event of pending())advance(state,event);
@@ -95,36 +99,45 @@ export async function connectRoom() {
   function record(kind,seed){
     try {
       const event={id:crypto.randomUUID(),at:Date.now(),kind,seed};
-      localStorage.setItem(queue+event.id,JSON.stringify(event));
+      if(kind==='dayAdd')event.seed={...seed,target:event.id};
+      localStorage.setItem((specialKinds.has(kind)?extra:queue)+event.id,JSON.stringify(event));
       message('Menyimpan…');
       changed=true;
       clearTimeout(timer);timer=setTimeout(sync,250);
       return true;
     }catch{message('Penyimpanan penuh. Progres belum tersimpan.');return false;}
   }
+  function ack(event){
+    localStorage.removeItem((specialKinds.has(event.kind)?extra:queue)+event.id);
+  }
   async function sync(){
     if(busy){retry=true;return;}
     busy=true;
+    let personal=false;
     try{
       do {
         changed=false;
         const events=pending().slice(0,50);
         if(!mobile&&snapshot!==localStorage.getItem('mimi-spaces-v1'))return;
-        const res=await post(mobile?'mobile':'sync',{owner,key,events,since:cache.cursor},
+        const res=await post(mobile?'mobile':'sync',{owner,key,events,since:cache.cursor,personal:1},
           mobile?null:localStorage.getItem('titip-mimi-session'));
         if(res.owner!==owner||!Array.isArray(res.events))throw Error('401');
+        if(!mobile&&snapshot!==localStorage.getItem('mimi-spaces-v1'))return;
+        if(!Number.isSafeInteger(res.cursor)||res.cursor<cache.cursor||(res.more&&res.cursor===cache.cursor))throw Error('cursor');
+        personal=res.personal===1;
         const next=structuredClone(cache.state);
+        if(personal)next.birthday=res.birthday;
         for(const event of res.events)advance(next,event);
         // Simpan checkpoint lebih dulu. Replay setelah tab ditutup tidak menghitung dua kali.
         const checkpoint={cursor:res.cursor,state:next};
-        localStorage.setItem(prefix+'cache',JSON.stringify(checkpoint));
+        localStorage.setItem(checkpointKey,JSON.stringify(checkpoint));
         cache=checkpoint;
-        for(const event of res.events)localStorage.removeItem(queue+event.id);
-        if(!res.more)for(const event of events)localStorage.removeItem(queue+event.id);
+        for(const event of res.events)ack(event);
+        if(!res.more)for(const event of events)ack(event);
         changed=changed||res.more||pending().length>0;
       }while(changed);
       apply?.(view());
-      message('Tersinkron ke akun');
+      message(personal?'Tersinkron ke akun · '+new Date().toLocaleTimeString('id-ID'):'Progres dasar tersinkron. Server perlu diperbarui untuk fitur personal.');
     }catch(error){
       message(error.message==='401'?'Sesi berakhir. Buka lagi dari akunmu.':'Belum sinkron. Mimi akan mencoba lagi.');
     }finally{
@@ -143,5 +156,5 @@ export async function connectRoom() {
   addEventListener('focus',sync);
   document.addEventListener('visibilitychange',sync);
   setInterval(()=>{if(!document.hidden)void sync();},20000);
-  return {record,view,start(fn){apply=fn;fn(view());void sync();}};
+  return {record,view,sync,start(fn){apply=fn;fn(view());void sync();}};
 }

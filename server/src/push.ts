@@ -157,7 +157,10 @@ export class Push implements OnModuleDestroy {
   }
   saveCare(owner: string, body: Record<string, unknown>, now = Date.now()) {
     const data: Record<string, boolean> = {};
-    for (const k of Object.keys(careKinds)) data[k] = body?.[k] === true;
+    // Old tabs refresh their subscription with a local copy. Prefer the synced profile.
+    const profile = this.db.prepare("SELECT data FROM journal WHERE owner_id=? AND key='mimi-care-settings-v1'").get(owner) as {data:string}|undefined;
+    const settings = profile ? JSON.parse(profile.data) : body;
+    for (const k of Object.keys(careKinds)) data[k] = profile ? settings[k] !== false : body?.[k] === true;
     const raw = this.raw(owner) || {};
     this.write(owner, { ...data, ...(typeof raw.via === 'string' ? { via: raw.via } : {}), telegramFirst: this.telegramFirst(owner) }, now);
     return data;

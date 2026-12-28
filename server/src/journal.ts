@@ -12,7 +12,7 @@ export const LIST_KEYS: Record<string, { cap: number; id: (e: Record<string, unk
   'mimi-wins-v1': { cap: 500, id: e => `${e.at}|${e.kind ?? ''}|${e.ref ?? ''}` },
   'mimi-lega-v1': { cap: 300, id: e => String(e.at) },
 };
-const WHOLE = /^(mimi-theme-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$/;
+const WHOLE = /^(mimi-theme-v1|mimi-birthday-v1|mimi-care-settings-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$/;
 export const journalKey = (k: unknown): k is string => typeof k === 'string' && (k in LIST_KEYS || WHOLE.test(k));
 const MAX_BYTES = 200_000;
 const MAX_DOCS = 3000;
@@ -29,7 +29,7 @@ export class Journal {
     const rows = this.db.prepare('SELECT key, data, updated_at, seq FROM journal WHERE owner_id = ? AND seq > ? ORDER BY seq LIMIT 500')
       .all(ownerId, since) as { key: string; data: string; updated_at: number; seq: number }[];
     const cursor = rows.length ? rows[rows.length - 1].seq : since;
-    return { docs: rows.map(r => ({ key: r.key, data: JSON.parse(r.data), updatedAt: r.updated_at })), cursor, more: rows.length === 500 };
+    return { profileV1: true, docs: rows.map(r => ({ key: r.key, data: JSON.parse(r.data), updatedAt: r.updated_at })), cursor, more: rows.length === 500 };
   }
 
   push(ownerId: string, changes: unknown, now = Date.now()) {
@@ -59,11 +59,28 @@ export class Journal {
           updatedAt = Math.max(updatedAt, at);
         } else {
           if (!raw.data || typeof raw.data !== 'object' || Array.isArray(raw.data)) throw bad('Catatan ini harus berupa objek.');
+          if (raw.key === 'mimi-birthday-v1') {
+            const {md} = raw.data as Record<string,unknown>;
+            if (Object.keys(raw.data).length!==1 || typeof md!=='string' ||
+                (md!=='' && (!/^\d\d-\d\d$/.test(md) || !Number.isFinite(Date.parse('2000-'+md)) ||
+                 !new Date('2000-'+md).toISOString().startsWith('2000-'+md)))) throw bad('Tanggal ulang tahun tidak valid.');
+          }
+          if (raw.key === 'mimi-care-settings-v1') {
+            if (!Object.entries(raw.data).every(([k,v])=>['water','meal','rest','sleep'].includes(k)&&typeof v==='boolean')) throw bad('Pilihan jaga diri tidak valid.');
+          }
           if (raw.key === 'mimi-theme-v1') {
             const mode = (raw.data as Record<string, unknown>).mode;
             if ((mode !== 'light' && mode !== 'dark') || Object.keys(raw.data).length !== 1) throw bad('Tema tidak dikenal.');
           }
           if (row && row.updated_at > at) { out.push({ key: raw.key, data: JSON.parse(row.data), updatedAt: row.updated_at }); continue; }
+          if (raw.key === 'mimi-care-settings-v1') {
+            // Keep the scheduler in sync without changing channel, subscriptions or permission.
+            const current = this.db.prepare('SELECT data FROM care_settings WHERE owner_id=?').get(ownerId) as {data:string}|undefined;
+            const prefs = { ...(current ? JSON.parse(current.data) : {}), water:true, meal:true, rest:true, sleep:true, ...raw.data };
+            this.db.prepare(`INSERT INTO care_settings (owner_id,data,updated_at) VALUES (?,?,?)
+              ON CONFLICT(owner_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at`)
+              .run(ownerId,JSON.stringify(prefs),now);
+          }
           data = raw.data; updatedAt = at;
         }
         const seq = ((this.db.prepare('SELECT MAX(seq) m FROM journal').get() as { m: number | null }).m ?? 0) + 1;

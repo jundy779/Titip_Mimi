@@ -400,6 +400,8 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
     setInterval(() => { if (!document.hidden) void sync(); }, 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) void sync(); });
     addEventListener('online', () => void sync());
+    document.addEventListener('mimi-care-changed', () => schedule(200));
+    document.addEventListener('mimi-birthday-changed', () => schedule(200));
     // Catatan harian disimpan saat lembarnya dipakai; kirim begitu lembar ditutup.
     document.addEventListener('close', e => { if (e.target instanceof HTMLDialogElement) schedule(1200); }, true);
     if (ready()) void sync();

@@ -6,7 +6,7 @@ import { defaultCare } from './iqlima.mjs';
 
 const careKey = 'mimi-selfcare-v1';
 const make = (tag, text = '', cls = '') => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
-const careSettings = () => { try { return { ...defaultCare, ...(JSON.parse(personal.getItem(careKey) || '{}').settings || {}) }; } catch { return { ...defaultCare }; } };
+const careSettings = () => { try { return { ...defaultCare, ...(JSON.parse(personal.getItem('mimi-care-settings-v1') || 'null') ?? JSON.parse(personal.getItem(careKey) || '{}').settings ?? {}) }; } catch { return { ...defaultCare }; } };
 export const pushSupported = () => Boolean(globalThis.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in globalThis && 'Notification' in globalThis);
 const keyBytes = b64 => Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - b64.length % 4) % 4)), c => c.charCodeAt(0));
 function deviceLabel() {

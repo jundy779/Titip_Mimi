@@ -1,10 +1,12 @@
 // Dipanggil oleh tests/browser/paired.mjs --flutter dengan server uji sementara.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/io_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:titip_mimi/entry.dart';
+import 'package:titip_mimi/jurnal.dart' show profileField;
 import 'package:titip_mimi/server.dart';
 
 void main() {
@@ -22,6 +24,13 @@ void main() {
     await sync.connect('http://127.0.0.1:$port', code);
     expect(sync.ready, isTrue);
     expect(sync.status, isEmpty);
+    final birthday = profileField(prefs, 'birthday');
+    final care = profileField(prefs, 'care_settings');
+    expect(prefs.getString(birthday), '02-29');
+    final settings = jsonDecode(prefs.getString(care)!) as Map;
+    expect(settings['water'], isFalse);
+    await prefs.setString(birthday, '11-21');
+    await prefs.setString(care, jsonEncode({...settings, 'water': true}));
     final original = entries.single;
     expect(original.kind, 'Agenda');
     expect(original.title, 'Ambil jahitan');

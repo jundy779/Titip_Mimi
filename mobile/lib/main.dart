@@ -12,7 +12,7 @@ import 'device_reminders.dart';
 import 'daily_list.dart';
 import 'editor.dart';
 import 'journal.dart';
-import 'jurnal.dart' show journalRevision;
+import 'jurnal.dart' show journalRevision, profileField;
 import 'mimi_manja.dart';
 import 'iqlima.dart';
 import 'server.dart';
@@ -931,7 +931,10 @@ class _RoomState extends ConsumerState<Room> {
                 signedIn: true, changed: resyncReminders)),
           ],
           const SizedBox(height: 12),
-          settingCard(CareSettings(prefs: r.read(prefsProvider), changed: resyncReminders)),
+          settingCard(CareSettings(prefs: r.read(prefsProvider), changed: () {
+            resyncReminders();
+            r.read(syncProvider).schedule();
+          })),
           const SizedBox(height: 12),
           settingCard(QuietSettings(prefs: r.read(prefsProvider), sync: r.read(syncProvider), changed: resyncReminders)),
         ]),
@@ -987,7 +990,7 @@ class _RoomState extends ConsumerState<Room> {
               (r) => DevicesPage(sync: r.read(syncProvider)),
             )),
         (Icons.event_available_outlined, 'Kalender tersambung', 'Luma, Google, Outlook, Apple masuk Agenda otomatis', () => openSetting('Kalender tersambung', (r) => CalendarSettings(sync: r.read(syncProvider)))),
-        (Icons.contact_phone_outlined, 'Kontak dan ulang tahun', 'WhatsApp Jundy, ulang tahunmu', () => openSetting('Kontak dan ulang tahun', (r) => PersonalSettings(prefs: r.read(prefsProvider)))),
+        (Icons.contact_phone_outlined, 'Kontak dan ulang tahun', 'WhatsApp Jundy, ulang tahunmu', () => openSetting('Kontak dan ulang tahun', (r) => PersonalSettings(prefs: r.read(prefsProvider), changed: r.read(syncProvider).schedule))),
         (Icons.send_outlined, 'Telegram dan kalender', 'Yang diatur dari web', () => openSetting(
               'Telegram dan kalender',
               (_) => const Column(children: [
@@ -1268,7 +1271,7 @@ class _RoomState extends ConsumerState<Room> {
         );
     final manja = ref.watch(manjaProvider);
     final hello = mimiGreeting(now, daysAway: ref.watch(daysAwayProvider));
-    final celebrate = celebrateLine(ref.read(prefsProvider).getString(birthdayKey), now);
+    final celebrate = celebrateLine(ref.read(prefsProvider).getString(profileField(ref.read(prefsProvider), birthdayKey)), now);
     return ExitGuard(
       prefs: ref.read(prefsProvider),
       home: widget.index == 0,

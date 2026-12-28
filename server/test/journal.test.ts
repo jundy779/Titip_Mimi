@@ -50,6 +50,7 @@ test('To-Do harian: perubahan terakhir menang, yang lebih lama dikembalikan isi 
   assert.deepEqual(old.body.docs[0].data, { Tugasku: [{ id: 'a', title: 'Beli kado', done: false }] });
   await push(web, [{ key, data: { Tugasku: [{ id: 'a', title: 'Beli kado', done: true }] }, updatedAt: 3000 }]);
   const pulled = (await http.get('/v1/journal').set(as(hp))).body;
+  assert.equal(pulled.profileV1, true);
   assert.equal(pulled.docs.find((d: any) => d.key === key).data.Tugasku[0].done, true);
   // Tarik sejak kursor terakhir: tidak ada yang baru.
   assert.deepEqual((await http.get('/v1/journal?since=' + pulled.cursor).set(as(hp))).body.docs, []);
@@ -94,4 +95,73 @@ test('tema hanya menerima mode terang atau gelap', async () => {
   const save = (mode: string) => push(token, [{key:'mimi-theme-v1', data:{mode}, updatedAt:1}]);
   assert.equal((await save('dark')).body.docs[0].data.mode, 'dark');
   assert.equal((await save('invalid')).status, 400);
+});
+
+test('APK dan web memakai satu album per akun, termasuk setelah kirim ulang dan pembaruan bertahap',async()=>{
+  const hp=await login('cred-a'), web=await login('cred-a'), other=await login('cred-b');
+  const ticket=(await http.post('/v1/room/ticket').set(as(hp)).send({}).expect(200)).body.key;
+  const {owner,key}=(await http.post('/v1/room/enter').set('X-Mimi','1').send({ticket}).expect(200)).body;
+  const mobile=(events:unknown[],since=0)=>http.post('/v1/room/mobile').set('X-Mimi','1').send({owner,key,since,events,personal:1});
+  const browser=(events:unknown[],since=0)=>http.post('/v1/room/sync').set(as(web)).send({owner,since,events,personal:1});
+  const now=Date.now();
+  const meal={id:'mobile-feed-01',kind:'feed',at:now};
+  const day={id:'anniversary-01',kind:'dayAdd',at:now,seed:{target:'anniversary-01',title:'Hari uji',date:'2026-12-28',annual:true,greeting:'Selamat hari uji!'}};
+  const pin={id:'web-favorite-01',kind:'pin',at:now,seed:{target:meal.id,on:true}};
+  const first=(await mobile([meal,day]).expect(200)).body;
+  await mobile([meal,day]).expect(200);
+  const second=(await browser([pin]).expect(200)).body;
+  assert.deepEqual(second.events,[meal,day,pin]);
+  assert.deepEqual((await mobile([],first.cursor)).body.events,[pin]);
+  const legacy=(await http.post('/v1/room/sync').set(as(web)).send({owner,since:0,events:[]}).expect(200)).body;
+  assert.deepEqual(legacy.events,[meal]);
+  assert.equal(legacy.cursor,second.cursor);
+  await http.post('/v1/room/sync').set(as(other)).send({owner,since:0,events:[pin],personal:1}).expect(401);
+  await browser([{...meal,id:'rollback-1234'},{...day,id:'wrong-day-123',seed:{...day.seed,date:'2026-02-31'}}]).expect(400);
+  assert.deepEqual((await mobile([],second.cursor)).body.events,[]);
+  await mobile([{...meal,kind:'read',id:'fake-read-123'}]).expect(400);
+  await push(web,[{key:'mimi-birthday-v1',data:{md:'02-29'},updatedAt:now}]).expect(200);
+  assert.equal((await mobile([])).body.birthday,'02-29');
+  for(const data of [{md:'12-32'},{md:'03-03',waPhone:'dummy'},{md:'02-30'}]){
+    await push(web,[{key:'mimi-birthday-v1',data,updatedAt:now}]).expect(400);
+  }
+  await push(hp,[{key:'mimi-care-settings-v1',data:{water:false},updatedAt:now}]).expect(200);
+  await push(hp,[{key:'mimi-care-settings-v1',data:{shown:{}},updatedAt:now}]).expect(400);
+  const task={clientId:'agenda-111',title:'Judul privat',note:'Catatan privat',kind:'agenda',updatedAt:now-1000,done:false};
+  const change=(token:string,item:unknown)=>http.post('/v1/sync').set(as(token)).send({changes:[item],since:0});
+  await change(web,task).expect(200);
+  await change(hp,{...task,done:true,updatedAt:now}).expect(200);
+  await change(hp,{...task,done:true,updatedAt:now}).expect(200);
+  const delta=(await browser([],second.cursor)).body.events;
+  assert.equal(delta.length,1);
+  assert.equal(delta[0].kind,'done');
+  assert.deepEqual(Object.keys(delta[0]).sort(),['at','id','kind']);
+});
+
+test('lebih dari 250 aktivitas dari web dan HP tidak dilewatkan atau digandakan',async()=>{
+  const token=await login('cred-a');
+  const ticket=(await http.post('/v1/room/ticket').set(as(token)).send({})).body.key;
+  const {owner,key}=(await http.post('/v1/room/enter').set('X-Mimi','1').send({ticket})).body;
+  const payload={owner,personal:1,since:0,events:[]};
+  for (let i=0;i<6;i++) {
+    const events=Array.from({length:50},(_,j)=>({kind:'pet',id:'activity-batch-'+(i*50+j),at:i*50+j}));
+    await http.post('/v1/room/sync').set(as(token)).send({...payload,events}).expect(200);
+  }
+  const pull=(since:number)=>http.post('/v1/room/mobile').set('X-Mimi','1').send({...payload,key,since});
+  const first=(await pull(0)).body,last=(await pull(first.cursor)).body;
+  assert.ok(first.more&&!last.more);
+  assert.equal(new Set([...first.events,...last.events].map(e=>e.id)).size,300);
+});
+
+test('Jaga Diri dari APK memperbarui pengingat web dan mempertahankan pilihan saluran', async () => {
+  const web=await login('cred-a'), hp=await login('cred-a');
+  await http.post('/v1/push/options').set(as(web)).send({via:'hp'}).expect(200);
+  await push(hp,[{key:'mimi-care-settings-v1',data:{water:false,meal:true,rest:false,sleep:true},updatedAt:200}]).expect(200);
+  const status=async()=> (await http.get('/v1/push').set(as(web)).expect(200)).body;
+  assert.deepEqual((await status()).care,{water:false,meal:true,rest:false,sleep:true});
+  await http.post('/v1/push/care').set(as(web)).send({water:true}).expect(200);
+  await push(web,[{key:'mimi-care-settings-v1',data:{water:true},updatedAt:100}]).expect(200);
+  const result=await status();
+  assert.equal(result.care.water,false);
+  assert.equal(result.via,'hp');
+  assert.equal(result.devices,0);
 });

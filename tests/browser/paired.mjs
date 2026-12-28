@@ -50,6 +50,13 @@ try {
   await page.locator('#form button.primary').click();
   await page.locator('#box').waitFor({state:'hidden'});
   await failed;
+  // Akun A menempati ruang pertama. Perubahan profil saat offline harus ikut sampai di Flutter.
+  const flutter = process.argv.includes('--flutter');
+  const journal = flutter && page.waitForResponse(r=>r.url()===base+'/v1/journal' && r.request().method()==='POST' && r.ok());
+  if (flutter) await page.evaluate(()=>{
+    localStorage.setItem('mimi-birthday-v1',JSON.stringify({md:'02-29'}));
+    localStorage.setItem('mimi-care-settings-v1',JSON.stringify({meal:true,water:false,rest:true,sleep:true}));
+  });
   const sync = page.waitForResponse(r=>r.url()===base+'/v1/sync' && r.ok());
   await page.context().setOffline(false);
   await sync;
@@ -57,7 +64,8 @@ try {
   const post = (path, body, token)=>fetch(base+'/v1/'+path,{method:'POST',headers:{
     'Content-Type':'application/json','X-Mimi':'1','X-Mimi-Client':'token',...(token?{Authorization:'Bearer '+token}:{})
   },body:JSON.stringify(body)});
-  if (process.argv.includes('--flutter')) {
+  if (flutter) {
+    await journal;
     const phone = spawn('flutter',['test','--no-pub','test/paired.dart'],{
       cwd:'mobile',stdio:'inherit',env:{...process.env,MIMI_QA_PORT:String(port),MIMI_QA_PAIR:code},
     });
@@ -79,6 +87,11 @@ try {
   }
   assert.equal((await post('auth/device-code/redeem',{code})).status,400);
   await page.reload();
+  if (flutter) {
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mimi-birthday-v1'))?.md==='11-21'
+      && JSON.parse(localStorage.getItem('mimi-care-settings-v1'))?.water===true);
+    console.log('OK profil dan Jaga Diri web ke Flutter dan kembali');
+  }
   await go('Koleksi');
   await page.locator('.collection-item').filter({hasText:'Jahitan sudah diambil'}).waitFor();
   assert.equal(await page.locator('.collection-item').count(),1);

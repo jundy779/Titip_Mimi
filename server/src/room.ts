@@ -3,6 +3,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { DB, Db } from './db';
 import { AuthGuard, AuthedRequest } from './auth';
 
+import { personalKinds, personalSeed } from './room-personal';
+
 const digest = (v:string) => createHash('sha256').update(v).digest('hex');
 const actions = new Set(['play','wash','feed','pet','peek','highfive','chat','soundOn','soundOff','light','dark','import']);
 
@@ -53,15 +55,23 @@ export class RoomController {
       const insert = this.db.prepare('INSERT INTO mimi_events(owner,event_id,data) VALUES (?,?,?) ON CONFLICT(owner,event_id) DO NOTHING');
       for (const event of events) {
         if (!event || typeof event.id!=='string' || !/^[a-zA-Z0-9_-]{12,80}$/.test(event.id) ||
-            !actions.has(event.kind) || !Number.isSafeInteger(event.at) || event.at<0) throw new BadRequestException();
-        const data = JSON.stringify({id:event.id,kind:event.kind,at:Math.min(event.at,Date.now()),seed:event.kind==='import'?event.seed:undefined});
+            (!actions.has(event.kind) && !(body.personal===1 && personalKinds.has(event.kind))) || !Number.isSafeInteger(event.at) || event.at<0) throw new BadRequestException();
+        const seed = personalKinds.has(event.kind) ? personalSeed(event.kind,event.seed)
+          : event.kind==='import' ? event.seed : undefined;
+        const data = JSON.stringify({id:event.id,kind:event.kind,at:Math.min(event.at,Date.now()),seed});
         if (data.length>2048) throw new BadRequestException();
         insert.run(owner,event.id,data);
       }
       const rows = this.db.prepare('SELECT seq,data FROM mimi_events WHERE owner=? AND seq>? ORDER BY seq LIMIT 250')
         .all(owner,since) as {seq:number;data:string}[];
-      return {owner,events:rows.map(r=>JSON.parse(r.data)),cursor:rows.at(-1)?.seq ?? since,more:rows.length===250};
+      // Advance over filtered records too. Previous apps treat unknown actions as pet interactions.
+      const all = rows.map(r=>JSON.parse(r.data));
+      const batch = {owner, cursor:rows.at(-1)?.seq ?? since, more:rows.length===250};
+      if (body.personal!==1) return {...batch,events:all.filter(e=>!personalKinds.has(e.kind))};
+      const profile = this.db.prepare("SELECT data FROM journal WHERE owner_id=? AND key='mimi-birthday-v1'")
+        .get(owner) as {data:string}|undefined;
+      return {...batch,events:all,personal:1,birthday:profile ? JSON.parse(profile.data).md : null};
     })();
   }
 }
-interface Batch { owner:string; since:number; events:{id:string;kind:string;at:number;seed?:unknown}[] }
+interface Batch { personal?:number; owner:string; since:number; events:{id:string;kind:string;at:number;seed?:unknown}[] }

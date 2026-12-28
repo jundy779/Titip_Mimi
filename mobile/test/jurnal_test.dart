@@ -1,5 +1,8 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:titip_mimi/server.dart' show MimiSync;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:titip_mimi/jurnal.dart';
 
@@ -14,6 +17,7 @@ class FakeJournalServer {
       final since = int.parse(Uri.parse('http://x$path').queryParameters['since'] ?? '0');
       return {
         'docs': [for (final e in docs.entries) if ((e.value['seq'] as int) > since) {'key': e.key, 'data': e.value['data'], 'updatedAt': e.value['updatedAt']}],
+        'profileV1': true,
         'cursor': seq,
         'more': false,
       };
@@ -109,6 +113,78 @@ void main() {
     // Nilai dari src/scripts/mimi-journal.mjs digest('{"a":1}') supaya HP dan web sepakat kapan catatan berubah.
     expect(journalDigest('{"a":1}'), journalDigestWeb);
     expect(mergeJournalDoc({'a': ['x'], 'b': ''}, {'a': ['y'], 'b': 'isi'}), {'a': ['x', 'y'], 'b': 'isi'});
+  });
+
+  test('respons HTML ketika koneksi bermasalah tidak menghapus antrean HP', () async {
+    final prefs = await device({
+      'mimi_server': 'https://server.invalid',
+      'mimi_user': jsonEncode({'id': 'uji'}),
+      'mimi_token': 'uji',
+      'mimi_migrated': true,
+      'mimi_dirty': <String>['belum-terkirim'],
+      'mimi-profile:uji:birthday': '02-29',
+    });
+    final client = MockClient((request) async => http.Response('<html>Unavailable</html>', 403));
+    final sync = MimiSync(prefs, client: client);
+    addTearDown(sync.dispose);
+    await sync.sync();
+    expect(sync.status, contains('Belum bisa sinkron'));
+    expect(sync.dirty, contains('belum-terkirim'));
+    expect(sync.signedIn, isTrue);
+    expect(prefs.getString('mimi-profile:uji:birthday'), '02-29');
+  });
+
+  test('APK baru tetap mengirim jurnal ke server lama dan menyusulkan profil sekali', () async {
+    final server = FakeJournalServer();
+    final prefs = await device({
+      'mimi-profile:uji:birthday': '02-29',
+      'mimi-profile:uji:care_settings': jsonEncode({'meal': false}),
+      'mimi-wins-v1': jsonEncode([win('2026-12-28T08:00:00Z', 'Selesai')]),
+    });
+    var pending = false;
+    Future<Map<String, dynamic>> old(String path, [Map<String, dynamic>? body]) async {
+      if (body != null) {
+        final changes = (body['changes'] as List).cast<Map>();
+        expect(changes.map((c) => c['key']), ['mimi-wins-v1']);
+      }
+      final response = await server.call(path, body);
+      response.remove('profileV1');
+      return response;
+    }
+    await syncJournal(old, prefs, 'uji', now: 1, onProfilePending: () { pending = true; });
+    expect(pending, isTrue);
+    expect(server.docs.keys, ['mimi-wins-v1']);
+    expect(prefs.getString('mimi-profile:uji:birthday'), '02-29');
+    await syncJournal(server.call, prefs, 'uji', now: 2);
+    await syncJournal(server.call, prefs, 'uji', now: 3);
+    expect(server.docs['mimi-birthday-v1']!['data'], {'md': '02-29'});
+    expect(server.docs['mimi-care-settings-v1']!['data'], {'meal': false});
+    expect(server.seq, 3);
+  });
+
+  test('ulang tahun dan pilihan Jaga Diri dua arah tanpa kontak lokal', () async {
+    final server = FakeJournalServer();
+    final hp = await device({
+      'mimi_user': jsonEncode({'id':'akun-a'}),
+      'jundy_wa':'contoh',
+      'mimi-profile:akun-a:birthday':'02-29',
+      'mimi-profile:akun-a:care_settings':jsonEncode({'water':false}),
+    });
+    await syncJournal(server.call, hp, 'akun-a', now: 1);
+    expect(server.docs.keys, unorderedEquals(['mimi-birthday-v1','mimi-care-settings-v1']));
+    expect(server.docs['mimi-birthday-v1']!['data'], {'md':'02-29'});
+    await server.call('/v1/journal', {'changes': [
+      <String,dynamic>{'key':'mimi-birthday-v1','data':{'md':'11-21'},'updatedAt':2},
+      <String,dynamic>{'key':'mimi-care-settings-v1','data':{'water':true},'updatedAt':2},
+    ]});
+    await syncJournal(server.call, hp, 'akun-a', now: 3);
+    expect(hp.getString(profileField(hp,'birthday')), '11-21');
+    expect(jsonDecode(hp.getString(profileField(hp,'care_settings'))!), {'water':true});
+    await hp.setString('mimi_user', jsonEncode({'id':'akun-b'}));
+    final other = FakeJournalServer();
+    await syncJournal(other.call, hp, 'akun-b', now: 4);
+    expect(other.docs, isEmpty);
+    expect(hp.getString(profileField(hp,'birthday')), isNull);
   });
 }
 
