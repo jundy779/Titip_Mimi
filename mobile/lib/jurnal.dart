@@ -69,7 +69,7 @@ List<String> _idsOf(String key, Object? data) =>
 
 /// Satu putaran: tarik dulu (gabung bila HP ini belum pernah sinkron), lalu kirim yang berubah.
 /// Mengembalikan kunci yang isinya berubah di HP ini.
-Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, String userId, {int? now}) async {
+Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, String userId, {int? now, VoidCallback? onProfilePending}) async {
   Map<String, dynamic> st;
   try {
     st = (jsonDecode(prefs.getString(journalStateKey) ?? 'null') as Map?)?.cast<String, dynamic>() ?? {};
@@ -97,9 +97,13 @@ Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, Strin
     changed.add(key);
   }
 
+  // Server versi lama menolak seluruh batch jika ada kunci profil baru.
+  var canSyncProfile = false;
+  var profilePending = false;
   // 1. Tarik perubahan dari web atau HP lain.
   for (var round = 0; round < 20; round++) {
     final res = await call('/v1/journal?since=${st['cursor'] ?? 0}');
+    canSyncProfile = res['profileV1'] == true;
     for (final doc in (res['docs'] as List? ?? const []).whereType<Map>()) {
       final key = '${doc['key']}';
       if (!isJournalKey(key)) continue;
@@ -140,6 +144,10 @@ Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, Strin
   for (final key in keys) {
     final raw = localText(key);
     if (raw == null || (seen[key] as Map?)?['hash'] == journalDigest(raw)) continue;
+    if (_profiles.containsKey(key) && !canSyncProfile) {
+      profilePending = true;
+      continue;
+    }
     Object? data;
     try {
       data = jsonDecode(raw);
@@ -171,5 +179,6 @@ Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, Strin
   }
   st['seen'] = seen;
   await prefs.setString(journalStateKey, jsonEncode(st));
+  if (profilePending) onProfilePending?.call();
   return changed;
 }

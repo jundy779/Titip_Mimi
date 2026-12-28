@@ -1,5 +1,11 @@
 # Skenario penerimaan
 
+## 28 Desember 2026 | Pembaruan bertahap APK dan API
+
+- MIG-1. APK membaca penanda `profileV1` dari API jurnal akun. Saat server masih versi lama, kirim jurnal biasa dan simpan perubahan profil di HP. Setelah pembaruan, kirim profil yang tertunda dan pastikan jumlah dokumen tidak bertambah saat diulang. Uji kedua menyimulasikan respons HTML 403 dan memeriksa antrean HP tetap ada.
+- Pemeriksaan lokal di Linux, Node 24 dan SQLite sementara. Semua 19 tes server terpilih lulus. Tes Flutter tambahan di `mobile/test/jurnal_test.dart` dijalankan oleh CI. Uji HP fisik dan kondisi server produksi belum dikonfirmasi.
+- Untuk penerapan, periksa cadangan terbaru, perbarui web dan API dari main, lalu pastikan perubahan ulang tahun dan pilihan Jaga Diri terbaca di kedua perangkat dan pengingat tetap mengikuti pilihan saluran. Periksa juga catatan sebelum dan sesudah masuk kembali.
+
 ## 28 Desember 2026 | Sinkronisasi profil dan Kamar Mimi di web dan APK
 
 - Tahap integrasi AUTH-1 dan MIG-1. Kriteria uji dua sesi akun yang sama saling membaca progres, favorit, hari spesial, ulang tahun dan pilihan Jaga Diri. Saat tersambung kembali, antrean lama terkirim sekali. Akun lain tidak mendapatkan akses.

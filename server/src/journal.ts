@@ -29,7 +29,7 @@ export class Journal {
     const rows = this.db.prepare('SELECT key, data, updated_at, seq FROM journal WHERE owner_id = ? AND seq > ? ORDER BY seq LIMIT 500')
       .all(ownerId, since) as { key: string; data: string; updated_at: number; seq: number }[];
     const cursor = rows.length ? rows[rows.length - 1].seq : since;
-    return { docs: rows.map(r => ({ key: r.key, data: JSON.parse(r.data), updatedAt: r.updated_at })), cursor, more: rows.length === 500 };
+    return { profileV1: true, docs: rows.map(r => ({ key: r.key, data: JSON.parse(r.data), updatedAt: r.updated_at })), cursor, more: rows.length === 500 };
   }
 
   push(ownerId: string, changes: unknown, now = Date.now()) {

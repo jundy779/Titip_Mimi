@@ -50,6 +50,7 @@ test('To-Do harian: perubahan terakhir menang, yang lebih lama dikembalikan isi 
   assert.deepEqual(old.body.docs[0].data, { Tugasku: [{ id: 'a', title: 'Beli kado', done: false }] });
   await push(web, [{ key, data: { Tugasku: [{ id: 'a', title: 'Beli kado', done: true }] }, updatedAt: 3000 }]);
   const pulled = (await http.get('/v1/journal').set(as(hp))).body;
+  assert.equal(pulled.profileV1, true);
   assert.equal(pulled.docs.find((d: any) => d.key === key).data.Tugasku[0].done, true);
   // Tarik sejak kursor terakhir: tidak ada yang baru.
   assert.deepEqual((await http.get('/v1/journal?since=' + pulled.cursor).set(as(hp))).body.docs, []);
