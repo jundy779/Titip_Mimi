@@ -1,4 +1,5 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Injectable, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { rememberActivity } from './room-personal';
 import { DB, Db } from './db';
 import { AuthGuard, AuthedRequest } from './auth';
 
@@ -128,6 +129,10 @@ export class Items {
         } else {
           insert.run(ownerId, clientId, item.kind, deleted ? '' : searchText(item), data, deleted ? 1 : 0, updatedAt, this.nextSeq());
         }
+        // Don't turn a first upload of completed historical items into fake activity today.
+        if (existing && !existing.deleted && !deleted && item.kind==='agenda' && item.done && !JSON.parse(existing.data).done) {
+          rememberActivity(this.db,ownerId,'done',Math.min(updatedAt,now));
+        }
         results.push({ clientId, status: 'saved' });
       }
     })();
@@ -147,11 +152,14 @@ export class Items {
     const item = clean(raw as Record<string, unknown>);
     if (typeof item === 'string') throw new Error('titipan tidak valid: ' + item);
     return this.db.transaction(() => {
-      const existing = this.db.prepare('SELECT updated_at FROM items WHERE owner_id = ? AND client_id = ?').get(ownerId, item.clientId) as { updated_at: number } | undefined;
+      const existing = this.db.prepare('SELECT updated_at, data, deleted FROM items WHERE owner_id = ? AND client_id = ?').get(ownerId, item.clientId) as { updated_at: number; data: string; deleted: number } | undefined;
       const updatedAt = Math.max(now, (existing?.updated_at ?? 0) + 1);
       const data = JSON.stringify(item);
       if (existing) this.db.prepare('UPDATE items SET kind = ?, search = ?, data = ?, deleted = 0, updated_at = ?, seq = ? WHERE owner_id = ? AND client_id = ?').run(item.kind, searchText(item), data, updatedAt, this.nextSeq(), ownerId, item.clientId);
       else this.db.prepare('INSERT INTO items (owner_id, client_id, kind, search, data, deleted, updated_at, seq) VALUES (?, ?, ?, ?, ?, 0, ?, ?)').run(ownerId, item.clientId, item.kind, searchText(item), data, updatedAt, this.nextSeq());
+      if (existing && !existing.deleted && item.kind==='agenda' && item.done && !JSON.parse(existing.data).done) {
+        rememberActivity(this.db,ownerId,'done',now);
+      }
       return item;
     })();
   }

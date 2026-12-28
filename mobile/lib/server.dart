@@ -422,13 +422,20 @@ class MimiSync extends ChangeNotifier {
         if ((res['more'] == true && cursor > previousCursor) ||
             (pending && changes.length == 500 && results.isNotEmpty)) _again = true;
       } while (_again);
+      var journalPending = false;
       // Catatan harian (dinding bangga, lega, cek keluar, To-Do harian) ikut sinkron dengan web.
       try {
         final changed = await syncJournal(_call, prefs, '${user?['id'] ?? ''}');
         if (changed.isNotEmpty) journalRevision.value++;
+        if (changed.contains('mimi-care-settings-v1') && (prefs.getBool(reminderPreference) ?? false)) {
+          unawaited(syncDeviceReminders(prefs, _read()));
+        }
       } on ApiError catch (e) {
         if (e.status == 401) rethrow;
+        journalPending = true;
         // Server lama tanpa /v1/journal atau gangguan sesaat: titipan tetap tersinkron, catatan harian dicoba lagi nanti.
+      } on StateError {
+        journalPending = true;
       }
       // Saluran pengingat dipilih di web atau HP: HP berhenti/mulai lagi menitipkan alarm agenda dan tagihan.
       try {
@@ -438,7 +445,9 @@ class MimiSync extends ChangeNotifier {
       } on ApiError catch (e) {
         if (e.status == 401) rethrow;
       }
-      status = rejected.isEmpty ? '' : '${rejected.length} perubahan belum diterima. Periksa isi titipan.';
+      status = rejected.isNotEmpty
+          ? '${rejected.length} perubahan belum diterima. Periksa isi titipan.'
+          : journalPending ? 'Titipan tersinkron. Profil dan jurnal akan dicoba lagi.' : '';
     } on ApiError catch (e) {
       if (e.status == 401) {
         await _signedOut('Sesi berakhir. Sambungkan lagi dari Profil, ya.');

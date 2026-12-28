@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'entry.dart';
 import 'langganan.dart';
 import 'iqlima.dart';
+import 'jurnal.dart' show profileField;
 import 'luma.dart';
 
 const reminderChannel = MethodChannel('id.fusionify.titip_mimi/reminders');
@@ -20,7 +21,7 @@ Future<void> syncDeviceReminders(SharedPreferences prefs, List<Entry> entries) {
     // Agenda dan jaga diri (minum, makan, istirahat, tidur) dititipkan ke HP bersama,
     // diurutkan menurut waktu. iOS hanya menyimpan 64 notifikasi tertunda, jadi Mimi titip 60.
     final due = enabled
-        ? reminderTimes(entries, readCareSettings(prefs.getString(careSettingsKey)), readQuiet(prefs.getString(quietKey)), now,
+        ? reminderTimes(entries, readCareSettings(prefs.getString(profileField(prefs, careSettingsKey))), readQuiet(prefs.getString(quietKey)), now,
             telegramOnly: telegramOnly(prefs))
         : <String, DateTime>{};
     final soonest = due.entries.toList()..sort((a, b) => a.value.compareTo(b.value));

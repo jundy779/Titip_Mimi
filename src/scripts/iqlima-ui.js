@@ -7,6 +7,8 @@ import { cleanIg, igLink, cleanPhone, parseSetupHash, parseDump, weekStats, prai
 const keys = { wins: 'mimi-wins-v1', out: 'mimi-out-v1', lega: 'mimi-lega-v1', care: 'mimi-selfcare-v1', me: 'mimi-iqlima-v1' };
 const read = (k, d) => { try { const v = JSON.parse(personal.getItem(k) || 'null'); return v ?? d; } catch { return d; } };
 const write = (k, v) => { try { personal.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const carePreferences = () => read('mimi-care-settings-v1', null) ?? read(keys.care, {}).settings;
+const birthdayMD = () => read('mimi-birthday-v1', {}).md ?? read(keys.me, {}).birthday;
 const make = (tag, text = '', cls = '') => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
 const button = (text, cls = '', type = 'button') => { const b = make('button', text, cls); b.type = type; return b; };
 
@@ -237,7 +239,7 @@ export function openHelp(item, onSent) {
 // ---------- Jaga diri ----------
 let careBox = null;
 export function careTick(api, now = new Date()) {
-  const settings = { ...defaultCare, ...read(keys.care, {}).settings };
+  const settings = { ...defaultCare, ...carePreferences() };
   const shown = read(keys.care, {}).shown || {};
   const due = dueCare(settings, now, shown);
   if (!due || careBox?.isConnected) return;
@@ -265,7 +267,7 @@ export function mountToday(page, api) {
   // Musim Leo dan ulang tahun.
   const badge = page.querySelector('[data-celebrate]');
   const me = read(keys.me, {});
-  const bday = birthdayInfo(me.birthday);
+  const bday = birthdayInfo(birthdayMD());
   if (badge) {
     if (bday?.today) { badge.textContent = 'Selamat ulang tahun, Iqlima! Hari ini semua tentang kamu ♡'; badge.hidden = false; }
     else if (isLeoSeason()) { badge.textContent = 'Musim Leo, musimnya kamu bersinar ♡'; badge.hidden = false; }
@@ -275,13 +277,13 @@ export function mountToday(page, api) {
 }
 
 export function mountProfile(section, api) {
-  const care = { ...defaultCare, ...read(keys.care, {}).settings };
+  const care = { ...defaultCare, ...carePreferences() };
   const box = section.querySelector('[data-care-list]');
   box.replaceChildren();
   for (const [kind, def] of Object.entries(careKinds)) {
     const label = make('label', '', 'theme-row');
     const input = document.createElement('input'); input.type = 'checkbox'; input.setAttribute('role', 'switch'); input.dataset.careSwitch = ''; input.checked = care[kind];
-    input.onchange = () => { const all = read(keys.care, {}); write(keys.care, { ...all, settings: { ...defaultCare, ...all.settings, [kind]: input.checked } }); api.notice(def.label + (input.checked ? ' dinyalakan ♡' : ' dimatikan.')); document.dispatchEvent(new CustomEvent('mimi-care-changed')); };
+    input.onchange = () => { write('mimi-care-settings-v1', { ...defaultCare, ...carePreferences(), [kind]: input.checked }); api.notice(def.label + (input.checked ? ' dinyalakan ♡' : ' dimatikan.')); document.dispatchEvent(new CustomEvent('mimi-care-changed')); };
     label.append(document.createTextNode(def.label + ' · ' + def.slots.join(', ')), input);
     box.append(label);
   }
@@ -290,9 +292,9 @@ export function mountProfile(section, api) {
   phone.value = me.waPhone || '';
   ig.value = me.igUser ? '@' + me.igUser : '';
   ig.onchange = () => { const user = cleanIg(ig.value); write(keys.me, { ...read(keys.me, {}), igUser: user }); ig.value = user ? '@' + user : ''; api.notice(user ? 'Instagram Jundy tersimpan di perangkat ini.' : 'Username Instagram belum valid.'); };
-  birthday.value = me.birthday ? '2000-' + me.birthday : '';
+  birthday.value = birthdayMD() ? '2000-' + birthdayMD() : '';
   phone.onchange = () => { const wa = cleanPhone(phone.value); write(keys.me, { ...read(keys.me, {}), waPhone: wa }); phone.value = wa; api.notice(wa ? 'Nomor WhatsApp Jundy tersimpan di perangkat ini.' : 'Nomor belum valid. Contoh: 0812 3456 7890'); };
-  birthday.onchange = () => { write(keys.me, { ...read(keys.me, {}), birthday: birthday.value ? birthday.value.slice(5) : '' }); api.notice('Tanggal ulang tahun tersimpan. Mimi bakal inget ♡'); };
+  birthday.onchange = () => { const saved=write('mimi-birthday-v1', { md: birthday.value ? birthday.value.slice(5) : '' }); if(saved)document.dispatchEvent(new CustomEvent('mimi-birthday-changed')); api.notice(saved?'Tanggal ulang tahun tersimpan. Mimi bakal ingat ♡':'Tanggal belum tersimpan. Coba lagi, ya.'); };
 }
 
 // Tautan atur sekali dari Jundy: simpan kontak di perangkat ini lalu hapus dari alamat.

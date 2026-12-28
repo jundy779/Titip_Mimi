@@ -1,3 +1,4 @@
+import { rememberActivity } from './room-personal';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, HttpException, Inject, Injectable, NotFoundException, OnModuleDestroy, OnModuleInit, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { AuthGuard, AuthedRequest } from './auth';
@@ -134,8 +135,13 @@ export class Partner implements OnModuleInit, OnModuleDestroy {
 
   // Hanya penerima yang bisa menandai dibaca; masing-masing bisa menyembunyikan dari tampilannya sendiri.
   markRead(userId: string, id: string, now = Date.now()) {
-    const n = this.db.prepare('UPDATE letters SET read_at = COALESCE(read_at, ?) WHERE id = ? AND to_id = ? AND (open_at IS NULL OR open_at <= ?)').run(now, id, userId, now).changes;
-    if (!n) throw new NotFoundException({ code: 'not_found', message: 'Surat tidak ditemukan.' });
+    this.db.transaction(() => {
+      const row = this.db.prepare('SELECT read_at FROM letters WHERE id = ? AND to_id = ? AND (open_at IS NULL OR open_at <= ?)').get(id,userId,now) as {read_at:number|null}|undefined;
+      if (!row) throw new NotFoundException({ code: 'not_found', message: 'Surat tidak ditemukan.' });
+      if (row.read_at !== null) return;
+      this.db.prepare('UPDATE letters SET read_at=? WHERE id=? AND to_id=?').run(now,id,userId);
+      rememberActivity(this.db,userId,'read',now);
+    })();
   }
   hide(userId: string, id: string) {
     const a = this.db.prepare('UPDATE letters SET hidden_to = 1 WHERE id = ? AND to_id = ?').run(id, userId).changes;

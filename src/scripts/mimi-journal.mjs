@@ -5,7 +5,7 @@ export const listIds = {
   'mimi-wins-v1': e => `${e.at}|${e.kind ?? ''}|${e.ref ?? ''}`,
   'mimi-lega-v1': e => String(e.at),
 };
-const WHOLE = /^(mimi-theme-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$/;
+const WHOLE = /^(mimi-theme-v1|mimi-birthday-v1|mimi-care-settings-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$/;
 export const isJournalKey = k => k in listIds || WHOLE.test(k);
 const stateKey = 'mimi-journal-sync-v1';
 
@@ -49,6 +49,9 @@ export async function syncJournal(call, storage, userId, now = Date.now()) {
   let st;
   try { st = JSON.parse(storage.getItem(stateKey) || 'null'); } catch { st = null; }
   if (!st || st.user !== userId) st = { user: userId, cursor: 0, seen: {} };
+  // A pre-upgrade client may already have paged past these documents.
+  if (!st.profileV1) { st.cursor=0; st.profileV1=true; }
+  const profile = new Set(['mimi-birthday-v1','mimi-care-settings-v1']);
   const changedHere = new Set();
   const write = (key, data) => {
     const text = JSON.stringify(data);
@@ -63,7 +66,7 @@ export async function syncJournal(call, storage, userId, now = Date.now()) {
       if (!isJournalKey(doc.key)) continue;
       const raw = storage.getItem(doc.key);
       const seen = st.seen[doc.key];
-      if (raw == null || (seen && seen.hash === digest(raw))) write(doc.key, doc.data);
+      if (raw == null || (!seen && profile.has(doc.key)) || (seen && seen.hash === digest(raw))) write(doc.key, doc.data);
       else if (!seen) {
         // Perangkat ini punya isi lokal yang belum pernah dikirim: gabungkan, lalu kirim hasilnya.
         let local; try { local = JSON.parse(raw); } catch { local = null; }
@@ -76,6 +79,19 @@ export async function syncJournal(call, storage, userId, now = Date.now()) {
     }
     st.cursor = res.cursor ?? st.cursor;
     if (!res.more) break;
+  }
+  // Only migrate the two allowed fields. Contacts and per-device notification history stay local.
+  const legacy = k => { try { return JSON.parse(storage.getItem(k)) || {}; } catch { return {}; } };
+  const md = legacy('mimi-iqlima-v1').birthday;
+  if (storage.getItem('mimi-birthday-v1')==null && typeof md==='string' &&
+      /^\d\d-\d\d$/.test(md) && Number.isFinite(Date.parse('2000-'+md)) &&
+      new Date('2000-'+md).toISOString().startsWith('2000-'+md)) {
+    storage.setItem('mimi-birthday-v1', JSON.stringify({md}));
+  }
+  const care = legacy('mimi-selfcare-v1').settings;
+  if(storage.getItem('mimi-care-settings-v1')==null && care) {
+    const data=Object.fromEntries(['meal','water','sleep','rest'].filter(k=>typeof care[k]==='boolean').map(k=>[k,care[k]]));
+    if(Object.keys(data).length)storage.setItem('mimi-care-settings-v1', JSON.stringify(data));
   }
   // 2. Kirim catatan yang berubah di perangkat ini.
   const changes = [];

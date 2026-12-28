@@ -1,5 +1,13 @@
 # Skenario penerimaan
 
+## 28 Desember 2026 | Sinkronisasi profil dan Kamar Mimi di web dan APK
+
+- Tahap integrasi AUTH-1 dan MIG-1. Kriteria uji dua sesi akun yang sama saling membaca progres, favorit, hari spesial, ulang tahun dan pilihan Jaga Diri. Saat tersambung kembali, antrean lama terkirim sekali. Akun lain tidak mendapatkan akses.
+- Linux lokal, Node 24, NestJS dan SQLite di memori, akun fiktif dengan verifikasi Google tiruan. Pada salinan sumber yang diuji, build Astro berhasil. Sebanyak 21 tes web terpilih lulus (jurnal, mimi-life, mimi-progress, mimi-personal) dengan TZ Asia/Jakarta dan 19 tes server terpilih lulus (journal, partner). Mencakup dua sesi, tiket HP, pengiriman ulang, pemisahan pemilik, 300 peristiwa, transaksi batal, jadwal pengingat dan kompatibilitas pembaca lama.
+- WebKitGTK 388 × 840, WebGL perangkat lunak, aset lokal. Sesi web mencatat makan dan ucapan. Halaman melalui tiket APK menerima keduanya. Setelah favorit dan elusan, sesi web menerima masing-masing satu kali, tanpa luapan mendatar. Ini simulasi jalur WebView. APK terpasang dan perangkat fisik belum diuji.
+- Uji rilis di perangkat nyata dengan server baru lebih dahulu. Masuk dengan akun uji yang sama dan selesaikan persetujuan pemindahan data. Ubah pengingat dan tanggal dari HP, cek di Profil web dan Kamar. Ulangi arah sebaliknya sambil menutup dan membuka ulang aplikasi dan memutus internet sementara. Periksa agenda, surat terkunci, tanda sudah dibaca, notifikasi, ganti akun, serta perilaku versi lama.
+- Serah terima untuk Claude mencakup validasi peristiwa, sesi ruang, transaksi jurnal dan pengingat. Cursor meninjau integrasi dan regresi. Status pilot belum berubah. Kontak pribadi, izin dan riwayat notifikasi tetap di perangkat. HTML demo terpisah tidak diimpor otomatis.
+
 ## 28 Desember 2026 | Kamar Mimi, ekspresi dan suasana
 
 - Build Astro dan 145 tes web lulus dengan TZ Asia/Jakarta. Uji baru mencakup arah telinga, kedipan sesudah elusan panjang, dan perpindahan beban saat berhenti pada simulasi 30, 60 dan 120 fps. Angka ini adalah langkah waktu pengujian.

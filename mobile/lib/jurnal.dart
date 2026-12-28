@@ -14,9 +14,19 @@ final Map<String, String Function(Map)> journalListIds = {
   'mimi-wins-v1': (e) => '${e['at']}|${e['kind'] ?? ''}|${e['ref'] ?? ''}',
   'mimi-lega-v1': (e) => '${e['at']}',
 };
-final _whole = RegExp(r'^(mimi-theme-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$');
+final _whole = RegExp(r'^(mimi-theme-v1|mimi-birthday-v1|mimi-care-settings-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$');
 bool isJournalKey(String k) => journalListIds.containsKey(k) || _whole.hasMatch(k);
 const journalStateKey = 'mimi-journal-sync-v1';
+
+const _profiles = {'mimi-birthday-v1': 'birthday', 'mimi-care-settings-v1': 'care_settings'};
+
+// Keep the original local representation for native UI and notification scheduling.
+String profileField(SharedPreferences prefs, String field) {
+  final raw = prefs.getString('mimi_user');
+  if (raw == null) return field;
+  final id = (jsonDecode(raw) as Map)['id'];
+  return id == null ? field : 'mimi-profile:$id:$field';
+}
 
 /// Ringkasan isi (FNV-1a 32 bit atas unit UTF-16, sama dengan web) untuk tahu apakah catatan berubah.
 String journalDigest(String text) {
@@ -66,12 +76,23 @@ Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, Strin
   } catch (_) {
     st = {};
   }
-  if (st['user'] != userId) st = {'user': userId, 'cursor': 0, 'seen': <String, dynamic>{}};
+  final sameOwner = st['user'] == userId;
+  if (!sameOwner) st = {'user': userId, 'cursor': 0, 'seen': <String, dynamic>{}};
+  if (st['profileV1'] != true) {
+    st['cursor'] = 0;
+    st['profileV1'] = true;
+  }
+  String localKey(String key) => _profiles.containsKey(key) ? 'mimi-profile:$userId:${_profiles[key]}' : key;
+  String? localText(String key) {
+    final value = prefs.getString(localKey(key));
+    return key == 'mimi-birthday-v1' && value != null ? jsonEncode({'md': value}) : value;
+  }
   final seen = (st['seen'] as Map).cast<String, dynamic>();
   final changed = <String>{};
   Future<void> write(String key, Object? data) async {
     final text = jsonEncode(data);
-    await prefs.setString(key, text);
+    final value = key == 'mimi-birthday-v1' ? (data as Map)['md'] as String : text;
+    if (!await prefs.setString(localKey(key), value)) throw StateError('Profil belum tersimpan');
     seen[key] = {'hash': journalDigest(text), if (journalListIds.containsKey(key)) 'ids': _idsOf(key, data)};
     changed.add(key);
   }
@@ -82,9 +103,9 @@ Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, Strin
     for (final doc in (res['docs'] as List? ?? const []).whereType<Map>()) {
       final key = '${doc['key']}';
       if (!isJournalKey(key)) continue;
-      final raw = prefs.getString(key);
+      final raw = localText(key);
       final mine = seen[key] as Map?;
-      if (raw == null || (mine != null && mine['hash'] == journalDigest(raw))) {
+      if (raw == null || (mine == null && _profiles.containsKey(key)) || (mine != null && mine['hash'] == journalDigest(raw))) {
         await write(key, doc['data']);
       } else if (mine == null) {
         Object? local;
@@ -106,10 +127,18 @@ Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, Strin
   }
 
   // 2. Kirim catatan yang berubah di HP ini.
-  final keys = {...journalListIds.keys, 'mimi-out-v1', ...prefs.getKeys().where(_whole.hasMatch)};
+  // Adopt old HP values only for a previously synced owner and never over a server value.
+  if (sameOwner && st['adoptedProfile'] != true) {
+    for (final key in _profiles.keys) {
+      final old = prefs.getString(_profiles[key]!);
+      if (old != null && localText(key) == null) await prefs.setString(localKey(key), old);
+    }
+  }
+  st['adoptedProfile'] = true;
+  final keys = {..._profiles.keys, ...journalListIds.keys, 'mimi-out-v1', ...prefs.getKeys().where(_whole.hasMatch)};
   final changes = <Map<String, dynamic>>[];
   for (final key in keys) {
-    final raw = prefs.getString(key);
+    final raw = localText(key);
     if (raw == null || (seen[key] as Map?)?['hash'] == journalDigest(raw)) continue;
     Object? data;
     try {
@@ -131,11 +160,11 @@ Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, Strin
       final key = '${doc['key']}';
       final sent = part.firstWhere((c) => c['key'] == key, orElse: () => const {});
       // Jangan timpa bila pengguna mengubah lagi selama permintaan berjalan.
-      if (sent.isNotEmpty && prefs.getString(key) == jsonEncode(sent['data'])) {
-        if (jsonEncode(doc['data']) != prefs.getString(key)) {
+      if (sent.isNotEmpty && localText(key) == jsonEncode(sent['data'])) {
+        if (jsonEncode(doc['data']) != localText(key)) {
           await write(key, doc['data']);
         } else {
-          seen[key] = {'hash': journalDigest(prefs.getString(key)!), if (journalListIds.containsKey(key)) 'ids': _idsOf(key, doc['data'])};
+          seen[key] = {'hash': journalDigest(localText(key)!), if (journalListIds.containsKey(key)) 'ids': _idsOf(key, doc['data'])};
         }
       }
     }

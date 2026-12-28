@@ -110,6 +110,31 @@ void main() {
     expect(journalDigest('{"a":1}'), journalDigestWeb);
     expect(mergeJournalDoc({'a': ['x'], 'b': ''}, {'a': ['y'], 'b': 'isi'}), {'a': ['x', 'y'], 'b': 'isi'});
   });
+
+  test('ulang tahun dan pilihan Jaga Diri dua arah tanpa kontak lokal', () async {
+    final server = FakeJournalServer();
+    final hp = await device({
+      'mimi_user': jsonEncode({'id':'akun-a'}),
+      'jundy_wa':'contoh',
+      'mimi-profile:akun-a:birthday':'02-29',
+      'mimi-profile:akun-a:care_settings':jsonEncode({'water':false}),
+    });
+    await syncJournal(server.call, hp, 'akun-a', now: 1);
+    expect(server.docs.keys, unorderedEquals(['mimi-birthday-v1','mimi-care-settings-v1']));
+    expect(server.docs['mimi-birthday-v1']!['data'], {'md':'02-29'});
+    await server.call('/v1/journal', {'changes': [
+      <String,dynamic>{'key':'mimi-birthday-v1','data':{'md':'11-21'},'updatedAt':2},
+      <String,dynamic>{'key':'mimi-care-settings-v1','data':{'water':true},'updatedAt':2},
+    ]});
+    await syncJournal(server.call, hp, 'akun-a', now: 3);
+    expect(hp.getString(profileField(hp,'birthday')), '11-21');
+    expect(jsonDecode(hp.getString(profileField(hp,'care_settings'))!), {'water':true});
+    await hp.setString('mimi_user', jsonEncode({'id':'akun-b'}));
+    final other = FakeJournalServer();
+    await syncJournal(other.call, hp, 'akun-b', now: 4);
+    expect(other.docs, isEmpty);
+    expect(hp.getString(profileField(hp,'birthday')), isNull);
+  });
 }
 
 const journalDigestWeb = '12qlvkh:7';
