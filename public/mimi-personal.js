@@ -94,7 +94,13 @@ export function mountPersonal(room,notify){
     album.replaceChildren();
     for(const x of rows.slice(0,limit)){
       const row=make('li',''),label=labels[x.kind]+(x.place?' · '+places[x.place]:'');
-      const star=make('button',x.pin?'★':'☆');
+      const star=make('button','');
+      const ns='http://www.w3.org/2000/svg',icon=document.createElementNS(ns,'svg');
+      icon.setAttribute('viewBox','0 0 24 24');
+      icon.setAttribute('aria-hidden','true');
+      const path=document.createElementNS(ns,'path');
+      path.setAttribute('d','M12 3 15 9 21.5 10 16.8 14.6 18 21 12 18 6 21 7.2 14.6 2.5 10 9 9Z');
+      icon.append(path);star.append(icon);
       star.setAttribute('aria-label','Favorit · '+label);
       star.setAttribute('aria-pressed',String(!!x.pin));
       star.onclick=()=>change('pin',{target:x.id,on:!x.pin});

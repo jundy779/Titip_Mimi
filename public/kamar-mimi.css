@@ -142,3 +142,5 @@ nav.with-garden { grid-template-columns:repeat(5,minmax(0,1fr)) }
 #room-book #day-save { background:var(--mimi-primary); color:var(--mimi-on-primary) }
 #special-today { overflow-wrap:anywhere; padding:.8rem; border-radius:1rem }
 #room-book[hidden], #room-book [hidden] { display:none }
+#album button svg { width:21px; height:21px; vertical-align:middle; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; fill:none }
+#album button[aria-pressed=true] svg { fill:currentColor }

@@ -6,7 +6,7 @@
   <title>Kamar Mimi · Ruang Iqlima</title>
   <link rel="icon" type="image/png" href="/favicon.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" /><link rel="apple-touch-icon" href="/apple-touch-icon.png" /><link rel="manifest" href="/manifest.webmanifest" /><meta name="theme-color" content="#96395f" />
   <link rel="stylesheet" href="/mimi-palette.css">
-  <link rel="stylesheet" href="/kamar-mimi.css?v=taman2">
+  <link rel="stylesheet" href="/kamar-mimi.css?v=personal1">
   <script src="/mimi-theme.js"></script>
 </head>
 <body>
@@ -106,12 +106,29 @@ Jelajah</button>
 <section class="progress-card">
   <p id="room-status" role="status">Menyambungkan Kamar Mimi…</p>
   <button hidden id="room-import">Gabungkan progres lama di perangkat ini</button>
+  <p hidden id="special-today"></p>
   <details hidden id="room-book">
     <summary>Hari-hari Mimi</summary>
+    <p id="routine"></p>
+    <button id="room-now">Sinkron sekarang</button>
     <p id="room-stats"></p>
     <button id="room-theme">Ganti tema kamar</button>
-    <h2>Interaksi terbaru</h2>
-    <ol id="room-history"></ol>
+    <h2>Album kenangan</h2>
+    <label class="star-filter"><input type="checkbox" id="stars"> Favorit saja</label>
+    <ol id="album"></ol>
+    <button hidden id="older">Lihat lebih banyak</button>
+    <h2>Hari spesial</h2>
+    <p>Ulang tahun mengikuti Profil. Tambahkan hari lain di sini. Ucapan muncul saat membuka kamar sesuai tanggal WIB.</p>
+    <ul id="days"></ul>
+    <form id="day-form">
+      <label>Nama hari spesial<input id="day-name" required maxlength="60"></label>
+      <label>Tanggal<input id="special-date" type="date" required min="1000-01-01" max="9999-12-31"></label>
+      <label>Ucapan Mimi<textarea id="day-message" rows="3" required maxlength="280"></textarea></label>
+      <label><input type="checkbox" id="annual"> Ulangi setiap tahun</label>
+      <button id="day-save">Simpan hari spesial</button>
+      <button type="button" hidden id="cancel-day">Batal</button>
+      <p role="status" id="day-error"></p>
+    </form>
   </details>
   <details id="meter">
     <summary>Uji kelancaran animasi</summary>
@@ -121,7 +138,7 @@ Jelajah</button>
   </details>
 </section>
 </main>
-<script type="module" src="kamar-mimi.js?v=mimi19">
+<script type="module" src="kamar-mimi.js?v=personal1">
 </script>
 </body>
 </html>
