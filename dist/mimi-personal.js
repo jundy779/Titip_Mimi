@@ -116,7 +116,7 @@ export function mountPersonal(room,notify,revisit){
     const option=make('option',label);option.value=key;filter.append(option);
   }
   const fmt=new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'});
-  let latest,previous='',greeted='',editing='',limit=12;
+  let latest,previous='',minute=-1,greeted='',editing='',limit=12;
   function change(kind,seed){
     if(!room.record(kind,seed))return false;
     render(room.view());return true;
@@ -125,15 +125,24 @@ export function mountPersonal(room,notify,revisit){
   function render(state){
     latest=state;
     const today=stamp(Date.now()).date;
-    const current=JSON.stringify([today,Math.floor(Date.now()/60000),state.album,state.days,state.birthday,limit,el('stars').checked,filter.value,dateFilter.value]);
-    if(current===previous)return;
-    previous=current;
+    const now=Date.now(),tick=Math.floor(now/60000);
+    const current=JSON.stringify([today,state.album,state.days,state.birthday,limit,el('stars').checked,filter.value,dateFilter.value]);
+    if(current===previous&&minute===tick)return;
+    minute=tick;
     const text=routine(state.album,Date.now());
     el('routine').textContent=text||'Mimi mengingat kebiasaan setelah kegiatan yang sama di waktu serupa pada tiga hari berbeda.';
     const offer=suggestion(state.album,Date.now());
     const invite=el('routine-play');
     invite.hidden=!offer;
     if(offer){invite.textContent=offer[0];invite.onclick=()=>revisit(offer[1]);}
+    // Saat ajakan berubah, jaga fokus tombol album dan hari spesial.
+    if(current===previous){
+      if(offer&&greeted!==today&&el('special-today').hidden){
+        notify({bday:false,hello:offer[2]});greeted=today;
+      }
+      return;
+    }
+    previous=current;
     const rows=state.album.filter(x=>(!el('stars').checked||x.pin)&&(!filter.value||x.kind===filter.value)&&(!dateFilter.value||stamp(x.at).date===dateFilter.value));
     rows.sort((a,b)=>b.at-a.at);
     album.replaceChildren();

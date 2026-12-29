@@ -526,8 +526,10 @@ life.setFull(full());
 function revisit(action){
   if(Object.hasOwn(locations,action)){
     if(!scene){say('Untuk mengunjungi tempat ini, buka kamar dalam mode 3D.');return;}
+    const ticket=++locationRequest;
     garden.leave(()=>{
-      enter('garden',++locationRequest,null);
+      if(ticket!==locationRequest)return;
+      enter('garden',ticket,null);
       changePlace(action);
     });
   }else if(['pet','peek','five'].includes(action))el(action).click();

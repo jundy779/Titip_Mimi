@@ -196,6 +196,9 @@ export async function nativeScene(canvas,fail) {
     camera.position.toArray(frame,16);
     sun.color.toArray(frame,20);
     frame[23]=sun.intensity;
+    frame[24]=sun.position.x-sun.target.position.x;
+    frame[25]=sun.position.y-sun.target.position.y;
+    frame[26]=sun.position.z-sun.target.position.z;
     gpu.queue.writeBuffer(globals,0,frame);
     gpu.queue.writeBuffer(objects,0,items,0,offset*stride);
     if(joint)gpu.queue.writeBuffer(bones,0,palette,0,joint*16);

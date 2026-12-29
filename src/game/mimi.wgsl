@@ -3,7 +3,7 @@ struct Frame {
   vp: mat4x4f,
   eye: vec4f,
   sun: vec4f,
-  crop: vec4f,
+  sunDirection: vec4f,
 }
 struct ObjectData {
   model: mat4x4f,
@@ -77,7 +77,7 @@ fn shade(v:Out,tex:vec4f)->vec4f{
   let obj=objects[v.id];
   var c=tex.rgb*obj.tint.rgb;
   let n=normalize(v.normal);
-  let L=normalize(vec3f(-.44,.78,.55));
+  let L=normalize(frame.sunDirection.xyz);
   let d=dot(n,L);
   let band=.32+.28*smoothstep(-.19,-.02,d)+.31*smoothstep(.11,.28,d)+.09*smoothstep(.62,.74,d);
   let rim=pow(1.-clamp(dot(normalize(v.view),n),0.,1.),3.);

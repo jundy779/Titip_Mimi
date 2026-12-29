@@ -88,6 +88,7 @@ export async function connectRoom() {
     !(legacy||read('mimi-care-v1',null)||read(lifeKey,null));
   const pending=()=>Object.keys(localStorage).filter(k=>k.startsWith(queue)||k.startsWith(extra))
     .map(k=>read(k,null)).filter(Boolean).sort((a,b)=>a.at-b.at);
+  const entryId=crypto.randomUUID();
   let busy=false, changed=false, retry=false, apply, timer, entering=true, previousVisit;
   let cache=read(checkpointKey,{cursor:0,state:blank()});
   function view(){
@@ -120,7 +121,7 @@ export async function connectRoom() {
         changed=false;
         const events=pending().slice(0,50);
         if(!mobile&&snapshot!==localStorage.getItem('mimi-spaces-v1'))return;
-        const res=await post(mobile?'mobile':'sync',{owner,key,events,since:cache.cursor,personal:1,entering},
+        const res=await post(mobile?'mobile':'sync',{owner,key,events,since:cache.cursor,personal:1,entering,entryId:entering?entryId:undefined},
           mobile?null:localStorage.getItem('titip-mimi-session'));
         if(res.owner!==owner||!Array.isArray(res.events))throw Error('401');
         if(!mobile&&snapshot!==localStorage.getItem('mimi-spaces-v1'))return;

@@ -4,6 +4,7 @@ import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { AuthGuard, AuthedRequest } from './auth';
 import { DB, Db } from './db';
 import { TelegramRuntime } from './telegram/runtime';
+import { TelegramError } from './telegram/api';
 import { inQuiet } from './telegram/time';
 
 // Pasangan: dua akun yang saling setuju tersambung. Yang dibagi HANYA surat dan rencana berdua.
@@ -15,6 +16,16 @@ const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const capsuleDay = (t: number) => new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
 const STICKERS = ['♡', '🌸', '☕', '🌙', '🧸', '✨'];
 const LETTERS_PER_DAY = 50;
+// Periksa tanggal asli sebelum Date.parse menormalkan tanggal yang tidak ada.
+// Terima pecahan detik dari Dart maupun JavaScript dan pertahankan offset pengirim.
+function scheduledAt(value:unknown) {
+  if(typeof value!=='string'||value.length>40)return NaN;
+  const match=/^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
+  if(!match)return NaN;
+  const date=new Date(match[1]+'T00:00:00Z');
+  if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==match[1])return NaN;
+  return Date.parse(value);
+}
 const str = (v: unknown, max: number) => typeof v === 'string' ? v.trim().slice(0, max) : '';
 const isTime = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v);
 
@@ -106,7 +117,7 @@ export class Partner implements OnModuleInit, OnModuleDestroy {
     // Kapsul waktu: boleh dibuka paling cepat 1 menit lagi, paling lama 5 tahun lagi.
     let openAt: number | null = null;
     if (body?.openAt !== undefined && body.openAt !== null) {
-      const t = typeof body.openAt === 'string' && body.openAt.length <= 40 ? Date.parse(body.openAt) : NaN;
+      const t = scheduledAt(body.openAt);
       if (!Number.isFinite(t) || t < now + 60_000 || t > now + 5 * 366 * 86_400_000) {
         throw new BadRequestException({ code: 'bad_open_at', message: 'Tanggal buka kapsul harus di masa depan, paling lama 5 tahun lagi.' });
       }
@@ -123,13 +134,24 @@ export class Partner implements OnModuleInit, OnModuleDestroy {
 
   /** Kabari penerima saat kapsul waktu boleh dibuka. Jam tenang: ditunda sampai lewat. */
   async openCapsules(now = Date.now()) {
-    const due = this.db.prepare('SELECT id, from_id, to_id, surprise FROM letters WHERE open_at IS NOT NULL AND open_at <= ? AND open_told = 0 AND hidden_to = 0 AND EXISTS (SELECT 1 FROM partners WHERE user_id=letters.to_id AND partner_id=letters.from_id) ORDER BY open_at LIMIT 20').all(now) as { id: string; from_id: string; to_id: string; surprise: number }[];
+    const due = this.db.prepare('SELECT id, from_id, to_id, surprise, open_attempts FROM letters WHERE open_at IS NOT NULL AND open_at <= ? AND open_retry_at <= ? AND open_told = 0 AND hidden_to = 0 AND EXISTS (SELECT 1 FROM partners WHERE user_id=letters.to_id AND partner_id=letters.from_id) ORDER BY open_at LIMIT 20').all(now,now) as { id: string; from_id: string; to_id: string; surprise: number; open_attempts:number }[];
     for (const c of due) {
       if(this.link(c.to_id)?.partner_id!==c.from_id) continue;
+      // Cegah pengiriman ganda jika pemrosesan masih berlangsung pada tick berikut.
+      if(!this.db.prepare('UPDATE letters SET open_retry_at=? WHERE id=? AND open_told=0 AND open_retry_at<=? AND hidden_to=0')
+        .run(now+120000,c.id,now).changes)continue;
       const sent = await this.ping(c.to_id, c.surprise
         ? 'Ada surat kejutan untukmu ♡ Buka Surat di Ruang Iqlima.'
         : `Kapsul waktu dari ${this.nameOf(c.from_id)} sudah boleh dibuka ♡ Buka Surat di Ruang Iqlima ♡`, now);
-      if (sent !== 'quiet') this.db.prepare('UPDATE letters SET open_told = 1 WHERE id = ?').run(c.id);
+      if(sent==='quiet'){
+        this.db.prepare('UPDATE letters SET open_retry_at=? WHERE id=?').run(now+60000,c.id);
+      }else if(typeof sent==='number' && c.open_attempts<4){
+        // Maksimal empat percobaan ulang, hormati retry_after dari Telegram.
+        const delay=Math.max(sent,60_000*2**c.open_attempts);
+        this.db.prepare('UPDATE letters SET open_retry_at=?, open_attempts=open_attempts+1 WHERE id=?').run(now+delay,c.id);
+      }else{
+        this.db.prepare('UPDATE letters SET open_told=1 WHERE id=?').run(c.id);
+      }
     }
     return due.length;
   }
@@ -192,13 +214,20 @@ export class Partner implements OnModuleInit, OnModuleDestroy {
   }
 
   // Kabar ke Telegram pasangan bila tersambung dan bukan jam tenang. Gagal tidak apa-apa: suratnya tetap ada di web.
-  private async ping(toId: string, text: string, now: number): Promise<'sent' | 'quiet' | 'none'> {
+  private async ping(toId: string, text: string, now: number): Promise<'sent' | 'quiet' | 'none' | number> {
     const api = this.rt.api;
     if (!api) return 'none';
     const row = this.db.prepare('SELECT l.chat_id, u.timezone, u.quiet_start, u.quiet_end FROM telegram_links l JOIN users u ON u.id = l.owner_id WHERE l.owner_id = ?').get(toId) as { chat_id: number; timezone: string; quiet_start: number | null; quiet_end: number | null } | undefined;
     if (!row) return 'none';
     if (inQuiet(now, row.timezone, row.quiet_start, row.quiet_end)) return 'quiet';
-    try { await api.call('sendMessage', { chat_id: row.chat_id, text: text.slice(0, 4000) }); return 'sent'; } catch { console.warn(JSON.stringify({ partner: 'ping', ok: false })); return 'none'; }
+    try { await api.call('sendMessage', { chat_id: row.chat_id, text: text.slice(0, 4000) }); return 'sent'; } catch (error) {
+      console.warn(JSON.stringify({ partner: 'ping', ok: false }));
+      if(error instanceof TelegramError){
+        if(error.code>=400 && error.code<500 && error.code!==429 && error.code!==408)return 'none';
+        return 1000*(error.retryAfter??0);
+      }
+      return 0;
+    }
   }
 }
 

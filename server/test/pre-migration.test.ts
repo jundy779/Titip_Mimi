@@ -72,3 +72,38 @@ test('hentikan migrasi bila relasi rusak, skema asing atau lebih baru', async t=
   await assert.rejects(beforeMigration(source),/tidak dikenal/);
   db.close();
 });
+
+test('v15 menyimpan surat dan kapsul lama beserta cadangan yang dapat dibuka terpisah',async t=>{
+  const dir=temp();
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const file=join(dir,'uji.sqlite');
+  const old=openDatabase(file,15);
+  old.exec(`INSERT INTO users(id,google_sub,email,created_at) VALUES
+        ('a','a','a@test.invalid',1),('b','b','b@test.invalid',1);
+    INSERT INTO partners VALUES ('a','b','p',1),('b','a','p',1);
+    INSERT INTO letters(id,from_id,to_id,body,created_at,open_at) VALUES
+        ('old','a','b','biasa',20,NULL),('capsule','a','b','isi kapsul',30,300000);
+    INSERT INTO mimi_events(owner,event_id,data) VALUES ('a','pet-01','{"kind":"pet"}');`);
+  const copy=await beforeMigration(file);
+  old.close();
+  assert.ok(copy);
+  assert.equal(copy.from,15);
+  assert.equal(copy.to,SCHEMA_VERSION);
+  assert.equal(statSync(copy.target).mode&0o777,0o600);
+  const live=openDatabase(file);
+  assert.deepEqual(live.pragma('foreign_key_check'),[]);
+  assert.deepEqual(live.prepare('SELECT body,open_at,surprise,open_attempts,open_retry_at FROM letters ORDER BY created_at').all(),[
+    {body:'biasa',open_at:null,surprise:0,open_attempts:0,open_retry_at:0},
+    {body:'isi kapsul',open_at:300000,surprise:0,open_attempts:0,open_retry_at:0}
+  ]);
+  assert.equal(await beforeMigration(file),null);
+  live.close();
+  const target=join(dir,'hasil.sqlite');
+  writeFileSync(target,readFileSync(copy.target));
+  const restored=new Database(target,{readonly:true});
+  assert.equal(restored.pragma('integrity_check',{simple:true}),'ok');
+  assert.deepEqual(restored.prepare('SELECT version FROM schema_version').get(),{version:15});
+  assert.deepEqual(restored.prepare('SELECT COUNT(*) AS n FROM letters').get(),{n:2});
+  assert.deepEqual(restored.prepare('SELECT event_id FROM mimi_events').get(),{event_id:'pet-01'});
+  restored.close();
+});

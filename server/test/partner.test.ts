@@ -7,7 +7,7 @@ import { loadConfig } from '../src/config';
 import { openDatabase, Db } from '../src/db';
 import { GoogleVerifier } from '../src/google';
 import { Partner } from '../src/partner';
-import { TelegramApi } from '../src/telegram/api';
+import { TelegramApi, TelegramError } from '../src/telegram/api';
 
 // Tiga akun fiktif: dua yang berpasangan, satu orang lain yang tidak boleh melihat apa pun.
 const people: Record<string, { sub: string; email: string; emailVerified: boolean; name: string }> = {
@@ -250,6 +250,12 @@ test('kejutan tersembunyi sampai menit pilihan, pemberitahuan tanpa isi dan hany
   const service=ctx.app.get(Partner), due=Date.now()+3600000;
   const schedule=(time?:number)=>ctx.http.post('/v1/partner/letters/surprise').set(as(ctx.b))
     .send({body:'Pesan uji privat',openAt:time?new Date(time).toISOString():undefined});
+  const year=new Date().getUTCFullYear()+1;
+  for(const endpoint of ['letters','letters/surprise']){
+    const invalid=await ctx.http.post('/v1/partner/'+endpoint).set(as(ctx.b))
+      .send({body:'Tanggal fiktif',openAt:year+'-02-30T12:00:00+07:00'}).expect(400);
+    assert.equal(invalid.body.code,'bad_open_at');
+  }
   await schedule().expect(400);
   await schedule(due-3600000).expect(400);
   const {body}=await schedule(due).expect(201);
@@ -269,4 +275,31 @@ test('kejutan tersembunyi sampai menit pilihan, pemberitahuan tanpa isi dan hany
   service.leave(owner);
   assert.equal(await service.openCapsules(due+5001),0);
   assert.equal(sent.length,1);
+});
+
+test('kabar kejutan menunggu retry_after lalu dikirim sekali tanpa isi surat',async()=>{
+  await pair();
+  const owner=ctx.ids['cred-a'], now=Date.now(), due=now+90000;
+  ctx.db.prepare('INSERT INTO telegram_links(owner_id,tg_user_id,chat_id,linked_at) VALUES (?,?,?,?)').run(owner,777,777,now);
+  ctx.db.prepare('UPDATE users SET quiet_start=NULL,quiet_end=NULL WHERE id=?').run(owner);
+  const service=ctx.app.get(Partner);
+  let attempts=0;
+  const call=telegram.call;
+  telegram.call=async (...args:Parameters<TelegramApi['call']>)=>{
+    if(++attempts===1)throw new TelegramError(429,'uji',120);
+    return call(...args);
+  };
+  try{
+    service.send(ctx.ids['cred-b'],{body:'Privat',openAt:new Date(due).toISOString()},now,true);
+    assert.equal(await service.openCapsules(due),1);
+    assert.equal(attempts,1);
+    assert.equal(sent.length,0);
+    assert.equal(service.letters(owner,due).received[0].body,'Privat');
+    assert.equal(await service.openCapsules(due+119999),0);
+    assert.equal(await service.openCapsules(due+120000),1);
+    assert.equal(await service.openCapsules(due+300000),0);
+    assert.equal(attempts,2);
+    assert.equal(sent.length,1);
+    assert.doesNotMatch(sent[0].params.text,/Privat/);
+  }finally{telegram.call=call}
 });

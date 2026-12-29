@@ -44,6 +44,15 @@ try{
  await page.locator('#stars').check();
  await page.locator('#album [aria-pressed=true]').waitFor();
  await shot('Album');
+ await page.locator('#album .revisit').focus();
+ const status=await page.locator('#room-status').textContent();
+ await page.clock.setFixedTime(Date.UTC(2026,11,29,5,1));
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await page.waitForFunction(old=>{
+   const message=document.querySelector('#room-status').textContent;
+   return message!==old&&message.includes('Tersinkron');
+ },status);
+ assert.equal(await page.locator('#album .revisit').evaluate(n=>n===document.activeElement),true);
  await page.locator('#album .revisit').click();
  await page.waitForFunction(()=>window.__kitten.location==='sakura');
  await page.waitForFunction(()=>window.__garden.strolling,null,{timeout:50000});
