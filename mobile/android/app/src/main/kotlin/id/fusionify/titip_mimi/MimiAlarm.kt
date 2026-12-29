@@ -17,6 +17,18 @@ class MimiAlarm : BroadcastReceiver() {
         const val livePrefix = "live:"
         const val liveChannel = "mimi_live"
         const val liveLeadMs = 30 * 60 * 1000L
+        // Saat Android menyembunyikan konten sensitif, jangan bawa judul, nominal atau aksi.
+        @Suppress("DEPRECATION")
+        private fun publicReminder(c: Context, channel: String): Notification {
+            val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, channel)
+                else Notification.Builder(c)
+            return builder.setSmallIcon(android.R.drawable.ic_popup_reminder)
+                .setContentTitle("Titip Mimi")
+                .setContentText("Buka kunci untuk melihat pengingat.")
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .build()
+        }
+
         private fun liveStore(c: Context) = JSONObject(store(c).getString("live", "{}") ?: "{}")
 
         fun syncLive(c: Context, items: List<Map<String, Any?>>) {
@@ -67,6 +79,8 @@ class MimiAlarm : BroadcastReceiver() {
             val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, liveChannel)
                 else Notification.Builder(c).setPriority(Notification.PRIORITY_LOW)
             builder.setSmallIcon(android.R.drawable.ic_popup_reminder)
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicReminder(c, liveChannel))
                 .setContentTitle(item.optString("title", "Agenda"))
                 .setContentText("Sebentar lagi ♡ Mimi hitung mundur buat kamu")
                 .setContentIntent(tap)
@@ -215,6 +229,8 @@ class MimiAlarm : BroadcastReceiver() {
                 .addAction(Notification.Action.Builder(0, "Tunda 10 menit", button(actionSnooze)).build())
         }
         manager.notify(id, 1, builder.setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicReminder(context, channelId))
             .setContentTitle(care?.first ?: if (bill != null) "Tagihan langganan" else if (luma != null) lumaTitle else if (id == testId) "Tes pengingat Mimi" else "Mimi mau ingetin ♡")
             .setContentText(care?.second ?: bill ?: luma ?: "Ketuk untuk membuka Agenda.")
             .setStyle(Notification.BigTextStyle().bigText(care?.second ?: bill ?: luma ?: "Ketuk untuk membuka Agenda."))

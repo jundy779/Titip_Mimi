@@ -962,7 +962,12 @@ export async function makeScene(canvas) {
   const dawn = new THREE.Color(0xffc69c), noon = new THREE.Color(0xfff3e4);
   const moon = new THREE.Color(0xb4caff);
   let lightRoom;
-  const lamp=new THREE.Color(0xffecd1),aqua=new THREE.Color(0xe3fffc);
+  // Pantulan ruangan memakai sumber cahaya yang sama pada kedua renderer.
+  const bounce={
+    reading:new THREE.Color(0xffe4b9), bedroom:new THREE.Color(0xffd8d4),
+    kitchen:new THREE.Color(0xffedca), bath:new THREE.Color(0xd3f9ff)
+  };
+  const blossom=new THREE.Color(0xffd2e4);
   function daylight(room) {
     const minute = Math.floor(Date.now() / 60000);
     if (minute === lightMinute && room===lightRoom) return;
@@ -977,9 +982,12 @@ export async function makeScene(canvas) {
     sun.color.copy(noon).lerp(dawn, THREE.MathUtils.smoothstep(distance, 3, 6))
       .lerp(moon, THREE.MathUtils.smoothstep(distance, 6, 8));
     sun.intensity = 2.05 - .65 * THREE.MathUtils.smoothstep(distance, 5, 8);
-    if(room==='bath'||room==='bedroom'||room==='reading'||room==='kitchen'){
-      sun.color.lerp(room==='bath'?aqua:lamp,.3+.41*night);
-      sun.intensity+=.33*night;
+    if(bounce[room]){
+      sun.color.lerp(bounce[room],.3+.41*night);
+      sun.intensity+=(room==='bedroom'?.14:.33)*night;
+      if(windowLight)windowLight.material.color.copy(noon).lerp(moon,night);
+    }else if(room==='sakura'){
+      sun.color.lerp(blossom,.19*(1-night));
     }
   }
   let lastT = 0;
