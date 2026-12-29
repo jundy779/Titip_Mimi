@@ -275,6 +275,14 @@ const migrations: string[] = [
     owner_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     id TEXT NOT NULL, at INTEGER NOT NULL, entries TEXT NOT NULL
   );`,
+  // Kapsul lama tetap terlihat. Surat kejutan belum muncul di kotak masuk sebelum open_at.
+  `ALTER TABLE letters ADD COLUMN surprise INTEGER NOT NULL DEFAULT 0 CHECK(surprise IN (0,1));
+   ALTER TABLE letters ADD COLUMN open_retry_at INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE letters ADD COLUMN open_attempts INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE room_last_visit (
+     owner_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     visited_at INTEGER NOT NULL, entry_id TEXT, previous_at INTEGER NOT NULL DEFAULT 0
+   );`,
 ];
 
 export type Db = Database.Database;

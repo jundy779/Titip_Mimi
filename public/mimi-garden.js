@@ -161,6 +161,17 @@ export function gardenWalk(s,arrive){
     if(spot)go(spot.x,spot.z);
   }
   function tour(){visit(next++%places().length)}
+  // Titik jelajah di lantai, jauh dari bak, pijakan dan target interaksi.
+  function stroll(random=Math.random){
+    const back=locations[s.location].back;
+    for(let n=0;n<10;n++){
+      const x=(random()-.5)*3.96, z=back+.13+random()*(.82-back);
+      if(Math.hypot(x-s.catX,z-s.catZ)<.85 || places().some(p=>Math.hypot(x-p.x,z-p.z)<.46))continue;
+      go(x,z,{action:'stroll',habit:random()<.5?'sniff':'look',text:'Mimi dengar sesuatu…'});
+      return true;
+    }
+    return false;
+  }
   function step(dt){
     if(flight){fly(dt);return}
     if(orbit){circle(dt);return}
@@ -205,11 +216,13 @@ export function gardenWalk(s,arrive){
     const delta=Math.atan2(Math.sin(angle-old),Math.cos(angle-old));
     s.gardenYaw=old+limit(delta,-dt*6.5,dt*6.5);
     const alignment=Math.max(0,Math.cos(delta));
-    const target=Math.min(1.62,Math.sqrt(6*gap))*alignment;
-    speed+=limit(target-speed,-dt*6,dt*4.3);
+    const walking=action?.action==='stroll';
+    const target=Math.min(walking?1.04:1.62,Math.sqrt((walking?3.7:6)*gap))*alignment;
+    speed+=limit(target-speed,-dt*(walking?3.6:6),dt*(walking?2.2:4.3));
     const d=Math.min(gap,speed*dt*alignment);
     s.catX+=dx*d/gap;s.catZ+=dz*d/gap;
+    if(walking)s.strollLook=Math.sin(delta)*.72;
     s.running=d>.00005;
   }
-  return {step,stop,go,tour,visit,relocate,leave,interact,get elevated(){return !!flight||!!ledges.length}};
+  return {step,stop,go,tour,stroll,visit,relocate,leave,interact,get strolling(){return action?.action==='stroll'},get elevated(){return !!flight||!!ledges.length}};
 }

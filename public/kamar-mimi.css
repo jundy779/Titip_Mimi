@@ -146,3 +146,13 @@ nav.with-garden { grid-template-columns:repeat(5,minmax(0,1fr)) }
 #album button[aria-pressed=true] svg { fill:currentColor }
 
 #album .memory-day { display:block; margin:.45rem 0 .35rem; font-size:.87rem; color:var(--mimi-on-primary-container) }
+#sky-time:not(:empty)::before { content:' · ' }
+#homecoming,#routine-play { margin:.3rem .2rem; background:var(--mimi-primary-container);color:var(--mimi-on-primary-container);border:0;border-radius:2rem;font-weight:550 }
+#stroll-label:not([hidden]) { display:flex;align-items:center;gap:.45rem;min-height:44px;font-size:.88rem }
+#stroll { accent-color:var(--mimi-primary);width:1.2rem;height:1.2rem }
+.memory-tools {display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.65rem;margin-top:.8rem}
+.memory-tools label {display:grid;min-width:0;gap:.3rem;font-size:.86rem}
+.memory-tools :is(input,select) {min-height:46px;width:100%;min-width:0;padding:.6rem;color:inherit;background:var(--mimi-surface);border:1px solid var(--mimi-outline-variant);border-radius:.85rem;font:inherit}
+.memory-options {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:.87rem}
+#room-book :is(#memory-reset,.revisit) {font-size:.86rem;border:0;background:transparent;padding:.35rem}
+#room-book #album button.revisit { font-size:.85rem }

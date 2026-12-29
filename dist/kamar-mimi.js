@@ -1,8 +1,8 @@
-import {mountPersonal,sharedMood} from './mimi-personal.js?v=2';
-import {gardenWalk,locations} from './mimi-garden.js?v=taman2';
+import {mountPersonal,sharedMood,returnGreeting} from './mimi-personal.js?v=3';
+import {gardenWalk,locations} from './mimi-garden.js?v=taman3';
 import {careMotion} from './mimi-care.js?v=taman2';
-import {connectRoom} from './mimi-progress.js?v=personal2';
-import {makeScene} from './mimi-scene.js?v=mimi20';
+import {connectRoom} from './mimi-progress.js?v=personal3';
+import {makeScene} from './mimi-scene.js?v=mimi21';
 import {yarnGame} from './mimi-yarn.js?v=taman2';
 import {createLife,idleLines,moods} from './mimi-life.js?v=taman2';
 import {makeVoice} from './mimi-sound.js?v=mimi19';
@@ -158,7 +158,7 @@ function activity(kind){
 function place(id){
  const {title,hint,hello}=locations[id];
  for(const key of Object.keys(locations))el(key).setAttribute('aria-pressed',String(key===id));
- document.querySelector('.place').textContent=title;
+ el('place-name').textContent=title;
  document.querySelector('.room').setAttribute('aria-label',title);
  garden.relocate(id);
  exploreIdle=0;
@@ -205,6 +205,7 @@ function select(mode,outside=null){
 function enter(mode,ticket,outside){
  garden.relocate('terrace');
  el('locations').hidden=mode!=='garden'||!scene;
+ el('stroll-label').hidden=mode!=='garden'||!scene||reduced.matches;
  canvas.setAttribute('aria-label',mode==='garden'?
    'Teras mawar. Ketuk lantai atau tekan panah untuk mengarahkan Mimi.':
    'Kamar tiga dimensi Mimi. Gunakan panah kiri atau kanan untuk mengibaskan benang.');
@@ -393,7 +394,14 @@ canvas.onkeydown=e=>{
 };
 let lastFrame=null,clock=0,hopTime=1;
 let visible=true,lastInput=performance.now();
-const saver=el('power-save');
+const saver=el('power-save'),stroll=el('stroll');
+let interacted=false;
+try{stroll.checked=localStorage.getItem('mimi-wander')!=='off'}catch{}
+stroll.onchange=()=>{
+  try{localStorage.setItem('mimi-wander',stroll.checked?'on':'off')}catch{}
+  if(!stroll.checked&&garden.strolling)garden.stop();
+  exploreIdle=0;
+};
 try{saver.checked=localStorage.getItem('mimi-power-save')==='1'}catch{}
 saver.onchange=()=>{
  try{localStorage.setItem('mimi-power-save',saver.checked?'1':'0')}catch{}
@@ -438,7 +446,8 @@ function tick(now){
  requestAnimationFrame(tick);if(document.hidden)return;
  const idle=now-lastInput>12000&&activePointer===null&&gesture==='idle'&&!s.roaming&&!s.biting&&s.motion==='rest';
  const draw=visible||!!frames;
- const fps=!draw?10:saver.checked?30:!frames&&idle?24:0;
+ const sleeping=s.habit==='sleep'||s.habit==='side'||s.doze;
+ const fps=!draw?10:!frames&&idle&&sleeping?12:!frames&&idle?(saver.checked?15:24):saver.checked?30:0;
  if(fps&&lastFrame!==null&&now-lastFrame<1000/fps-1)return;
  s.throttled=!!fps;
  s.saver=saver.checked;
@@ -469,11 +478,11 @@ function tick(now){
  s.reduced=reduced.matches;
  s.flick=Math.max(0,(s.flick||0)-dt*1.4);
  const lastHabit=s.habit,wasDozing=s.doze;
- if(s.mode==='garden'&&!s.biting&&!s.reduced&&!garden.elevated&&!s.roaming&&s.gesture==='idle'&&!activePointer){
+ if(visible&&stroll.checked&&s.mode==='garden'&&!s.biting&&!s.reduced&&!garden.elevated&&!s.roaming&&s.gesture==='idle'&&activePointer===null){
    exploreIdle+=dt;
-   if(exploreIdle>21&&!s.habit&&!s.doze){
+   if(exploreIdle>(s.saver?24:12)&&!s.habit&&!s.doze){
      exploreIdle=0;
-     garden.tour();
+     garden.stroll();
    }
  }else exploreIdle=0;
  garden.step(dt);
@@ -493,7 +502,7 @@ function tick(now){
  s.stridePhase+=13*dt;s.tailPhase+=(1.7+2.3*s.gait)*dt;
  if(s.drag)s.face+=(Math.max(-.4,Math.min(.4,s.drag.x*.55))-s.face)*(1-Math.exp(-13*dt));
  const focus=s.flutter?{x:s.flutter.x,y:2.3}:s.drag||(s.biting?{x:s.catX,y:1.05}:null)||(s.mode==='play'?{x:s.ballX,y:s.ballY}:null);
- const aimX=s.lookAt!=null?s.lookAt:focus?Math.tanh((focus.x-s.catX)*1.5):Math.sin(now*.0007)*.18;
+ const aimX=garden.strolling?(s.strollLook||0):s.lookAt!=null?s.lookAt:focus?Math.tanh((focus.x-s.catX)*1.5):Math.sin(now*.0007)*.18;
  const aimY=s.habit==='ask'?.25:s.lookAt!=null?.05:focus?Math.tanh(focus.y-1.35):.05;
  const follow=1-Math.exp(-10*dt);
  s.lookX+=(aimX-s.lookX)*follow;s.lookY+=(aimY-s.lookY)*follow;
@@ -502,7 +511,7 @@ function tick(now){
  if(frames)sample(now);
 }
 // Sentuhan apa pun menghentikan kebiasaan Mimi; kalau sedang tidur, Mimi bangun dulu.
-function poke(){lastInput=performance.now();exploreIdle=0;if(life.poke()==='wake'){say(idleLines.wake);voice.meow('sleepy')}}
+function poke(){interacted=true;lastInput=performance.now();exploreIdle=0;if(life.poke()==='wake'){say(idleLines.wake);voice.meow('sleepy')}}
 document.addEventListener('pointerdown',poke,true);
 document.addEventListener('keydown',poke,true);
 life.setFull(full());
@@ -514,13 +523,39 @@ life.setFull(full());
  }catch{}
  const mmdd=String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  s.leo=(md>=723&&md<=822)||bday===mmdd||location.search.includes('leo');s.birthday=bday===mmdd}
+function revisit(action){
+  if(Object.hasOwn(locations,action)){
+    if(!scene){say('Untuk mengunjungi tempat ini, buka kamar dalam mode 3D.');return;}
+    const ticket=++locationRequest;
+    garden.leave(()=>{
+      if(ticket!==locationRequest)return;
+      enter('garden',ticket,null);
+      changePlace(action);
+    });
+  }else if(['pet','peek','five'].includes(action))el(action).click();
+  else if(Object.hasOwn(modes,action))select(action);
+  document.querySelector('.room').scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});
+  canvas.focus({preventScroll:true});
+}
+function greet(words){
+  if(!words)return;
+  if(!reduced.matches && s.motion==='rest'&&!s.roaming&&!s.biting&&!s.soaking&&!garden.elevated){
+    react('reveal',1100,words);
+    s.talkUntil=clock+1;
+  }else say(words);
+}
+el('homecoming').onclick=()=>{
+  greet(returnGreeting(0,Date.now(),moodHistory,true));
+  voice.meow('happy');
+  document.querySelector('.room').scrollIntoView({block:'nearest'});
+};
 const renderPersonal=room&&mountPersonal(room,({bday,hello})=>{
   const now=new Date(),md=(now.getMonth()+1)*100+now.getDate();
   s.birthday=bday;
   s.leo=bday||(md>=723&&md<=822)||location.search.includes('leo');
-  if(hello)say(hello);
-});
-function refreshRoom(data){
+  if(hello&&!interacted)say(hello);
+},revisit);
+function refreshRoom(data,previousVisit){
   hearts=data.hearts;
   el('score').textContent=hearts;
   Object.assign(pet,data.care);
@@ -535,6 +570,10 @@ function refreshRoom(data){
   const when=t=>t?new Date(t).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'belum tercatat';
   el('room-stats').textContent='Energi '+Math.round(data.life.energy)+'% · Kedekatan '+Math.round(data.life.affection)+'%\nMakan terakhir '+when(pet.lastMeal)+' · Mandi terakhir '+when(pet.washed);
   renderPersonal(data);
+  if(previousVisit!==undefined&&!interacted&&el('special-today').hidden){
+    const last=Math.max(previousVisit,data.lastActivity||0,...data.album.filter(x=>x.kind==='visit').map(x=>x.at));
+    greet(returnGreeting(last,Date.now(),data.album));
+  }
 }
 el('room-theme').onclick=()=>{
   const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';
@@ -544,7 +583,7 @@ el('room-theme').onclick=()=>{
 select('play');say(life.greeting());showMood();
 if(s.birthday)say('Selamat ulang tahun, Iqlima! Mimi pakai surai singa khusus buat kamu ♡');
 else if(s.leo)say('Rawr! Musim Leo, Mimi pakai surai singa biar kembaran sama kamu ♡');
-if(life.mood()==='kangen')setTimeout(()=>{react('reveal',1050,life.greeting())},400);
+if(!room&&life.mood()==='kangen'&&!s.birthday)setTimeout(()=>{if(!interacted)greet(life.greeting())},400);
 room?.start(refreshRoom);
 requestAnimationFrame(tick);
 if(location.search.includes('mimi-debug'))Object.assign(globalThis,{__life:life,__kitten:s,__garden:garden});

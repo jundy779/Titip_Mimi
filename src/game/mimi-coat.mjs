@@ -88,6 +88,13 @@ export function paintCoat(g, n, kind) {
         g.stroke();
       }
     }
+    if(!head && long){
+      // Serat halus berpasangan di sisi badan mengikuti arah pertumbuhan bulu.
+      g.lineWidth=.95;g.strokeStyle='#fff3ce45';
+      g.beginPath();g.moveTo(x-1,y+1);g.quadraticCurveTo(x+dx*.52-2,y+9,x+dx-1,y+14);g.stroke();
+      g.strokeStyle='#9d52241a';
+      g.beginPath();g.moveTo(x+2,y);g.quadraticCurveTo(x+dx*.52+2,y+8,x+dx+1,y+13);g.stroke();
+    }
     g.lineWidth=long?1.9:.85;
     g.strokeStyle=i%3?(long?'#fff4d628':'#fffbe822'):'#a6593214';
     g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+dx*.6,y+6,x+dx,y+(long?15:4)+rand()*7);g.stroke();

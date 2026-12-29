@@ -10,21 +10,24 @@ import 'server.dart';
 import 'teman.dart' show openLink;
 
 class Letter {
-  const Letter({required this.id, required this.body, required this.sticker, required this.at, required this.read, this.openAt, this.locked = false});
+  const Letter({required this.id, required this.body, required this.sticker, required this.at, required this.read, this.openAt, this.locked = false, this.surprise = false});
   factory Letter.fromJson(Map<String, dynamic> j) => Letter(
     id: '${j['id']}', body: '${j['body'] ?? ''}', sticker: '${j['sticker'] ?? '♡'}',
     at: DateTime.tryParse('${j['at']}')?.toLocal() ?? DateTime.now(), read: j['read'] == true,
     openAt: j['openAt'] == null ? null : DateTime.tryParse('${j['openAt']}')?.toLocal(),
-    locked: j['locked'] == true,
+    locked: j['locked'] == true, surprise: j['surprise'] == true,
   );
   final String id, body, sticker;
   final DateTime at;
   final bool read;
   /// Kapsul waktu: isinya baru dikirim server setelah [openAt].
   final DateTime? openAt;
-  final bool locked;
-  bool get capsule => openAt != null;
+  final bool locked, surprise;
+  bool get capsule => openAt != null && !surprise;
 }
+
+DateTime surpriseTime(DateTime day, TimeOfDay time) =>
+    DateTime.utc(day.year, day.month, day.day, time.hour, time.minute).subtract(const Duration(hours: 7));
 
 const _monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 String capsuleDate(DateTime d) => '${d.day} ${_monthNames[d.month - 1]} ${d.year}';
@@ -119,8 +122,8 @@ class Partner extends ChangeNotifier {
   Future<String> invite() async => '${(await sync.call('/v1/partner/invite', {}))['code']}';
   Future<void> accept(String code) async { await sync.call('/v1/partner/accept', {'code': code}); await refresh(); }
   Future<void> leave() async { await sync.call('/v1/partner/leave', {}); await refresh(); }
-  Future<void> send(String body, String sticker, {DateTime? openAt}) async {
-    await sync.call('/v1/partner/letters', {'body': body, 'sticker': sticker, if (openAt != null) 'openAt': openAt.toUtc().toIso8601String()});
+  Future<void> send(String body, String sticker, {DateTime? openAt, bool surprise = false}) async {
+    await sync.call(surprise ? '/v1/partner/letters/surprise' : '/v1/partner/letters', {'body': body, 'sticker': sticker, if (openAt != null) 'openAt': openAt.toUtc().toIso8601String()});
   }
   /// Kapsul yang masih terkunci tidak ikut ditandai dibaca.
   Future<void> markRead() async {
@@ -217,6 +220,7 @@ Future<void> showLetters(BuildContext context, Partner partner) async {
                     subtitle: l.locked
                         ? Text('Terkunci sampai ${capsuleDate(l.openAt!)} · ${capsuleLeft(l.openAt!, DateTime.now())}. Dikirim ${_when(sheet, l.at)}.')
                         : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            if (l.surprise) Text('Surat kejutan', style: Theme.of(sheet).textTheme.labelMedium),
                             if (l.capsule) Text('Kapsul waktu, dibuka ${capsuleDate(l.openAt!)}', style: Theme.of(sheet).textTheme.labelMedium),
                             SelectableText(l.body),
                           ]),
@@ -265,12 +269,24 @@ class _WriteLetterState extends State<_WriteLetter> {
   final text = TextEditingController();
   String sticker = stickers.first;
   bool sending = false, capsule = false;
-  DateTime? openDay;
+  DateTime? openDay, surpriseDay;
+  TimeOfDay surpriseHour = const TimeOfDay(hour: 19, minute: 0);
+  Future<void> chooseSurprise() async {
+    final now = DateTime.now().toUtc().add(const Duration(hours: 7));
+    final today = DateTime(now.year, now.month, now.day);
+    final day = await showDatePicker(context: context, helpText: 'Tanggal kejutan (WIB)',
+      initialDate: surpriseDay ?? today.add(const Duration(days: 1)), firstDate: today,
+      lastDate: DateTime(today.year + 5, today.month, today.day));
+    if (day == null || !mounted) return;
+    final hour = await showTimePicker(context: context, initialTime: surpriseHour, helpText: 'Jam kirim (WIB)');
+    if (hour == null || !mounted) return;
+    setState(() { surpriseDay = day; surpriseHour = hour; capsule = false; note = ''; });
+  }
   String note = '';
   @override
   void dispose() { text.dispose(); super.dispose(); }
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => SingleChildScrollView(
     padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
     child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Surat untuk ${widget.partner.firstName} ♡', style: Theme.of(context).textTheme.titleLarge),
@@ -292,6 +308,19 @@ class _WriteLetterState extends State<_WriteLetter> {
           ),
       ]),
       SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        secondary: const Icon(Icons.mail_outline),
+        title: const Text('Jadwalkan surat kejutan'),
+        subtitle: Text(surpriseDay == null ? 'Mimi merahasiakan surat sampai waktunya tiba.'
+            : '${capsuleDate(surpriseDay!)} · ${surpriseHour.format(context)} WIB'),
+        value: surpriseDay != null,
+        onChanged: sending ? null : (on) {
+          if (on) { chooseSurprise(); } else { setState(() { surpriseDay = null; note = ''; }); }
+        },
+      ),
+      if (surpriseDay != null)
+        TextButton(onPressed: sending ? null : chooseSurprise, child: const Text('Ubah jadwal kejutan')),
+      if (surpriseDay == null) SwitchListTile(
         contentPadding: EdgeInsets.zero,
         secondary: const Icon(Icons.lock_clock_outlined),
         title: const Text('Jadikan kapsul waktu'),
@@ -317,7 +346,7 @@ class _WriteLetterState extends State<_WriteLetter> {
             },
           ),
         ),
-      Text(capsule
+      if (surpriseDay == null) Text(capsule
           ? '${widget.partner.firstName} langsung tahu ada kapsul darimu, tapi isinya baru terbuka di tanggal itu.'
           : 'Surat masuk ke Ruang Iqlima pasanganmu, dan dikabari lewat Telegram kalau Telegram-nya tersambung.'),
       if (note.isNotEmpty) Text(note),
@@ -328,18 +357,24 @@ class _WriteLetterState extends State<_WriteLetter> {
             if (text.text.trim().isEmpty) return;
             setState(() { sending = true; note = ''; });
             try {
-              final lock = capsule && openDay != null ? capsuleOpenAt(openDay!) : null;
-              await widget.partner.send(text.text, sticker, openAt: lock);
+              final scheduled = surpriseDay != null;
+              final lock = scheduled ? surpriseTime(surpriseDay!, surpriseHour)
+                  : capsule && openDay != null ? capsuleOpenAt(openDay!) : null;
+              if (scheduled && lock!.isBefore(DateTime.now().add(const Duration(minutes: 1)))) {
+                setState(() { sending = false; note = 'Pilih waktu setidaknya 1 menit lagi, ya.'; });
+                return;
+              }
+              await widget.partner.send(text.text, sticker, openAt: lock, surprise: scheduled);
               if (!context.mounted) return;
               Navigator.pop(context);
-              _say(context, lock == null
+              _say(context, scheduled ? 'Kejutan sudah dijadwalkan ♡' : lock == null
                   ? 'Surat terkirim ke ${widget.partner.firstName} ♡'
                   : 'Kapsul terkunci sampai ${capsuleDate(lock)} ♡');
             } on ApiError catch (e) {
               if (mounted) setState(() { sending = false; note = e.message; });
             }
           },
-          child: Text(capsule ? 'Kunci dan kirim' : 'Kirim surat'),
+          child: Text(surpriseDay != null ? 'Jadwalkan kejutan' : capsule ? 'Kunci dan kirim' : 'Kirim surat'),
         ),
       ),
     ]),

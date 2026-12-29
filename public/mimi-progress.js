@@ -1,4 +1,4 @@
-import {collect,specialKinds} from './mimi-personal.js?v=2';
+import {collect,specialKinds} from './mimi-personal.js?v=3';
 import { arrive, applyBond, readLife, lifeKey } from './mimi-life.js';
 
 const read = (key, fallback) => {
@@ -88,11 +88,13 @@ export async function connectRoom() {
     !(legacy||read('mimi-care-v1',null)||read(lifeKey,null));
   const pending=()=>Object.keys(localStorage).filter(k=>k.startsWith(queue)||k.startsWith(extra))
     .map(k=>read(k,null)).filter(Boolean).sort((a,b)=>a.at-b.at);
-  let busy=false, changed=false, retry=false, apply, timer;
+  const entryId=crypto.randomUUID();
+  let busy=false, changed=false, retry=false, apply, timer, entering=true, previousVisit;
   let cache=read(checkpointKey,{cursor:0,state:blank()});
   function view(){
     const state=structuredClone(cache.state);
     for(const event of pending())advance(state,event);
+    state.lastActivity=state.life.lastSeen;
     state.life=arrive(state.life);
     return state;
   }
@@ -119,12 +121,13 @@ export async function connectRoom() {
         changed=false;
         const events=pending().slice(0,50);
         if(!mobile&&snapshot!==localStorage.getItem('mimi-spaces-v1'))return;
-        const res=await post(mobile?'mobile':'sync',{owner,key,events,since:cache.cursor,personal:1},
+        const res=await post(mobile?'mobile':'sync',{owner,key,events,since:cache.cursor,personal:1,entering,entryId:entering?entryId:undefined},
           mobile?null:localStorage.getItem('titip-mimi-session'));
         if(res.owner!==owner||!Array.isArray(res.events))throw Error('401');
         if(!mobile&&snapshot!==localStorage.getItem('mimi-spaces-v1'))return;
         if(!Number.isSafeInteger(res.cursor)||res.cursor<cache.cursor||(res.more&&res.cursor===cache.cursor))throw Error('cursor');
         personal=res.personal===1;
+        if(entering){previousVisit=res.previousVisit||0;entering=false;}
         const next=structuredClone(cache.state);
         if(personal)next.birthday=res.birthday;
         for(const event of res.events)advance(next,event);
@@ -136,7 +139,8 @@ export async function connectRoom() {
         if(!res.more)for(const event of events)ack(event);
         changed=changed||res.more||pending().length>0;
       }while(changed);
-      apply?.(view());
+      // pageshow bisa selesai sebelum renderer siap. Simpan sapaan untuk start().
+      if(apply){apply(view(),previousVisit);previousVisit=undefined;}
       message(personal?'Tersinkron ke akun · '+new Date().toLocaleTimeString('id-ID'):'Progres dasar tersinkron. Server perlu diperbarui untuk fitur personal.');
     }catch(error){
       message(error.message==='401'?'Sesi berakhir. Buka lagi dari akunmu.':'Belum sinkron. Mimi akan mencoba lagi.');
@@ -156,5 +160,5 @@ export async function connectRoom() {
   addEventListener('focus',sync);
   document.addEventListener('visibilitychange',sync);
   setInterval(()=>{if(!document.hidden)void sync();},20000);
-  return {record,view,sync,start(fn){apply=fn;fn(view());void sync();}};
+  return {record,view,sync,start(fn){apply=fn;fn(view(),previousVisit);previousVisit=undefined;void sync();}};
 }

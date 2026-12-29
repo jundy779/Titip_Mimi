@@ -23,6 +23,12 @@ export function capsuleLeft(iso, now = new Date()) {
 }
 // Tanggal dari input type=date dibuka pukul 07.00 waktu setempat.
 export function capsuleOpenAt(value) { const [y, m, d] = value.split('-').map(Number); return new Date(y, m - 1, d, 7).toISOString(); }
+export function surpriseTime(day,time) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+  const t=Date.parse(day+'T'+time+':00+07:00');
+  return Number.isFinite(t)&&wibDay(t)===day ? new Date(t).toISOString() : null;
+}
+const wibDay=t=>new Date(t+7*3600000).toISOString().slice(0,10);
 const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 function dialog(title, cls = '') {
@@ -101,7 +107,8 @@ export function createPartner({ sync, notify, addItems }) {
       const body = l.locked
         ? make('p', `Terkunci sampai ${capsuleDate(l.openAt)} · ${capsuleLeft(l.openAt)}. Isinya terbuka sendiri di tanggal itu.`, 'letter-body muted')
         : make('p', l.body, 'letter-body');
-      if (l.openAt && !l.locked) head.append(make('small', ' · kapsul waktu, dibuka ' + capsuleDate(l.openAt)));
+      if(l.surprise)head.append(make('small',' · Surat kejutan'));
+      else if (l.openAt && !l.locked) head.append(make('small', ' · kapsul waktu, dibuka ' + capsuleDate(l.openAt)));
       const hide = button('Sembunyikan', 'quiet');
       hide.onclick = async () => {
         if (l.server) { try { await sync.call(`/v1/partner/letters/${l.id}/hide`, {}); } catch { notify('Belum bisa disembunyikan. Coba lagi, ya.'); return; } }
@@ -152,7 +159,29 @@ export function createPartner({ sync, notify, addItems }) {
     const last = new Date(today); last.setFullYear(last.getFullYear() + 5); last.setDate(last.getDate() - 1);
     const day = make('input'); day.type = 'date'; day.min = isoDay(soon); day.max = isoDay(last); day.value = isoDay(later);
     const dayLabel = make('label', 'Boleh dibuka tanggal'); dayLabel.append(day); dayLabel.hidden = true;
+    const surpriseBox=make('label','','quiet-off'), surprise=make('input');
+    surprise.type='checkbox';
+    surpriseBox.append(surprise,document.createTextNode(' Jadwalkan surat kejutan'));
+    const surpriseDay=make('input'),hour=make('input');
+    surpriseDay.type='date';surpriseDay.min=wibDay(Date.now());surpriseDay.max=day.max;
+    surpriseDay.value=wibDay(Date.now()+86400000);
+    hour.type='time';hour.value='19:00';
+    const dates=make('label','Tanggal kejutan'),times=make('label','Jam kirim (WIB)');
+    dates.append(surpriseDay);times.append(hour);
+    dates.hidden=times.hidden=true;
+    surprise.onchange=()=>{
+      if(surprise.checked)lock.checked=false;
+      lock.onchange();
+    };
     lock.onchange = () => {
+      if(lock.checked)surprise.checked=false;
+      dates.hidden=times.hidden=!surprise.checked;
+      dayLabel.hidden=true;
+      if(surprise.checked){
+        send.textContent='Jadwalkan kejutan';
+        hint.textContent='Mimi merahasiakan surat sampai waktunya tiba. Pilih setidaknya 1 menit dari sekarang.';
+        return;
+      }
       dayLabel.hidden = !lock.checked;
       send.textContent = lock.checked ? 'Kunci dan kirim' : 'Kirim surat';
       hint.textContent = lock.checked ? `${partnerName()} langsung tahu ada kapsul darimu, tapi isinya baru terbuka tanggal itu pukul 07.00.` : hintText;
@@ -175,15 +204,23 @@ export function createPartner({ sync, notify, addItems }) {
       }
     }
     send.onclick = async () => {
-      if (!paired()) return viaLink(true);
+      if (!paired()) {
+        if (lock.checked||surprise.checked) {out.textContent='Sambungkan kembali akun pasanganmu dulu.';return;}
+        return viaLink(true);
+      }
       if (!area.value.trim()) { area.focus(); return; }
-      send.disabled = true;
       if (lock.checked && (!day.value || day.value < day.min || day.value > day.max)) { out.textContent = 'Pilih tanggal buka antara besok dan 5 tahun lagi, ya.'; day.focus(); return; }
-      const openAt = lock.checked ? capsuleOpenAt(day.value) : undefined;
+      const scheduled=surprise.checked;
+      const openAt = scheduled ? surpriseTime(surpriseDay.value,hour.value) : lock.checked ? capsuleOpenAt(day.value) : undefined;
+      if(scheduled && (!openAt||Date.parse(openAt)<Date.now()+60000||surpriseDay.value>surpriseDay.max)){
+        out.textContent='Pilih waktu WIB setidaknya 1 menit lagi, maksimal 5 tahun.';return;
+      }
+      send.disabled=true;
+      const confirmation=surpriseDay.value.split('-').reverse().join('/')+' pukul '+hour.value+' WIB';
       try {
-        await sync.call('/v1/partner/letters', { body: area.value, sticker, ...(openAt ? { openAt } : {}) });
+        await sync.call(scheduled?'/v1/partner/letters/surprise':'/v1/partner/letters', { body: area.value, sticker, ...(openAt ? { openAt } : {}) });
         box.close();
-        notify(openAt ? `Kapsul terkunci sampai ${capsuleDate(openAt)} ♡` : `Surat terkirim ke ${partnerName()} ♡`);
+        notify(scheduled ? `Kejutan dijadwalkan untuk ${confirmation} ♡` : openAt ? `Kapsul terkunci sampai ${capsuleDate(openAt)} ♡` : `Surat terkirim ke ${partnerName()} ♡`);
         void refresh();
       }
       catch (e) { out.textContent = e.message || 'Suratnya belum terkirim. Coba lagi, ya.'; send.disabled = false; }
@@ -193,7 +230,7 @@ export function createPartner({ sync, notify, addItems }) {
     const actions = make('div', '', 'row');
     actions.append(cancel, copy, send);
     box.append(label, counter, pick);
-    if (!paired()) box.append(fromLabel); else box.append(lockBox, dayLabel);
+    if (!paired()) box.append(fromLabel); else box.append(surpriseBox,dates,times,lockBox,dayLabel);
     box.append(hint, out, actions);
     box.showModal();
     area.focus();
