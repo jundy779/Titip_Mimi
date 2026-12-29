@@ -1,7 +1,7 @@
 // Backup harian otomatis: salinan terverifikasi di disk server, beberapa salinan terakhir disimpan,
 // dan satu salinan terenkripsi dikirim ke Telegram supaya tetap ada walau VPS rusak.
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
-import { readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { backup } from './backup';
@@ -148,17 +148,22 @@ if (require.main === module) {
   const [input, output] = process.argv.slice(2);
   if (!input || !output) { console.error('Pakai: npm run restore -- <file.mimibak> <hasil.sqlite>'); process.exit(2); }
   let plain: Buffer;
+  let scratch: string;
   try {
     const raw = readFileSync(input);
     plain = raw.subarray(0, 8).equals(MAGIC) ? decryptBackup(raw, process.env.BACKUP_PASSPHRASE || '') : raw;
-    writeFileSync(output, plain, { flag: 'wx' });
+    writeFileSync(output, plain, { flag: 'wx', mode: 0o600 });
+    // Jangan memakai atau menghapus folder .cek milik pengguna.
+    scratch = mkdtempSync(output + '.cek-');
   } catch (e) {
     console.error(e instanceof Error ? e.message : e);
     process.exit(1);
   }
-  backup(output, join(output + '.cek')).then(r => {
-    rmSync(output + '.cek', { recursive: true, force: true });
+  backup(output, scratch).then(r => {
     console.log(JSON.stringify({ restored: output, ok: r.ok, integrity: r.integrity, counts: r.original }));
-    process.exit(r.ok ? 0 : 1);
-  }).catch(e => { console.error(e instanceof Error ? e.message : e); process.exit(1); });
+    process.exitCode = r.ok ? 0 : 1;
+  }).catch(e => {
+    console.error(e instanceof Error ? e.message : e);
+    process.exitCode = 1;
+  }).finally(() => rmSync(scratch, { recursive: true, force: true }));
 }

@@ -38,7 +38,9 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
       if (!mounted || !active()) return;
       info = data;
       if (action == 'read' || (action == 'restore' && data['missing'] == 0) ||
-          (action == 'remove' && data['id'] == null)) return;
+          (action == 'remove' && data['id'] == null)) {
+        return;
+      }
       final label = action == 'restore' ? 'Pulihkan' : action == 'remove' ? 'Hapus cadangan'
           : data['id'] == null ? 'Buat cadangan' : 'Ganti cadangan';
       final detail = action == 'restore'

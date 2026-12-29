@@ -1,4 +1,5 @@
 import { dirname, join } from 'node:path';
+import { beforeMigration } from './pre-migration';
 import { BackupJob } from './backup-job';
 import { loadConfig } from './config';
 import { openDatabase } from './db';
@@ -12,6 +13,8 @@ import { TelegramService } from './telegram/service';
 
 async function main() {
   const config = loadConfig();
+  const saved = await beforeMigration(config.databasePath);
+  if (saved) console.log(JSON.stringify({ preMigration: true, from: saved.from, to: saved.to, verified: true }));
   const db = openDatabase(config.databasePath);
   if (!config.googleClientIds.length) console.warn('GOOGLE_CLIENT_ID belum diatur: login Google dimatikan.');
   if (!config.allowedEmails.length) console.warn('ALLOWED_EMAILS kosong: semua akun Google terverifikasi bisa mendaftar.');

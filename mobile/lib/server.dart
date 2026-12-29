@@ -140,6 +140,7 @@ class MimiSync extends ChangeNotifier {
   Future<void> Function(List<Entry>) _writeQuiet = (_) async {};
   Timer? _timer, _debounce;
   Future<void>? _running;
+  String? _runningToken;
   bool _again = false;
 
   bool get signedIn => user != null && _token.isNotEmpty;
@@ -382,10 +383,18 @@ class MimiSync extends ChangeNotifier {
 
   Future<void> sync() {
     if (!ready) return Future.value();
-    if (_running != null) { _again = true; return _running!; }
+    if (_running != null && _runningToken == _token) { _again = true; return _running!; }
+    final token = _token;
+    _runningToken = token;
     final run = _syncLoop();
     _running = run;
-    return run.whenComplete(() => _running = null);
+    return run.whenComplete(() {
+      if (!identical(_running, run)) return;
+      _running = null;
+      _runningToken = null;
+      // Perubahan yang masuk ketika jurnal sedang dikirim tetap mendapat giliran.
+      if (_again && ready && token == _token && status.isEmpty) schedule();
+    });
   }
 
   // Kalender tersambung: selama aplikasi terbuka, minta server mengecek yang sudah lebih dari 2 menit,
@@ -403,11 +412,22 @@ class MimiSync extends ChangeNotifier {
   }
 
   Future<void> _syncLoop() async {
+    final token = _token;
+    final endpoint = server;
+    bool active() => ready && token == _token && endpoint == server;
+    // Abaikan respons yang tiba setelah keluar atau berpindah akun.
+    Future<Map<String, dynamic>> scoped(String path, [Map<String, dynamic>? body]) async {
+      if (!active()) throw ApiError(409, 'Sesi berubah.');
+      final result = await _call(path, body);
+      if (!active()) throw ApiError(409, 'Sesi berubah.');
+      return result;
+    }
     syncChecked = false;
     status = 'Menyinkronkan…';
     notifyListeners();
     try {
       await _pokeCalendars();
+      if (!active()) return;
       final rejected = <String>{};
       do {
         _again = false;
@@ -417,7 +437,7 @@ class MimiSync extends ChangeNotifier {
         ].where((c) => !rejected.contains(c['clientId'])).take(500).toList();
         final sentAt = {for (final c in changes) c['clientId'] as String: c['updatedAt']};
         final sentTombs = changes.where((c) => c['deleted'] == true).toSet();
-        final res = await _call('/v1/sync', {'changes': changes, 'since': cursor});
+        final res = await scoped('/v1/sync', {'changes': changes, 'since': cursor});
         final results = (res['results'] as List).whereType<Map>();
         rejected.addAll(results.where((r) => r['status'] == 'invalid').map((r) => r['clientId'] as String));
         final done = results.where((r) => r['status'] != 'invalid').map((r) => r['clientId'] as String).toSet();
@@ -427,20 +447,25 @@ class MimiSync extends ChangeNotifier {
         tombstones.removeWhere((t) => sentTombs.contains(t) && done.contains(t['clientId']));
         final merged = mergeRemote(_read(), (res['items'] as List).whereType<Map>().where((r) => !rejected.contains(r['clientId'])).map((i) => Map<String, dynamic>.from(i)).toList(), dirty);
         if (merged.changed) await _writeQuiet(merged.entries);
+        if (!active()) return;
         final previousCursor = cursor;
         cursor = (res['cursor'] as num).toInt();
         await _persist();
+        if (!active()) return;
         final pending = dirty.any((id) => !rejected.contains(id)) ||
             tombstones.any((t) => !rejected.contains(t['clientId']));
         if ((res['more'] == true && cursor > previousCursor) ||
-            (pending && changes.length == 500 && results.isNotEmpty)) _again = true;
+            (pending && changes.length == 500 && results.isNotEmpty)) {
+          _again = true;
+        }
       } while (_again);
       var journalPending = false;
       var profilePending = false;
       // Catatan harian (dinding bangga, lega, cek keluar, To-Do harian) ikut sinkron dengan web.
       try {
-        final changed = await syncJournal(_call, prefs, '${user?['id'] ?? ''}',
+        final changed = await syncJournal(scoped, prefs, '${user?['id'] ?? ''}',
             onProfilePending: () { profilePending = true; });
+        if (!active()) return;
         if (changed.isNotEmpty) journalRevision.value++;
         if (changed.contains('mimi-care-settings-v1') && (prefs.getBool(reminderPreference) ?? false)) {
           unawaited(syncDeviceReminders(prefs, _read()));
@@ -454,22 +479,25 @@ class MimiSync extends ChangeNotifier {
       }
       // Saluran pengingat dipilih di web atau HP: HP berhenti/mulai lagi menitipkan alarm agenda dan tagihan.
       try {
-        if (await storeReminderVia(prefs, await _call('/v1/push')) && (prefs.getBool(reminderPreference) ?? false)) {
+        if (await storeReminderVia(prefs, await scoped('/v1/push')) && (prefs.getBool(reminderPreference) ?? false)) {
           unawaited(syncDeviceReminders(prefs, _read()));
         }
       } on ApiError catch (e) {
         if (e.status == 401) rethrow;
       }
-      if (ready && rejected.isEmpty && !profilePending && !journalPending && pendingItems == 0) {
+      if (!active()) return;
+      if (!_again && rejected.isEmpty && !profilePending && !journalPending && pendingItems == 0) {
         lastSync = DateTime.now().millisecondsSinceEpoch;
         await _persist();
-        syncChecked = true;
+        if (!active()) return;
+        syncChecked = !_again;
       }
       status = rejected.isNotEmpty
           ? '${rejected.length} perubahan belum diterima. Periksa isi titipan.'
           : journalPending ? 'Titipan tersinkron. Profil dan jurnal akan dicoba lagi.'
           : profilePending ? 'Profil tersimpan di HP. Sinkron otomatis setelah server diperbarui.' : '';
     } on ApiError catch (e) {
+      if (!active()) return;
       if (e.status == 401) {
         await _signedOut('Sesi berakhir. Sambungkan lagi dari Profil, ya.');
         return;

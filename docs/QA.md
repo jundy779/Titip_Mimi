@@ -1,5 +1,12 @@
 # Skenario penerimaan
 
+## 29 Desember 2026 | Sebelum migrasi dan uji pemulihan
+
+- Kandidat b726a95 lulus CI #193, 153 tes web dan 122 tes server, sinkronisasi Chromium dan Flutter, Android dan build iOS tanpa tanda tangan. Angka ini mendahului pengaman startup dan pengujian berikut.
+- RESTORE-2. Pada Linux, Node 24 dan SQLite sementara, 46 tes server terpilih lulus. Database v14 dengan WAL aktif disalin sebelum migrasi. Uji mencakup pemulihan berkas terenkripsi dengan perintah restore ke lokasi berbeda, pemeriksaan titipan, ulang tahun, memori, perlindungan berkas tujuan dan direktori lama, serta pembukaan kedua tanpa salinan baru. Versi lebih baru dan relasi rusak menghentikan proses sebelum migrasi.
+- Pada Pterodactyl, salinan sebelum migrasi berada di data/sebelum-v15-*/ dengan izin file 0600. Salinan ini berada di disk server, di luar rotasi harian. Jaga tetap privat dan hapus secara manual setelah penerapan dan pemulihan terverifikasi sesuai kebijakan penyimpanan. Tetap verifikasi cadangan terpisah di luar server. Jika verifikasi gagal, pertahankan DB asli dan periksa log sebelum mencoba lagi.
+- SYNC-3. CI menguji respons lama sesudah logout dan siklus hapus serta pulihkan di Flutter dilanjutkan verifikasi di web. Setelah penerapan, cocokkan revision dengan commit yang digunakan. Uji perangkat dan tinjauan independen tetap terpisah.
+
 ## 29 Desember 2026 | Kandidat uji pemulihan dan Kamar Mimi
 
 - SYNC-2. Dengan dua akun fiktif, simpan agenda di Chromium saat offline, sambungkan lagi, edit lewat klien kedua, buat cadangan dari Profil, hapus lalu pulihkan. Koleksi kembali berisi satu agenda, akun lain tetap kosong. Lulus di Linux, Chromium 390 × 844, Node 24, SQLite sementara dan klien HTTP. CI menjalankan ulang dengan Flutter. Profil di browser dengan API lama menunggu dukungan server.
