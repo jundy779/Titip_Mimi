@@ -70,8 +70,16 @@ export class RoomController {
       if (body.personal!==1) return {...batch,events:all.filter(e=>!personalKinds.has(e.kind))};
       const profile = this.db.prepare("SELECT data FROM journal WHERE owner_id=? AND key='mimi-birthday-v1'")
         .get(owner) as {data:string}|undefined;
-      return {...batch,events:all,personal:1,birthday:profile ? JSON.parse(profile.data).md : null};
+      // Hanya waktu terakhir per akun. Sinkron berkala tidak dianggap kunjungan baru.
+      let arrival = {};
+      if (body.entering === true) {
+        const previous=this.db.prepare('SELECT visited_at FROM room_last_visit WHERE owner_id=?').get(owner) as {visited_at:number}|undefined;
+        const now=Date.now();
+        this.db.prepare('INSERT INTO room_last_visit(owner_id,visited_at) VALUES (?,?) ON CONFLICT(owner_id) DO UPDATE SET visited_at=excluded.visited_at').run(owner,now);
+        arrival={previousVisit:previous?.visited_at??0};
+      }
+      return {...batch,...arrival,events:all,personal:1,birthday:profile ? JSON.parse(profile.data).md : null};
     })();
   }
 }
-interface Batch { personal?:number; owner:string; since:number; events:{id:string;kind:string;at:number;seed?:unknown}[] }
+interface Batch { entering?:boolean; personal?:number; owner:string; since:number; events:{id:string;kind:string;at:number;seed?:unknown}[] }

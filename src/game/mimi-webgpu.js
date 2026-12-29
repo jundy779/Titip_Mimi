@@ -24,10 +24,11 @@ export async function nativeScene(canvas,fail) {
     {binding:1,visibility:fragment,sampler:{}}
   ]});
   const layout=gpu.createPipelineLayout({bindGroupLayouts:[frameLayout,materialLayout]});
-  const pipelines=new Map(), samples=4;
+  const pipelines=new Map();
+  let samples=4;
   function pipeline(cullMode,transparent,add,lines,paint) {
     const key=(cullMode==='none'?0:cullMode==='front'?1:2) |
-      (transparent?4:0) | (add?8:0) | (lines?16:0) | (paint<<5);
+      (transparent?4:0) | (add?8:0) | (lines?16:0) | (paint<<5) | (samples===1?1<<24:0);
     if(pipelines.has(key))return pipelines.get(key);
     const blend=transparent?{
       color:{srcFactor:'src-alpha',dstFactor:add?'one':'one-minus-src-alpha'},
@@ -200,8 +201,9 @@ export async function nativeScene(canvas,fail) {
     if(joint)gpu.queue.writeBuffer(bones,0,palette,0,joint*16);
     const encoder=gpu.createCommandEncoder();
     const pass=encoder.beginRenderPass({
-      colorAttachments:[{view:color.createView(),resolveTarget:context.getCurrentTexture().createView(),
-        clearValue:[.94,.82,.74,1],loadOp:'clear',storeOp:'discard'}],
+      colorAttachments:[{view:color ? color.createView() : context.getCurrentTexture().createView(),
+        resolveTarget:color ? context.getCurrentTexture().createView() : undefined,
+        clearValue:[.94,.82,.74,1],loadOp:'clear',storeOp:color?'discard':'store'}],
       depthStencilAttachment:{view:depth.createView(),depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'discard'}
     });
     pass.setBindGroup(0,sceneGroup);
@@ -232,14 +234,16 @@ export async function nativeScene(canvas,fail) {
   return {
     render,dispose,
     setPixelRatio(r){ratio=r;},
-    setSize(w,h){
+    setSize(w,h,light=false){
+      samples=light?1:4;
+      canvas.dataset.samples=String(samples);
       const limit=gpu.limits.maxTextureDimension2D;
       canvas.width=Math.min(limit,Math.max(1,Math.round(w*ratio)));
       canvas.height=Math.min(limit,Math.max(1,Math.round(h*ratio)));
       const size=[canvas.width,canvas.height];
       const create=format=>gpu.createTexture({size,sampleCount:samples,format,usage:GPUTextureUsage.RENDER_ATTACHMENT});
       color?.destroy();depth?.destroy();
-      color=create(format);depth=create('depth24plus');
+      color=light?null:create(format);depth=create('depth24plus');
     }
   };
 }

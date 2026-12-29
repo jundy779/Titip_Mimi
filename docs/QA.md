@@ -1,5 +1,14 @@
 # Skenario penerimaan
 
+## 29 Desember 2026 | Jelajah, sambutan dan surat kejutan
+
+- ROOM-3. Di Chromium Linux dengan SwiftShader, tes Kamar Mimi lulus di WebGPU dan WebGL. Tes browser companion memeriksa empat suasana WIB dengan zona perangkat UTC, jalan sendiri, penghentian jalan, mode hemat daya dan lebar 320 hingga 1280 piksel. Tes gerakan meliputi enam lokasi. Periksa juga saat preferensi kurangi gerakan aktif.
+- Rata-rata delapan pengukuran WebGPU simulasi pada 390 × 844 naik dari 14,45 FPS di a4c84ac ke 27,08 FPS saat pengembangan. Ulangi dengan tests/browser/mimi-rooms.mjs pada HP yang sama. Saat hemat daya atau resolusi adaptif di bawah 1, WebGPU menurunkan sampel per piksel dari empat ke satu. Periksa tepi bulu dan kumis. Suhu dan konsumsi baterai belum diukur di perangkat fisik.
+- PERSONAL-2. Tiga hari berbeda pada periode waktu yang sama dalam 28 hari memunculkan ajakan. Coba filter kegiatan, tanggal WIB, favorit, kunjungi lagi, lalu buka perangkat kedua. Tes server memeriksa kunjungan web dan aplikasi per akun. Hanya waktu kunjungan terakhir yang ditambahkan, tanpa GPS. Sambutan otomatis setelah jeda 24 dan 72 jam, atau tekan Aku pulang. Sambutan saat masuk membutuhkan respons sinkronisasi.
+- SURPRISE-1. Di dua akun lokal fiktif yang berpasangan, surat pukul 17.30 WIB disimpan sebagai 10.30 UTC dan tersembunyi sebelum waktunya. Formulir diperiksa pada lebar 320 dan 390 piksel. Tes server memeriksa waktu buka, jumlah belum dibaca dan pemberitahuan tanpa isi surat. Periksa jadwal di HP dan web saat online, termasuk saat berganti tanggal WIB. Setelah jatuh tempo muat kembali kotak masuk. Pemberitahuan mengikuti koneksi dan jam tenang. Tidak ada surat nyata yang dikirim.
+- Bukti lokal Linux dengan Node 24 dan SQLite sementara. Build web, 29 tes web dan 48 tes server pada salinan lokal terpilih lulus. Sesudah build web dan kompilasi server, jalankan node tests/browser/companion.mjs dan node tests/browser/surprise.mjs. Untuk simulasi GPU gunakan MIMI_SWIFTSHADER=1. Pengujian browser ini terpisah dari CI.
+- Sebelum rilis, minta tinjauan Claude atas API dan migrasi, pemeriksaan menyeluruh Cursor, serta uji HP fisik. Pastikan cadangan privat tersedia sebelum migrasi v16. Periksa salinan data/sebelum-v16-*/ dan uji pemulihan ke lokasi terpisah. Perbarui server sebelum memakai fitur surat kejutan di aplikasi. Jangan menjalankan server lama pada database v16 karena aturan penyembunyian surat memerlukan API baru.
+
 ## 29 Desember 2026 | Sebelum migrasi dan uji pemulihan
 
 - Kandidat b726a95 lulus CI #193, 153 tes web dan 122 tes server, sinkronisasi Chromium dan Flutter, Android dan build iOS tanpa tanda tangan. Angka ini mendahului pengaman startup dan pengujian berikut.

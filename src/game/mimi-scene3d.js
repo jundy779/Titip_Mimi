@@ -906,13 +906,14 @@ export async function makeScene(canvas) {
   canvas.addEventListener('pointerleave', () => { pointer.x = pointer.y = 0; });
   function resize(saver) {
     const ratio = Math.min(devicePixelRatio || 1, quality, saver ? 1 : Infinity);
-    canvas.dataset.pixelRatio=String(ratio);
+    const light=gpu && (saver || quality<1);
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    const key = [w, h, ratio].join();
+    const key = [w, h, ratio, light].join();
     if (key === lastSize || !w || !h) return;
     lastSize = key;
+    canvas.dataset.pixelRatio=String(ratio);
     renderer.setPixelRatio(ratio);
-    renderer.setSize(w, h, false);
+    renderer.setSize(w, h, !!light);
     if(!gpu) {
       composer.setPixelRatio(ratio);
       composer.setSize(w, h);
@@ -967,25 +968,33 @@ export async function makeScene(canvas) {
     reading:new THREE.Color(0xffe4b9), bedroom:new THREE.Color(0xffd8d4),
     kitchen:new THREE.Color(0xffedca), bath:new THREE.Color(0xd3f9ff)
   };
-  const blossom=new THREE.Color(0xffd2e4);
+  const blossom=new THREE.Color(0xffd2e4),evening=new THREE.Color(0xffab7a);
+  const tintWindow=new THREE.Color(0xffdb9d);
   function daylight(room) {
     const minute = Math.floor(Date.now() / 60000);
     if (minute === lightMinute && room===lightRoom) return;
     lightRoom=room;
     lightMinute = minute;
-    const now = new Date();
-    const distance = Math.abs(now.getHours() + now.getMinutes() / 60 - 12);
-    const night = THREE.MathUtils.smoothstep(distance, 6, 8);
+    // Waktu Jakarta sama di HP dan web. Matahari bergerak perlahan sepanjang hari.
+    const hour = ((minute+7*60)%1440)/60;
+    const period = hour<5 || hour>=19 ? 'Malam' : hour<11 ? 'Pagi' : hour<15 ? 'Siang' : 'Sore';
+    canvas.dataset.period=period;
+    const label=document.getElementById('sky-time');
+    if(label)label.textContent=period;
+    const night=1-THREE.MathUtils.smoothstep(hour,4.75,6.5)+THREE.MathUtils.smoothstep(hour,17.5,19.25);
+    const warm=(1-THREE.MathUtils.smoothstep(hour,6,10)+THREE.MathUtils.smoothstep(hour,14.75,17.8))*(1-night);
+    const turn=THREE.MathUtils.smoothstep(hour,6,18);
+    sun.position.set(-3.6+7.2*turn,6.7-2.1*warm,4.5);
+    const distance = Math.abs(hour-12);
     lightWarmth=1-night;
     sunset.material.color.setHex(night>.5 ? 0x7778aa : 0xbd828b);
     tintTerrace(THREE.MathUtils.smoothstep(distance, 4, 6) * (1 - night), night);
-    sun.color.copy(noon).lerp(dawn, THREE.MathUtils.smoothstep(distance, 3, 6))
-      .lerp(moon, THREE.MathUtils.smoothstep(distance, 6, 8));
-    sun.intensity = 2.05 - .65 * THREE.MathUtils.smoothstep(distance, 5, 8);
+    sun.color.copy(noon).lerp(hour<12?dawn:evening,warm).lerp(moon,night);
+    sun.intensity = 2.05 - .77*night - .23*warm;
     if(bounce[room]){
       sun.color.lerp(bounce[room],.3+.41*night);
       sun.intensity+=(room==='bedroom'?.14:.33)*night;
-      if(windowLight)windowLight.material.color.copy(noon).lerp(moon,night);
+      if(windowLight)windowLight.material.color.copy(noon).lerp(tintWindow,warm).lerp(moon,night);
     }else if(room==='sakura'){
       sun.color.lerp(blossom,.19*(1-night));
     }
@@ -1066,12 +1075,16 @@ export async function makeScene(canvas) {
     const pose = expression.frame(t, dt, s, still, sleepW);
     const inertia=still?0:m.bank-m.trail+.65*m.pitch+.36*m.flex+.26*m.absorb+.48*m.brake;
     const fan=whiskDrift(inertia,24,dt), ribbon=bowDrift(inertia,11,dt), pinna=earDrift(inertia,16,dt);
+    // Leher, telinga dan kumis menyusul arah kepala dengan jeda berbeda.
+    const listen=still?0:Math.max(0,1-((t+1.25)%8.1)/.48);
+    const twitch=Math.sin(listen*Math.PI*2)*listen*(1-sleepW*.55);
+    const noseBreath=still?0:Math.sin(3.1*t)*.028+Math.sin(t*17)*m.sniff*.095;
     const touch=s.contact;
     const lean=cheekTouch(!still && (touch?.zone==='ear'||touch?.zone==='cheek')?touch.side:0,15,dt);
     for (const {side, whiskers} of cheekFans) {
       const brush = Math.min(1, Math.max(0, side * (pose.rub+.42*lean)));
       whiskers.rotation.y = fan*.18+side * (brush * .42 - pose.hunt * .25);
-      whiskers.rotation.z = -.11*fan+side * (pose.liftChin * .16 - brush * .2);
+      whiskers.rotation.z = -.11*fan+side * (noseBreath+pose.liftChin * .16 - brush * .2);
     }
     const {flat,stand,down,loaf,side:lying,roll,leap,curl,stalk,sniff,scratch,gait} = m;
     const step = Math.sin(m.phase*2*Math.PI)*gait;
@@ -1219,8 +1232,8 @@ export async function makeScene(canvas) {
     mane.visible = Boolean(s.leo);
     if (mane.visible) mane.rotation.z = Math.sin(t * 1.3) * .04;
     const spread = .19*rinse+.124*Math.abs(rub)+.322 + pose.pet * .22 + sleepW * .25 - askW * .08;
-    ears[0].rotation.y = pose.swivelL;
-    ears[1].rotation.y = pose.swivelR;
+    ears[0].rotation.y = pose.swivelL+.22*twitch-.12*lean;
+    ears[1].rotation.y = pose.swivelR-.09*twitch-.12*lean;
     ears[0].rotation.z = spread + Math.max(0, -pose.fold) * .38 + pose.left - pose.hx * .08;
     ears[1].rotation.z = -spread - Math.max(0, pose.fold) * .38 - pose.right - pose.hx * .08;
     ears[0].rotation.x = ears[1].rotation.x = -.25*pose.hunt+.29*rinse-.18*bodyShake;
@@ -1230,7 +1243,7 @@ export async function makeScene(canvas) {
     ears[1].rotation.x+=.12*pinna-.067*(m.bank-m.trail)+.036*step;
 
 
-    const blink = (1-.31*soak-.45*splash)*(1-.95*rinse-.5*Math.abs(rub)-.22*chew)*(1 - Math.min(1, pose.boop * 1.8)) * pose.lid * (1 - Math.min(1, Math.max(sleepW * 1.4, stretchW * 2, yawnW * 2, pose.pet * 1.3)));
+    const blink = (1-(still?0:.12*Math.max(0,twitch)))*(1-.31*soak-.45*splash)*(1-.95*rinse-.5*Math.abs(rub)-.22*chew)*(1 - Math.min(1, pose.boop * 1.8)) * pose.lid * (1 - Math.min(1, Math.max(sleepW * 1.4, stretchW * 2, yawnW * 2, pose.pet * 1.3)));
     const happy = sleepW < .5 && Boolean(pose.pet > .6 || (s.cover || 0) > .5 || s.gesture === 'highfive' || s.motion === 'hug' || groomW > .5);
     const mouth = care.lick ? 'tongue' : yawnW > .25 ? 'yawn' : groomW > .5 ? 'tongue'
       : ((s.biting && chew>.32) || (s.mode === 'chat' && t < s.talkUntil && Math.sin(t * 16) > -.25) || s.gesture === 'reveal' || s.motion === 'pounce' || (askW > .5 && Math.sin(t * 3) > .3)) ? 'open' : 'smile';
@@ -1238,7 +1251,7 @@ export async function makeScene(canvas) {
     const targetJaw = s.biting ? .72*chew : mouth === 'yawn' ? 1 : mouth === 'open' ? .45 : 0;
     jawOpen += (targetJaw-jawOpen)*(1-Math.exp(-19*dt));
     skull.morphTargetInfluences[0]=face.morphTargetInfluences[0]=skull.children[0].morphTargetInfluences[0]=jawOpen;
-    shine=Math.sin(head.rotation.y+m.yaw)*.74+pose.gx*.26;
+    shine=Math.sin(head.rotation.y+m.yaw)*.68+pose.gx*.23+lightWarmth*.09;
     alert+=((Math.max(pose.hunt,pose.boop,askW,leap))-alert)*(1-Math.exp(-15*dt));
     squint+=((Math.max(sniff,groomW,pose.press,pose.liftChin))-squint)*(1-Math.exp(-11*dt));
     drawFace(blink, pose.gx, pose.gy, happy, mouth, lean);

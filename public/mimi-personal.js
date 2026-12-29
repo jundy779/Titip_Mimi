@@ -41,7 +41,7 @@ export function stamp(t){
   return {date:p.year+'-'+p.month+'-'+p.day,period:hour<5?'dini hari':hour<11?'pagi':hour<15?'siang':hour<18?'sore':'malam'};
 }
 const dayMs=86400000;
-export function routine(rows,now){
+function pattern(rows,now){
   const today=stamp(now),cut=stamp(now-27*dayMs).date;
   const bins=new Map();
   for(const x of rows){
@@ -54,8 +54,38 @@ export function routine(rows,now){
   }
   const top=[...bins.values()].filter(v=>v.days.size>=3).sort((a,b)=>
     Number(b.period===today.period)-Number(a.period===today.period)||b.days.size-a.days.size)[0];
+  return top;
+}
+export function routine(rows,now){
+  const top=pattern(rows,now);
   if(!top)return '';
   return labels[top.kind]+' · '+top.days.size+' hari di waktu '+top.period+' dalam 28 hari terakhir.';
+}
+const suggestions={
+  pet:['Elus Mimi','pet','Biasanya jam segini kamu suka elus pipi Mimi.'],
+  chat:['Ngobrol','chat','Jam segini biasanya kita ngobrol. Ada cerita apa?'],
+  feed:['Ke dapur','feed','Biasanya kita mampir ke dapur jam segini.'],
+  wash:['Mandi','wash','Biasanya kita main busa jam segini.'],
+  play:['Main benang','play','Benangnya sudah Mimi siapkan. Main lagi, yuk?'],
+  highfive:['Tos Mimi','five','Waktunya tos seperti biasa?'],
+  peek:['Cilukba','peek','Mau main cilukba seperti biasanya?']
+};
+export function suggestion(rows,now){
+  const best=pattern(rows.filter(x=>Object.hasOwn(suggestions,x.kind)),now);
+  if(!best||best.period!==stamp(now).period)return null;
+  if(rows.some(x=>x.kind===best.kind&&x.at<=now&&now-x.at<3600000))return null;
+  return suggestions[best.kind];
+}
+export function returnGreeting(last,now,rows=[],home=false){
+  const hours=last>0?(now-last)/3600000:0;
+  if(!home&&hours>=72)return 'Iqlima! Mimi kangen. Sini, pipi Mimi sudah siap dielus ♡';
+  if(!home&&hours>=24)return 'Senang ketemu lagi, Iqlima! Tos kecil dulu, yuk.';
+  const done=rows.some(x=>x.kind==='done'&&x.at<=now&&now-x.at<3*3600000);
+  if((home||hours>=2)&&done)return 'Selamat datang, Iqlima. Tadi ada yang kamu selesaikan. Mimi ikut bangga ♡';
+  if(!home)return '';
+  return ['malam','dini hari'].includes(stamp(now).period)?
+    'Selamat pulang, Iqlima. Taruh tas dulu, ya. Mimi temani sampai ngantuk.':
+    'Selamat pulang, Iqlima! Minum dulu, yuk. Mimi geser sedikit buat kamu ♡';
 }
 export function due(x,today) {
   if(!x.annual)return x.date===today;
@@ -77,10 +107,14 @@ export function sharedMood(rows,now){
   return '';
 }
 
-export function mountPersonal(room,notify){
+export function mountPersonal(room,notify,revisit){
   const el=id=>document.getElementById(id);
   const make=(type,text)=>{const n=document.createElement(type);n.textContent=text;return n};
   const form=el('day-form'), album=el('album'), days=el('days'), date=el('special-date');
+  const filter=el('memory-kind'), dateFilter=el('memory-date');
+  for(const [key,label] of Object.entries(labels)){
+    const option=make('option',label);option.value=key;filter.append(option);
+  }
   const fmt=new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'});
   let latest,previous='',greeted='',editing='',limit=12;
   function change(kind,seed){
@@ -91,12 +125,16 @@ export function mountPersonal(room,notify){
   function render(state){
     latest=state;
     const today=stamp(Date.now()).date;
-    const current=JSON.stringify([today,state.album,state.days,state.birthday,limit,el('stars').checked]);
+    const current=JSON.stringify([today,Math.floor(Date.now()/60000),state.album,state.days,state.birthday,limit,el('stars').checked,filter.value,dateFilter.value]);
     if(current===previous)return;
     previous=current;
     const text=routine(state.album,Date.now());
     el('routine').textContent=text||'Mimi mengingat kebiasaan setelah kegiatan yang sama di waktu serupa pada tiga hari berbeda.';
-    const rows=state.album.filter(x=>!el('stars').checked||x.pin);
+    const offer=suggestion(state.album,Date.now());
+    const invite=el('routine-play');
+    invite.hidden=!offer;
+    if(offer){invite.textContent=offer[0];invite.onclick=()=>revisit(offer[1]);}
+    const rows=state.album.filter(x=>(!el('stars').checked||x.pin)&&(!filter.value||x.kind===filter.value)&&(!dateFilter.value||stamp(x.at).date===dateFilter.value));
     rows.sort((a,b)=>b.at-a.at);
     album.replaceChildren();
     let previousDate='';
@@ -121,10 +159,20 @@ export function mountPersonal(room,notify){
         previousDate=date;
       }
       desc.append(make('small',fmt.format(x.at)+' WIB'));
-      row.append(desc,star);album.append(row);
+      row.append(desc);
+      const action=x.place||suggestions[x.kind]?.[1];
+      if(action){
+        const again=make('button',x.place?'Kunjungi':'Ulangi');
+        again.className='revisit';
+        again.setAttribute('aria-label',again.textContent+' · '+label);
+        again.onclick=()=>revisit(action);
+        row.append(again);
+      }
+      row.append(star);album.append(row);
     }
     el('older').hidden=rows.length<=limit;
-    if(!rows.length)album.append(make('li',el('stars').checked?'Belum ada favorit.':'Belum ada kenangan. Coba elus Mimi.'));
+    el('memory-count').textContent=rows.length+' kenangan';
+    if(!rows.length)album.append(make('li',filter.value||dateFilter.value?'Tidak ada kenangan yang cocok.':el('stars').checked?'Belum ada favorit.':'Belum ada kenangan. Coba elus Mimi.'));
     days.replaceChildren();
     const messages=[];
     const bday=!!state.birthday&&due({date:'2000-'+state.birthday,annual:true},today);
@@ -144,11 +192,12 @@ export function mountPersonal(room,notify){
     }
     el('special-today').textContent=messages.join('\n');
     el('special-today').hidden=!messages.length;
-    const welcome=messages[0]||text;
+    const welcome=messages[0]||(offer?offer[2]:'');
     notify({bday,hello:welcome&&greeted!==today?welcome:''});
     if(welcome)greeted=today;
   }
-  el('stars').onchange=()=>{limit=12;render(latest)};
+  el('memory-reset').onclick=()=>{filter.value=dateFilter.value='';el('stars').checked=false;limit=12;render(latest)};
+  filter.onchange=dateFilter.onchange=el('stars').onchange=()=>{limit=12;render(latest)};
   el('older').onclick=()=>{limit+=24;render(latest)};
   el('cancel-day').onclick=reset;
   form.onsubmit=e=>{

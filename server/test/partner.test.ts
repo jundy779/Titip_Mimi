@@ -241,3 +241,32 @@ test('kenangan membaca surat hanya sekali untuk penerima, tanpa isi surat',async
   assert.deepEqual(Object.keys(events[0]).sort(),['at','id','kind']);
   assert.deepEqual((await get(b,ids['cred-b'])).body.events,[]);
 });
+
+test('kejutan tersembunyi sampai menit pilihan, pemberitahuan tanpa isi dan hanya untuk pasangan aktif',async()=>{
+  await pair();
+  const owner=ctx.ids['cred-a'];
+  ctx.db.prepare('INSERT INTO telegram_links(owner_id,tg_user_id,chat_id,linked_at) VALUES (?,?,?,?)').run(owner,777,777,Date.now());
+  ctx.db.prepare('UPDATE users SET quiet_start=NULL,quiet_end=NULL WHERE id=?').run(owner);
+  const service=ctx.app.get(Partner), due=Date.now()+3600000;
+  const schedule=(time?:number)=>ctx.http.post('/v1/partner/letters/surprise').set(as(ctx.b))
+    .send({body:'Pesan uji privat',openAt:time?new Date(time).toISOString():undefined});
+  await schedule().expect(400);
+  await schedule(due-3600000).expect(400);
+  const {body}=await schedule(due).expect(201);
+  assert.equal(sent.length,0);
+  assert.equal(service.letters(owner,due-1).received.length,0);
+  assert.equal(service.status(owner,due-1).unread,0);
+  assert.equal(service.letters(ctx.ids['cred-b']).sent[0].locked,true);
+  await ctx.http.post('/v1/partner/letters/'+body.id+'/read').set(as(ctx.a)).expect(404);
+  assert.equal(await service.openCapsules(due-1),0);
+  assert.equal(service.letters(owner,due).received[0].body,'Pesan uji privat');
+  assert.equal(service.status(owner,due).unread,1);
+  assert.equal(await service.openCapsules(due),1);
+  assert.equal(await service.openCapsules(due+1000),0);
+  assert.equal(sent.length,1);
+  assert.doesNotMatch(sent[0].params.text,/Pesan uji privat/);
+  await schedule(due+5000).expect(201);
+  service.leave(owner);
+  assert.equal(await service.openCapsules(due+5001),0);
+  assert.equal(sent.length,1);
+});

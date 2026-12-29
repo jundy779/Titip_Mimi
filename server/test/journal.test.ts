@@ -196,3 +196,22 @@ test('cadangan per akun, konflik pratinjau, pemulihan melalui delta tanpa menimp
   assert.equal((await get(a)).id,null);
   assert.equal((await sync([])).items.length,3);
 });
+
+test('waktu berkunjung mengikuti akun web dan APK tanpa menambah kenangan palsu',async()=>{
+  const a=await login('cred-a'), b=await login('cred-b');
+  const open=async(token:string)=>{
+    const {key:ticket}= (await http.post('/v1/room/ticket').set(as(token)).send({}).expect(200)).body;
+    return (await http.post('/v1/room/enter').set('X-Mimi','1').send({ticket}).expect(200)).body;
+  };
+  const {key,owner}=await open(a), second=await open(b);
+  const payload={owner,since:0,events:[],personal:1,entering:true};
+  const first=await http.post('/v1/room/sync').set(as(a)).send(payload).expect(200);
+  assert.equal(first.body.previousVisit,0);
+  const poll=await http.post('/v1/room/sync').set(as(a)).send({...payload,entering:false}).expect(200);
+  assert.equal(poll.body.previousVisit,undefined);
+  const mobile=await http.post('/v1/room/mobile').set('X-Mimi','1').send({...payload,key}).expect(200);
+  assert.ok(mobile.body.previousVisit>0);
+  assert.deepEqual(mobile.body.events,[]);
+  const other=await http.post('/v1/room/sync').set(as(b)).send({...payload,owner:second.owner}).expect(200);
+  assert.equal(other.body.previousVisit,0);
+});

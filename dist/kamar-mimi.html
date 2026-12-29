@@ -6,7 +6,7 @@
   <title>Kamar Mimi · Ruang Iqlima</title>
   <link rel="icon" type="image/png" href="/favicon.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" /><link rel="apple-touch-icon" href="/apple-touch-icon.png" /><link rel="manifest" href="/manifest.webmanifest" /><meta name="theme-color" content="#96395f" />
   <link rel="stylesheet" href="/mimi-palette.css">
-  <link rel="stylesheet" href="/kamar-mimi.css?v=personal2">
+  <link rel="stylesheet" href="/kamar-mimi.css?v=personal3">
   <script src="/mimi-theme.js"></script>
 </head>
 <body>
@@ -18,7 +18,7 @@
 </span>
 </header>
 <section class="room" aria-label="Teras mawar">
-<div class="place">Teras mawar</div>
+<div class="place"><span id="place-name">Teras mawar</span><span id="sky-time"></span></div>
 <div class="mood" id="mood"></div>
 <div aria-hidden="true" class="petals">
 <i style="--n:0">
@@ -70,6 +70,7 @@ Jelajah</button>
   <button id="bath" aria-pressed="false">Kamar mandi</button>
   <button id="sakura" aria-pressed="false">Taman sakura</button>
 </div>
+<label hidden id="stroll-label"><input type="checkbox" id="stroll" checked> Biarkan Mimi jalan sendiri</label>
 <div class="bar">
 <p id="hint">
 </p>
@@ -84,7 +85,9 @@ Jelajah</button>
 <button id="five">Tos Mimi</button>
 <button id="sound" aria-pressed="true">Suara nyala</button>
 </div>
-<details id="show-moves" hidden>
+<button id="homecoming">Aku pulang</button>
+<button hidden id="routine-play"></button>
+<details id="show-moves"  hidden>
   <summary>Ajak Mimi bergerak</summary>
   <div role="group" aria-label="Pilih gerakan Mimi">
     <button type="button" data-habit="wander">Jalan</button>
@@ -114,6 +117,11 @@ Jelajah</button>
     <p id="room-stats"></p>
     <button id="room-theme">Ganti tema kamar</button>
     <h2>Album kenangan</h2>
+    <div class="memory-tools">
+      <label>Kegiatan<select id="memory-kind"><option value="">Semua kegiatan</option></select></label>
+      <label>Tanggal WIB<input type="date" id="memory-date"></label>
+    </div>
+    <div class="memory-options"><span id="memory-count" role="status"></span><button id="memory-reset">Tampilkan semua</button></div>
     <label class="star-filter"><input type="checkbox" id="stars"> Favorit saja</label>
     <ol id="album"></ol>
     <button hidden id="older">Lihat lebih banyak</button>
@@ -140,7 +148,7 @@ Jelajah</button>
   </details>
 </section>
 </main>
-<script type="module" src="kamar-mimi.js?v=personal2">
+<script type="module" src="kamar-mimi.js?v=personal3">
 </script>
 </body>
 </html>
