@@ -41,6 +41,19 @@ void main() {
     await sync.sync();
     expect(sync.status, isEmpty);
     expect(sync.dirty, isEmpty);
+    expect(sync.syncChecked, isTrue);
+    expect(sync.pendingItems, 0);
+    expect(sync.lastSync, greaterThan(0));
+    final summary = await sync.call('/v1/recovery');
+    expect(summary['id'], isNull);
+    final snapshot = await sync.call('/v1/recovery', {
+      'action': 'save', 'id': null, 'rev': summary['rev'],
+    });
+    expect(snapshot['count'], 1);
+    expect(snapshot['missing'], 0);
+    await sync.call('/v1/recovery', {
+      'action': 'remove', 'id': snapshot['id'], 'rev': snapshot['rev'],
+    });
     await sync.call('/v1/auth/logout', {});
     await sync.sync();
     expect(sync.signedIn, isFalse);

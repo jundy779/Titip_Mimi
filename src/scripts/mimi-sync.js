@@ -2,6 +2,7 @@
 // Titipan tetap tersimpan di browser (bisa dipakai offline); server menjadi salinan bersama antarperangkat.
 // Tanpa konfigurasi PUBLIC_GOOGLE_CLIENT_ID, semua fungsi ini diam dan web berjalan lokal seperti biasa.
 
+import { setupRecovery } from './mimi-recovery.js';
 import { space, personal } from './mimi-space.mjs';
 import { syncJournal } from './mimi-journal.mjs';
 
@@ -23,6 +24,7 @@ function readState() {
 
 export function createSync({ getItems, setItems, notify = () => {} }) {
   let state = readState();
+  let serverRevision = '', checked = false;
   let status = '', timer = 0, running = null, again = false, profile = null;
   const enabled = Boolean(googleClientId && space);
   const persist = (next = state) => {
@@ -126,6 +128,7 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
     if (!ready()) return;
     if (running) { again = true; return running; }
     running = (async () => {
+      checked = false;
       setStatus('Menyinkronkan…');
       try {
         await pokeCalendars();
@@ -152,20 +155,26 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
           // Bila penulisan gagal, cursor lama tetap berlaku untuk percobaan berikutnya.
           merge(res.items, pending, tombstones, rejected);
           const advanced = res.cursor > state.cursor;
-          persist({ ...state, dirty: [...pending], tombstones, cursor: res.cursor, lastSync: Date.now() });
+          persist({ ...state, dirty: [...pending], tombstones, cursor: res.cursor });
           if ((res.more && advanced) || (changes.length === 500 &&
               ([...pending].some(id => !rejected.has(id)) || tombstones.some(t => !rejected.has(t.clientId))) &&
               res.results.length)) again = true;
         } while (again);
         // Catatan harian (dinding bangga, lega, cek keluar, To-Do harian) ikut sinkron dengan HP.
-        const changed = await syncJournal(api, personal, state.user.id);
+        let profilePending=false;
+        const changed = await syncJournal(api, personal, state.user.id, Date.now(), ()=>{profilePending=true});
+        if (!profilePending && !rejected.size && !state.dirty.length && !state.tombstones.length && !again) {
+          persist({...state,lastSync:Date.now()});
+          checked=true;
+        }
         if (changed.length) document.dispatchEvent(new CustomEvent('mimi-journal', { detail: changed }));
-        setStatus(rejected.size ? rejected.size + ' perubahan belum diterima. Periksa isi titipan.' : '');
+        setStatus(rejected.size ? rejected.size + ' perubahan belum diterima. Periksa isi titipan.' :
+          profilePending ? 'Profil tersimpan di browser. Sinkron otomatis setelah server diperbarui.' : '');
       } catch (error) {
         if (error.name === 'QuotaExceededError') { setStatus('Penyimpanan browser penuh. Kosongkan ruang lalu coba lagi.'); return; }
         if (error.status === 401) { signedOut(); }
         else setStatus(navigator.onLine === false ? 'Sedang offline. Titipan aman di browser, nanti Mimi coba lagi.' : 'Belum bisa sinkron. Mimi coba lagi sebentar lagi.');
-      } finally { running = null; }
+      } finally { running = null; if(again && ready()){again=false; schedule(500);}  }
     })();
     return running;
   }
@@ -229,8 +238,15 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
     const count = realItems().length;
     const when = state.lastSync ? new Date(state.lastSync).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
     text.textContent = status || (state.user
-      ? (state.migrated ? 'Masuk sebagai ' + state.user.email + '.' + (when ? ' Tersinkron ' + when + '.' : '') : 'Masuk sebagai ' + state.user.email + '.')
+      ? (state.migrated ? 'Masuk sebagai ' + state.user.email + '.' + (when ? ' Sinkron terakhir ' + when + '.' : '') : 'Masuk sebagai ' + state.user.email + '.')
       : 'Masuk dengan Google supaya titipan muncul di HP dan laptop.');
+    const tools=$('[data-account-tools]');
+    if(tools){
+      tools.hidden=!ready();
+      const n=state.dirty.length+state.tombstones.length;
+      $('[data-sync-detail]').textContent=(n?n+' perubahan titipan menunggu. ':checked?'Titipan dan jurnal sudah diperiksa. ':'Menunggu pemeriksaan akun. ')+serverRevision;
+      $('[data-sync-now]').disabled=status==='Menyinkronkan…';
+    }
     out.hidden = !state.user;
     $('[data-app-link]').hidden = !state.user;
     ask.hidden = !state.user || state.migrated;
@@ -248,6 +264,13 @@ export function createSync({ getItems, setItems, notify = () => {} }) {
   }
   function mountProfile(el) {
     profile = el;
+    const now=el.querySelector('[data-sync-now]');
+    if(now)now.onclick=()=>sync();
+    setupRecovery(el,{api,sync,ready,state:()=>state,healthy:()=>checked&&!running&&!status&&!state.dirty.length&&!state.tombstones.length});
+    if(now&&ready())api('/v1/status').then(res=>{
+      serverRevision=res.revision?'Versi server '+res.revision+'.':'';
+      if(profile===el)renderProfile();
+    }).catch(()=>{});
     el.querySelector('[data-migrate-yes]').onclick = () => migrate();
     el.querySelector('[data-migrate-later]').onclick = () => { el.querySelector('[data-migrate]').hidden = true; notify('Oke, titipan tetap di browser ini dulu. Tawaran ini ada di Profil kapan saja.'); };
     el.querySelector('[data-logout]').onclick = () => logout();

@@ -1,5 +1,13 @@
 # Skenario penerimaan
 
+## 29 Desember 2026 | Kandidat uji pemulihan dan Kamar Mimi
+
+- SYNC-2. Dengan dua akun fiktif, simpan agenda di Chromium saat offline, sambungkan lagi, edit lewat klien kedua, buat cadangan dari Profil, hapus lalu pulihkan. Koleksi kembali berisi satu agenda, akun lain tetap kosong. Lulus di Linux, Chromium 390 × 844, Node 24, SQLite sementara dan klien HTTP. CI menjalankan ulang dengan Flutter. Profil di browser dengan API lama menunggu dukungan server.
+- RESTORE-1. Satu salinan titipan aktif per akun pada basis data yang sama. Catatan, kartu akun dan agenda pribadi ikut disimpan beserta acuan lampiran. File asli, kalender eksternal, jurnal dan album berada di luar cakupan. Periksa dulu sebelum mengganti atau menghapus salinan. Uji API mencakup revisi usang, akun berbeda, perubahan setelah cadangan, pemulihan lewat delta dan penghapusan salinan. Lulus 20 tes server terpilih dan 25 tes Node web lokal. Cadangan operasional di luar server tetap diperlukan.
+- ROOM-2. Build lulus. Chromium SwiftShader lulus alur WebGPU dan WebGL di tests/browser/mimi.mjs. Pada 390 × 844, WebGPU, delapan kunjungan ke enam tempat, 40 interval per kunjungan di tests/browser/mimi-rooms.mjs, rata-rata antar kunjungan berubah dari 13,34 ke 16,54 FPS. Satu putaran tiap versi dengan resolusi adaptif, tanpa mode hemat daya. Angka ini khusus simulasi.
+- Sebelum pilot, minta tinjauan backend dan migrasi oleh Claude serta pemeriksaan lintas platform oleh Cursor. Verifikasi salinan DB di luar server dan uji pemulihan terpisah. Setelah penerapan, cocokkan revision dari GET /v1/status dengan 12 karakter awal commit yang dibangun. Nilai null berarti identitas build tidak tersedia.
+- Belum lulus perangkat nyata. Pakai akun uji di HP dan browser. Ubah agenda, tanggal khusus, Jaga Diri dan favorit Mimi di kedua arah, putus jaringan lalu sambungkan kembali. Cek widget Mimi hari ini saat agenda berubah dan selesai, uji pengingat saat layar terkunci dan sesudah reboot. Bandingkan FPS dan baterai dengan hemat daya aktif dan mati. Coba iOS di perangkat yang ditandatangani terpisah. Belum ada hasil penggunaan pribadi.
+
 ## 28 Desember 2026 | Pembaruan bertahap APK dan API
 
 - MIG-1. APK membaca penanda `profileV1` dari API jurnal akun. Saat server masih versi lama, kirim jurnal biasa dan simpan perubahan profil di HP. Setelah pembaruan, kirim profil yang tertunda dan pastikan jumlah dokumen tidak bertambah saat diulang. Uji kedua menyimulasikan respons HTML 403 dan memeriksa antrean HP tetap ada.

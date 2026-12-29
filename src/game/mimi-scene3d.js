@@ -1,3 +1,4 @@
+import {pixelLimit} from './mimi-budget.mjs';
 import {bathWater} from './mimi-bath.js';
 import {terrace} from './mimi-terrace.js';
 import {nativeScene} from './mimi-webgpu.js';
@@ -592,8 +593,8 @@ export async function makeScene(canvas) {
     fg.lineTo(rx+11,-44);fg.stroke();
     fg.restore();
   }
-  function drawFace(open, gx, gy, happy, mouth) {
-    const key = [Math.round(open * 17), Math.round(gx * 14), Math.round(gy * 10), happy, mouth, Math.round(dilation*5),Math.round(shine*6),Math.round(alert*6),Math.round(squint*6)].join();
+  function drawFace(open, gx, gy, happy, mouth, lean) {
+    const key = [Math.round(lean*6), Math.round(open * 17), Math.round(gx * 14), Math.round(gy * 10), happy, mouth, Math.round(dilation*5),Math.round(shine*6),Math.round(alert*6),Math.round(squint*6)].join();
     if (key === faceKey) return;
     faceKey = key;
     fg.clearRect(0, 0, 768, 768);
@@ -611,7 +612,7 @@ export async function makeScene(canvas) {
         fg.beginPath();fg.arc(x,y,3,0,Math.PI*2);fg.fill();
       }
       fg.restore();
-      drawEye(side, open, gx, gy, happy);
+      drawEye(side, open*(1-.45*Math.max(0,lean*side)), gx, gy, happy);
     }
     const [mx, my] = P(0, -.28);
     fg.strokeStyle = '#642b39'; fg.lineWidth = 8; fg.lineCap = 'round'; fg.lineJoin = 'round';
@@ -903,8 +904,9 @@ export async function makeScene(canvas) {
     pointer.y = (e.clientY - r.top) / r.height * 2 - 1;
   });
   canvas.addEventListener('pointerleave', () => { pointer.x = pointer.y = 0; });
-  function resize() {
-    const ratio = Math.min(devicePixelRatio || 1, quality);
+  function resize(saver) {
+    const ratio = Math.min(devicePixelRatio || 1, quality, saver ? 1 : Infinity);
+    canvas.dataset.pixelRatio=String(ratio);
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const key = [w, h, ratio].join();
     if (key === lastSize || !w || !h) return;
@@ -930,11 +932,11 @@ export async function makeScene(canvas) {
   let elapsed=0, frames=0, clock=0;
   function adapt(dt) {
     // Nilai jendela waktu alih-alih menunggu 90 frame lambat berturut-turut.
-    if(dt<=0 || quality<=1)return;
+    if(dt<=0 || quality<=.75)return;
     elapsed+=dt; frames++;
     if(elapsed<1.2)return;
     if(frames/elapsed<43){
-      quality=Math.max(1,Math.min(quality,devicePixelRatio||1)-.5);
+      quality=pixelLimit(quality,devicePixelRatio||1,frames/elapsed);
       if(!gpu){
         bloom.enabled=false;
         if(sun.shadow.mapSize.x>1024){
@@ -950,7 +952,7 @@ export async function makeScene(canvas) {
 
   const motion = posture();
   const indoor=spring(),zoomOut=spring(), whiskDrift=spring(),bowDrift=spring(),earDrift=spring();
-  const immersion=spring(),pan=spring();
+  const immersion=spring(),pan=spring(),cheekTouch=spring();
   let lightWarmth=0;
   const trackX=spring(), trackY=spring(), turnTail=spring();
   const petalTransform = new THREE.Object3D();
@@ -988,8 +990,9 @@ export async function makeScene(canvas) {
     const care=s.care;
     const {shake,bodyShake,rub,eatLean,chew,rinse}=care;
     const dt = Math.min(.1, Math.max(0, t - lastT)); lastT = t; clock = t;
-    resize();
-    adapt(dt);
+    resize(s.saver);
+    if(!s.throttled)adapt(dt);
+    else elapsed=frames=0;
     daylight(s.location);
     const still = reduced.matches;
 
@@ -1055,8 +1058,10 @@ export async function makeScene(canvas) {
     const pose = expression.frame(t, dt, s, still, sleepW);
     const inertia=still?0:m.bank-m.trail+.65*m.pitch+.36*m.flex+.26*m.absorb+.48*m.brake;
     const fan=whiskDrift(inertia,24,dt), ribbon=bowDrift(inertia,11,dt), pinna=earDrift(inertia,16,dt);
+    const touch=s.contact;
+    const lean=cheekTouch(!still && (touch?.zone==='ear'||touch?.zone==='cheek')?touch.side:0,15,dt);
     for (const {side, whiskers} of cheekFans) {
-      const brush = Math.max(0, side * pose.rub);
+      const brush = Math.min(1, Math.max(0, side * (pose.rub+.42*lean)));
       whiskers.rotation.y = fan*.18+side * (brush * .42 - pose.hunt * .25);
       whiskers.rotation.z = -.11*fan+side * (pose.liftChin * .16 - brush * .2);
     }
@@ -1228,7 +1233,7 @@ export async function makeScene(canvas) {
     shine=Math.sin(head.rotation.y+m.yaw)*.74+pose.gx*.26;
     alert+=((Math.max(pose.hunt,pose.boop,askW,leap))-alert)*(1-Math.exp(-15*dt));
     squint+=((Math.max(sniff,groomW,pose.press,pose.liftChin))-squint)*(1-Math.exp(-11*dt));
-    drawFace(blink, pose.gx, pose.gy, happy, mouth);
+    drawFace(blink, pose.gx, pose.gy, happy, mouth, lean);
     if (sleepW > .8 && clock - lastZ > 1.4) { lastZ = clock; snore(s.catX+cos*head.position.x+sin*head.position.z, head.position.y+.67+height); }
 
     // Mainan sesuai mode.

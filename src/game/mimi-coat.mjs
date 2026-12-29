@@ -77,7 +77,17 @@ export function paintCoat(g, n, kind) {
   g.lineCap='round';
   for(let i=0;i<4900;i++){
     const x=rand()*512,y=rand()*512,dx=(x-256)*(head ? .069 : .034)+2.8*Math.sin(y*.05);
+    // Bulu pipi tumbuh ke samping. Kelompok helai mengikuti lengkung yang sama.
     const long=i%5===0;
+    if(head&&long&&y>230&&y<405){
+      const sweep=dx*1.35;
+      g.lineWidth=1.15;g.strokeStyle='#fff7dc44';
+      for(const shift of [-2,2]){
+        g.beginPath();g.moveTo(x,y+shift);
+        g.quadraticCurveTo(x+sweep*.7,y+3+shift,x+sweep,y+9+shift);
+        g.stroke();
+      }
+    }
     g.lineWidth=long?1.9:.85;
     g.strokeStyle=i%3?(long?'#fff4d628':'#fffbe822'):'#a6593214';
     g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+dx*.6,y+6,x+dx,y+(long?15:4)+rand()*7);g.stroke();

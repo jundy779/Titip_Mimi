@@ -1,8 +1,8 @@
-import {mountPersonal,sharedMood} from './mimi-personal.js?v=1';
+import {mountPersonal,sharedMood} from './mimi-personal.js?v=2';
 import {gardenWalk,locations} from './mimi-garden.js?v=taman2';
 import {careMotion} from './mimi-care.js?v=taman2';
-import {connectRoom} from './mimi-progress.js?v=personal1';
-import {makeScene} from './mimi-scene.js?v=mimi19';
+import {connectRoom} from './mimi-progress.js?v=personal2';
+import {makeScene} from './mimi-scene.js?v=mimi20';
 import {yarnGame} from './mimi-yarn.js?v=taman2';
 import {createLife,idleLines,moods} from './mimi-life.js?v=taman2';
 import {makeVoice} from './mimi-sound.js?v=mimi19';
@@ -122,7 +122,7 @@ function react(next,duration,words){
  if(s.mode==='play'&&s.motion!=='rest')yarn.reset();
  gestureState(next,duration);say(words);
 }
-let lastBond=0;
+let lastBond=-Infinity;
 function stroke(side=0){
  if(performance.now()-lastBond>1500){lastBond=performance.now();bond('pet')}
  petSide=side;
@@ -392,6 +392,16 @@ canvas.onkeydown=e=>{
  e.preventDefault();yarn.flick(e.key==='ArrowLeft'?-1:1);
 };
 let lastFrame=null,clock=0,hopTime=1;
+let visible=true,lastInput=performance.now();
+const saver=el('power-save');
+try{saver.checked=localStorage.getItem('mimi-power-save')==='1'}catch{}
+saver.onchange=()=>{
+ try{localStorage.setItem('mimi-power-save',saver.checked?'1':'0')}catch{}
+};
+if('IntersectionObserver' in window){
+ const view=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting},{rootMargin:'70px'});
+ view.observe(canvas);
+}
 document.addEventListener('visibilitychange',()=>{lastFrame=null;voice.pause(document.hidden)});
 document.addEventListener('pointerdown',voice.unlock,true);
 document.addEventListener('keydown',voice.unlock,true);
@@ -426,6 +436,12 @@ function sample(now){
 }
 function tick(now){
  requestAnimationFrame(tick);if(document.hidden)return;
+ const idle=now-lastInput>12000&&activePointer===null&&gesture==='idle'&&!s.roaming&&!s.biting&&s.motion==='rest';
+ const draw=visible||!!frames;
+ const fps=!draw?10:saver.checked?30:!frames&&idle?24:0;
+ if(fps&&lastFrame!==null&&now-lastFrame<1000/fps-1)return;
+ s.throttled=!!fps;
+ s.saver=saver.checked;
  const dt=lastFrame===null?0:Math.min((now-lastFrame)/1000,.1);
  lastFrame=now;clock+=dt;
  s.care=care.frame(clock,reduced.matches,voice);
@@ -444,7 +460,8 @@ function tick(now){
  s.wave=(s.wave||0)+((gesture==='offer'||gesture==='highfive'?1:0)-(s.wave||0))*followGesture;
  s.nuzzle=(s.nuzzle||0)+((s.petted?petSide:0)-(s.nuzzle||0))*followGesture;
  hopTime+=dt;
- s.hop=hopTime<.45?.22*Math.sin(Math.PI*hopTime/.45):0;
+ const flight=Math.min(1,hopTime/.45);
+ s.hop=reduced.matches?0:.88*flight*(1-flight);
  if(s.mode==='play'||yarn.landing){
    const steps=Math.ceil(dt*120);
    for(let i=0;i<steps;i++)yarn.step(dt/steps,now-(steps-1-i)*dt/steps*1000);
@@ -481,11 +498,11 @@ function tick(now){
  const follow=1-Math.exp(-10*dt);
  s.lookX+=(aimX-s.lookX)*follow;s.lookY+=(aimY-s.lookY)*follow;
  s.impact*=Math.exp(-9*dt);
- scene?.render(clock,s,voice);
+ if(draw)scene?.render(clock,s,voice);
  if(frames)sample(now);
 }
 // Sentuhan apa pun menghentikan kebiasaan Mimi; kalau sedang tidur, Mimi bangun dulu.
-function poke(){exploreIdle=0;if(life.poke()==='wake'){say(idleLines.wake);voice.meow('sleepy')}}
+function poke(){lastInput=performance.now();exploreIdle=0;if(life.poke()==='wake'){say(idleLines.wake);voice.meow('sleepy')}}
 document.addEventListener('pointerdown',poke,true);
 document.addEventListener('keydown',poke,true);
 life.setFull(full());

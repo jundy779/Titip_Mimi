@@ -144,3 +144,5 @@ nav.with-garden { grid-template-columns:repeat(5,minmax(0,1fr)) }
 #room-book[hidden], #room-book [hidden] { display:none }
 #album button svg { width:21px; height:21px; vertical-align:middle; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; fill:none }
 #album button[aria-pressed=true] svg { fill:currentColor }
+
+#album .memory-day { display:block; margin:.45rem 0 .35rem; font-size:.87rem; color:var(--mimi-on-primary-container) }

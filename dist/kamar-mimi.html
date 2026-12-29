@@ -6,7 +6,7 @@
   <title>Kamar Mimi · Ruang Iqlima</title>
   <link rel="icon" type="image/png" href="/favicon.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" /><link rel="apple-touch-icon" href="/apple-touch-icon.png" /><link rel="manifest" href="/manifest.webmanifest" /><meta name="theme-color" content="#96395f" />
   <link rel="stylesheet" href="/mimi-palette.css">
-  <link rel="stylesheet" href="/kamar-mimi.css?v=personal1">
+  <link rel="stylesheet" href="/kamar-mimi.css?v=personal2">
   <script src="/mimi-theme.js"></script>
 </head>
 <body>
@@ -131,14 +131,16 @@ Jelajah</button>
     </form>
   </details>
   <details id="meter">
-    <summary>Uji kelancaran animasi</summary>
+    <summary>Hemat daya dan uji kelancaran</summary>
+    <label><input type="checkbox" id="power-save"> Hemat daya di perangkat ini</label>
+    <p>Maksimal 30 FPS dengan resolusi lebih ringan. Pilihan ini hanya berlaku di sini.</p>
     <p>Gerakkan Mimi selama 15 detik. Hasil hanya ditampilkan di perangkat ini.</p>
     <button id="measure">Mulai pengukuran</button>
     <p id="frames" role="status"></p>
   </details>
 </section>
 </main>
-<script type="module" src="kamar-mimi.js?v=personal1">
+<script type="module" src="kamar-mimi.js?v=personal2">
 </script>
 </body>
 </html>

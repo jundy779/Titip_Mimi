@@ -45,13 +45,14 @@ const keysIn = storage => {
  * Satu putaran sinkron: tarik dulu (gabung bila perangkat ini belum pernah sinkron), lalu kirim yang berubah.
  * `call(path, body?)` adalah pemanggil API berotentikasi. Mengembalikan daftar kunci yang berubah di perangkat ini.
  */
-export async function syncJournal(call, storage, userId, now = Date.now()) {
+export async function syncJournal(call, storage, userId, now = Date.now(), onProfilePending = () => {}) {
   let st;
   try { st = JSON.parse(storage.getItem(stateKey) || 'null'); } catch { st = null; }
   if (!st || st.user !== userId) st = { user: userId, cursor: 0, seen: {} };
   // A pre-upgrade client may already have paged past these documents.
   if (!st.profileV1) { st.cursor=0; st.profileV1=true; }
   const profile = new Set(['mimi-birthday-v1','mimi-care-settings-v1']);
+  let supported = false;
   const changedHere = new Set();
   const write = (key, data) => {
     const text = JSON.stringify(data);
@@ -62,6 +63,7 @@ export async function syncJournal(call, storage, userId, now = Date.now()) {
   // 1. Tarik perubahan dari perangkat lain.
   for (let round = 0; round < 20; round++) {
     const res = await call('/v1/journal?since=' + st.cursor);
+    supported = res.profileV1 === true;
     for (const doc of res.docs || []) {
       if (!isJournalKey(doc.key)) continue;
       const raw = storage.getItem(doc.key);
@@ -99,6 +101,7 @@ export async function syncJournal(call, storage, userId, now = Date.now()) {
     const raw = storage.getItem(key);
     if (raw == null || st.seen[key]?.hash === digest(raw)) continue;
     let data; try { data = JSON.parse(raw); } catch { continue; }
+    if (profile.has(key) && !supported) { onProfilePending(); continue; }
     const change = { key, data, updatedAt: now };
     if (listIds[key] && Array.isArray(data)) {
       const have = new Set(data.filter(e => e && typeof e === 'object').map(listIds[key]));
@@ -115,6 +118,7 @@ export async function syncJournal(call, storage, userId, now = Date.now()) {
       else if (JSON.stringify(doc.data) !== storage.getItem(doc.key)) changedHere.add(doc.key);
     }
   }
+  if (!supported) st.profileV1 = false;
   storage.setItem(stateKey, JSON.stringify(st));
   return [...changedHere];
 }

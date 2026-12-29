@@ -132,6 +132,8 @@ class MimiSync extends ChangeNotifier {
   Map<String, dynamic>? user;
   int cursor = 0, lastSync = 0;
   bool migrated = false;
+  bool syncChecked = false;
+  int get pendingItems => dirty.length + tombstones.length;
   Set<String> dirty = {};
   List<Map<String, dynamic>> tombstones = [];
   List<Entry> Function() _read = () => const [];
@@ -350,6 +352,8 @@ class MimiSync extends ChangeNotifier {
   Future<void> _adopt(Map<String, dynamic> res) async {
     _token = res['token'] as String;
     user = Map<String, dynamic>.from(res['user'] as Map);
+    syncChecked = false;
+    lastSync = 0;
     cursor = 0;
     dirty = {};
     tombstones = [];
@@ -399,6 +403,7 @@ class MimiSync extends ChangeNotifier {
   }
 
   Future<void> _syncLoop() async {
+    syncChecked = false;
     status = 'Menyinkronkan…';
     notifyListeners();
     try {
@@ -424,7 +429,6 @@ class MimiSync extends ChangeNotifier {
         if (merged.changed) await _writeQuiet(merged.entries);
         final previousCursor = cursor;
         cursor = (res['cursor'] as num).toInt();
-        lastSync = DateTime.now().millisecondsSinceEpoch;
         await _persist();
         final pending = dirty.any((id) => !rejected.contains(id)) ||
             tombstones.any((t) => !rejected.contains(t['clientId']));
@@ -456,6 +460,11 @@ class MimiSync extends ChangeNotifier {
       } on ApiError catch (e) {
         if (e.status == 401) rethrow;
       }
+      if (ready && rejected.isEmpty && !profilePending && !journalPending && pendingItems == 0) {
+        lastSync = DateTime.now().millisecondsSinceEpoch;
+        await _persist();
+        syncChecked = true;
+      }
       status = rejected.isNotEmpty
           ? '${rejected.length} perubahan belum diterima. Periksa isi titipan.'
           : journalPending ? 'Titipan tersinkron. Profil dan jurnal akan dicoba lagi.'
@@ -473,6 +482,8 @@ class MimiSync extends ChangeNotifier {
   Future<void> _signedOut(String message) async {
     _token = '';
     user = null;
+    syncChecked = false;
+    lastSync = 0;
     migrated = false;
     cursor = 0;
     dirty = {};
