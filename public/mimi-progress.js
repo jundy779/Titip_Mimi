@@ -1,4 +1,4 @@
-import {collect,specialKinds} from './mimi-personal.js?v=1';
+import {collect,specialKinds} from './mimi-personal.js?v=2';
 import { arrive, applyBond, readLife, lifeKey } from './mimi-life.js';
 
 const read = (key, fallback) => {

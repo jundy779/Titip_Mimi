@@ -1,3 +1,4 @@
+import { RecoveryController, VersionController } from './recovery';
 import { RoomController } from './room';
 import 'reflect-metadata';
 import { Module, DynamicModule, INestApplication, NestMiddleware, Injectable, MiddlewareConsumer, ForbiddenException } from '@nestjs/common';
@@ -49,7 +50,7 @@ export function appModule(config: Config, db: Db, google: GoogleVerifier, telegr
   }
   return {
     module: Root,
-    controllers: [RoomController, AuthController, AppLoginController, ItemsController, TelegramController, MediaController, PartnerController, PushController, DevicesController, JournalController, CalendarsController, LumaController],
+    controllers: [VersionController, RecoveryController, RoomController, AuthController, AppLoginController, ItemsController, TelegramController, MediaController, PartnerController, PushController, DevicesController, JournalController, CalendarsController, LumaController],
     providers: [
       { provide: CONFIG, useValue: config },
       { provide: DB, useValue: db },

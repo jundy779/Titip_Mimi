@@ -165,3 +165,34 @@ test('Jaga Diri dari APK memperbarui pengingat web dan mempertahankan pilihan sa
   assert.equal(result.via,'hp');
   assert.equal(result.devices,0);
 });
+
+test('cadangan per akun, konflik pratinjau, pemulihan melalui delta tanpa menimpa data baru', async ()=>{
+  const a=await login('cred-a'),b=await login('cred-b');
+  const get=async(t:string)=>(await http.get('/v1/recovery').set(as(t)).expect(200)).body;
+  const act=(t:string,action:string,meta:object)=>http.post('/v1/recovery').set(as(t)).send({...meta,action});
+  const sync=async(changes:object[],since=0)=>(await http.post('/v1/sync').set(as(a)).send({changes,since}).expect(200)).body;
+  await http.get('/v1/recovery').expect(401);
+  const status=(await http.get('/v1/status').expect(200)).body;
+  assert.equal(status.profileV1,true);
+  assert.deepEqual(Object.keys(status).sort(),['profileV1','recovery','revision','roomPersonal']);
+  const seed={clientId:'sample-agenda',kind:'agenda',title:'Agenda A',note:'Privat',time:'',done:false,updatedAt:100};
+  const note={...seed,kind:'note',clientId:'sample-note',title:'Catatan'};
+  await sync([seed,note,{...seed,clientId:'external-1',source:'calendar'}]);
+  const saved=(await act(a,'save',await get(a)).expect(200)).body;
+  assert.equal(saved.count,2);
+  assert.ok(!JSON.stringify(saved).includes('Privat'));
+  assert.equal((await get(b)).count,0);
+  await act(b,'restore',saved).expect(409);
+  const {cursor}=await sync([{...seed,deleted:true,updatedAt:200},{...note,title:'Baru',updatedAt:200}]);
+  await act(a,'restore',saved).expect(409);
+  const preview=await get(a);
+  assert.equal(preview.missing,1);
+  assert.equal((await act(a,'restore',preview).expect(200)).body.restored,1);
+  await act(a,'restore',preview).expect(409);
+  const delta=await sync([],cursor);
+  assert.deepEqual(delta.items.map((x:any)=>x.title),['Agenda A']);
+  assert.equal((await sync([])).items.find((x:any)=>x.clientId===note.clientId).title,'Baru');
+  await act(a,'remove',await get(a)).expect(200);
+  assert.equal((await get(a)).id,null);
+  assert.equal((await sync([])).items.length,3);
+});

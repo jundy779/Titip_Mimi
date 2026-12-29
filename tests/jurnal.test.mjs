@@ -12,7 +12,7 @@ function fakeServer() {
       if (!body) {
         const since = Number(new URL('http://x' + path).searchParams.get('since'));
         const out = [...docs.entries()].filter(([, d]) => d.seq > since).map(([key, d]) => ({ key, data: d.data, updatedAt: d.updatedAt }));
-        return { docs: out, cursor: seq, more: false };
+        return { profileV1: true, docs: out, cursor: seq, more: false };
       }
       const res = [];
       for (const c of body.changes) {
@@ -113,4 +113,18 @@ test('ulang tahun dan Jaga Diri dua arah tanpa kontak atau waktu notifikasi loka
   await syncJournal(server.call,b,'uji',3);
   await syncJournal(server.call,a,'uji',4);
   assert.deepEqual(JSON.parse(a.getItem('mimi-birthday-v1')),{md:''});
+});
+
+test('server lama tetap menerima jurnal, profil lokal menyusul saat didukung',async()=>{
+  const server=fakeServer(),a=new Store();
+  const old=async (path,body)=>({...await server.call(path,body),profileV1:false});
+  a.setItem('mimi-birthday-v1',JSON.stringify({md:'03-11'}));
+  a.setItem('mimi-wins-v1',JSON.stringify([{at:'2026-11-20',kind:'baca'}]));
+  let pending=false;
+  await syncJournal(old,a,'uji',1,()=>{pending=true});
+  assert.equal(pending,true);
+  assert.equal(server.docs.has('mimi-wins-v1'),true);
+  assert.equal(server.docs.has('mimi-birthday-v1'),false);
+  await syncJournal(server.call,a,'uji',2);
+  assert.deepEqual(server.docs.get('mimi-birthday-v1').data,{md:'03-11'});
 });

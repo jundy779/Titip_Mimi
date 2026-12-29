@@ -51,6 +51,19 @@ import LineIcon from './LineIcon.astro';
       <div data-account>
       <h3>Akun Titip Mimi</h3>
       <p data-account-status role="status"></p>
+      <div hidden data-account-tools>
+        <p data-sync-detail></p>
+        <button type="button" data-sync-now>Sinkron sekarang</button>
+        <details data-recovery>
+          <summary>Cadangan titipan</summary>
+          <p>Satu salinan di akun untuk catatan, kartu akun dan agenda pribadi. Tautan lampiran ikut disimpan. File, kalender terhubung, jurnal dan kenangan Mimi tidak disalin.</p>
+          <p role="status"></p>
+          <button type="button" class="quiet" data-op="read">Periksa lagi</button>
+          <button type="button" data-op="save">Buat cadangan</button>
+          <button type="button" data-op="restore" hidden>Pulihkan</button>
+          <button type="button" class="quiet" data-op="remove" hidden>Hapus cadangan</button>
+        </details>
+      </div>
       <div data-google-button></div>
       <div data-migrate hidden>
       <p data-migrate-text></p>

@@ -194,7 +194,27 @@ test('pencarian aman dari karakter khusus LIKE', async () => {
 test('migrasi database tercatat dan bisa dibuka ulang', () => {
   const v = ctx.db.prepare('SELECT version FROM schema_version').get() as { version: number };
   assert.equal(v.version, SCHEMA_VERSION);
-  assert.equal(SCHEMA_VERSION, 14);
+  assert.equal(SCHEMA_VERSION, 15);
+});
+
+test('migrasi 14 ke 15 menjaga titipan dan memori, tanpa membuat salinan otomatis', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mimi-recovery-'));
+  const path = join(dir, 'v14.sqlite');
+  const old = openDatabase(path, 14);
+  try {
+    old.prepare("INSERT INTO users (id,google_sub,email,created_at) VALUES ('a','g','a@example.test',1)").run();
+    old.prepare("INSERT INTO items (owner_id,client_id,kind,data,updated_at,seq) VALUES ('a','uji-nota','note','{}',5,1)").run();
+    old.prepare("INSERT INTO mimi_events (owner,event_id,data) VALUES ('a','uji-pet','{}')").run();
+  } finally { old.close(); }
+  const db = openDatabase(path);
+  try {
+    assert.deepEqual(db.prepare('SELECT client_id,deleted,seq FROM items').get(),{client_id:'uji-nota',deleted:0,seq:1});
+    assert.deepEqual(db.prepare('SELECT event_id FROM mimi_events').get(),{event_id:'uji-pet'});
+    assert.deepEqual(db.prepare('SELECT * FROM item_snapshots').all(),[]);
+    db.prepare("INSERT INTO item_snapshots(owner_id,id,at,entries) VALUES ('a','uji',10,'[]')").run();
+    db.prepare("DELETE FROM users WHERE id='a'").run();
+    assert.deepEqual(db.prepare('SELECT * FROM item_snapshots').all(),[]);
+  } finally { db.close(); rmSync(dir,{recursive:true,force:true}); }
 });
 
 test('database versi 1 berisi data naik ke versi terbaru tanpa kehilangan apa pun', () => {

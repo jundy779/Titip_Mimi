@@ -271,6 +271,10 @@ const migrations: string[] = [
   `CREATE TABLE mimi_events (seq INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, event_id TEXT NOT NULL, data TEXT NOT NULL, UNIQUE(owner,event_id));
    CREATE INDEX mimi_events_owner ON mimi_events(owner,seq);
    CREATE TABLE mimi_pass (digest TEXT PRIMARY KEY, session_id TEXT NOT NULL, expires INTEGER NOT NULL, ticket INTEGER NOT NULL);`,
+  `CREATE TABLE item_snapshots (
+    owner_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    id TEXT NOT NULL, at INTEGER NOT NULL, entries TEXT NOT NULL
+  );`,
 ];
 
 export type Db = Database.Database;

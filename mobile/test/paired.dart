@@ -41,6 +41,33 @@ void main() {
     await sync.sync();
     expect(sync.status, isEmpty);
     expect(sync.dirty, isEmpty);
+    expect(sync.syncChecked, isTrue);
+    expect(sync.pendingItems, 0);
+    expect(sync.lastSync, greaterThan(0));
+    final summary = await sync.call('/v1/recovery');
+    expect(summary['id'], isNull);
+    final snapshot = await sync.call('/v1/recovery', {
+      'action': 'save', 'id': null, 'rev': summary['rev'],
+    });
+    expect(snapshot['count'], 1);
+    expect(snapshot['missing'], 0);
+    // Hapus dari Flutter, pulihkan lalu pastikan web membaca agenda yang sama.
+    entries = sync.stamp(entries, <Entry>[]);
+    await sync.sync();
+    expect(entries, isEmpty);
+    final preview = await sync.call('/v1/recovery');
+    expect(preview['missing'], 1);
+    final restored = await sync.call('/v1/recovery', {
+      'action': 'restore', 'id': preview['id'], 'rev': preview['rev'],
+    });
+    expect(restored['restored'], 1);
+    await sync.sync();
+    expect(entries.single.id, original.id);
+    expect(entries.single.title, 'Jahitan sudah diambil');
+    expect(sync.pendingItems, 0);
+    await sync.call('/v1/recovery', {
+      'action': 'remove', 'id': snapshot['id'], 'rev': restored['rev'],
+    });
     await sync.call('/v1/auth/logout', {});
     await sync.sync();
     expect(sync.signedIn, isFalse);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -51,6 +52,7 @@ Map<String, dynamic> win(String at, String text) => {'kind': 'win', 'text': text
 List<String> wins(SharedPreferences p) => (jsonDecode(p.getString('mimi-wins-v1') ?? '[]') as List).map((w) => '${w['text']}').toList();
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   // SharedPreferences tiruan hanya punya satu tempat; HP dan web dipisah dengan menukar isinya.
   Future<SharedPreferences> device(Map<String, Object> values) async {
     SharedPreferences.setMockInitialValues(values);
@@ -113,6 +115,37 @@ void main() {
     // Nilai dari src/scripts/mimi-journal.mjs digest('{"a":1}') supaya HP dan web sepakat kapan catatan berubah.
     expect(journalDigest('{"a":1}'), journalDigestWeb);
     expect(mergeJournalDoc({'a': ['x'], 'b': ''}, {'a': ['y'], 'b': 'isi'}), {'a': ['x', 'y'], 'b': 'isi'});
+  });
+
+  test('jawaban sinkron yang terlambat tidak menulis data setelah keluar', () async {
+    final prefs = await device({
+      'mimi_server': 'https://server.invalid',
+      'mimi_user': jsonEncode({'id':'uji'}),
+      'mimi_token':'akun-uji',
+      'mimi_migrated':true,
+    });
+    final started = Completer<void>();
+    final reply = Completer<http.Response>();
+    final client = MockClient((request) async {
+      if (request.url.path == '/v1/sync') {
+        started.complete();
+        return reply.future;
+      }
+      return http.Response('{}', 200);
+    });
+    final sync = MimiSync(prefs, client: client);
+    addTearDown(sync.dispose);
+    final pending = sync.sync();
+    await started.future;
+    await sync.logout();
+    reply.complete(http.Response(jsonEncode({'cursor':77,'items':[], 'results':[]}), 200));
+    await pending;
+    expect(sync.signedIn, isFalse);
+    expect(sync.cursor, 0);
+    expect(sync.lastSync, 0);
+    expect(sync.syncChecked, isFalse);
+    expect(prefs.getInt('mimi_cursor'), 0);
+    expect(sync.status, contains('Sudah keluar'));
   });
 
   test('respons HTML ketika koneksi bermasalah tidak menghapus antrean HP', () async {

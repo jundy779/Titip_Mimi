@@ -13,6 +13,7 @@ import 'entry.dart';
 import 'iqlima.dart';
 import 'jurnal.dart' show profileField;
 import 'server.dart';
+import 'recovery.dart';
 
 const careShownKey = 'care_shown';
 const birthdayKey = 'birthday';
@@ -507,11 +508,13 @@ class _AccountCardState extends State<AccountCard> {
           ),
         ] else ...[
           Row(children: [
-            Icon(s.migrated ? Icons.cloud_done_outlined : Icons.cloud_upload_outlined, size: 20, color: colors.primary),
+            Icon(s.syncChecked && s.pendingItems == 0 ? Icons.cloud_done_outlined : Icons.cloud_upload_outlined, size: 20, color: colors.primary),
             const SizedBox(width: 8),
             Expanded(
               child: Text(s.migrated
-                  ? (when.isEmpty ? 'Titipanmu sama di HP, web, dan Telegram.' : 'Tersinkron $when. Titipanmu sama di HP, web, dan Telegram.')
+                  ? (s.pendingItems > 0 ? '${s.pendingItems} perubahan titipan menunggu.'
+                      : s.syncChecked ? 'Titipan dan jurnal tersinkron pukul $when.'
+                      : when.isEmpty ? 'Menunggu pemeriksaan akun.' : 'Sinkron terakhir pukul $when.')
                   : 'Pindahkan ${widget.localCount} titipan dari HP ini ke akunmu? Titipan di HP tetap ada.'),
             ),
           ]),
@@ -532,6 +535,7 @@ class _AccountCardState extends State<AccountCard> {
             ),
           ]),
         ],
+        if (s.ready) RecoveryPanel(key: ValueKey(s.user?['id']), sync: s),
         if (s.status.isNotEmpty || note.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text(s.status.isNotEmpty ? s.status : note),

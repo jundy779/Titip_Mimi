@@ -68,6 +68,12 @@ export function sharedMood(rows,now){
   let last;
   for(const x of rows)if(moodMap[x.kind]&&x.at<=now&&(!last||x.at>last.at))last=x;
   if(last&&now-last.at<900000&&stamp(now).date===stamp(last.at).date)return moodMap[last.kind];
+  // Setelah reaksi singkat, gabungkan beberapa jenis kegiatan sejak tengah malam WIB.
+  const start=Math.floor((now+7*3600000)/dayMs)*dayMs-7*3600000;
+  const today=new Set(rows.filter(x=>x.at>=start&&x.at<=now&&moodMap[x.kind]).map(x=>x.kind));
+  if(today.has('done')&&today.has('read'))return 'Bangga dan terharu';
+  if(today.has('play')&&today.has('feed')&&today.has('pet'))return 'Bahagia';
+  if(today.has('wash')&&today.has('pet'))return 'Rileks';
   return '';
 }
 
@@ -91,7 +97,9 @@ export function mountPersonal(room,notify){
     const text=routine(state.album,Date.now());
     el('routine').textContent=text||'Mimi mengingat kebiasaan setelah kegiatan yang sama di waktu serupa pada tiga hari berbeda.';
     const rows=state.album.filter(x=>!el('stars').checked||x.pin);
+    rows.sort((a,b)=>b.at-a.at);
     album.replaceChildren();
+    let previousDate='';
     for(const x of rows.slice(0,limit)){
       const row=make('li',''),label=labels[x.kind]+(x.place?' · '+places[x.place]:'');
       const star=make('button','');
@@ -105,6 +113,13 @@ export function mountPersonal(room,notify){
       star.setAttribute('aria-pressed',String(!!x.pin));
       star.onclick=()=>change('pin',{target:x.id,on:!x.pin});
       const desc=make('span',label);
+      const date=stamp(x.at).date;
+      if(date!==previousDate){
+        const day=make('strong',date===today?'Hari ini':new Date(x.at).toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Jakarta'}));
+        day.className='memory-day';
+        desc.prepend(day);
+        previousDate=date;
+      }
       desc.append(make('small',fmt.format(x.at)+' WIB'));
       row.append(desc,star);album.append(row);
     }

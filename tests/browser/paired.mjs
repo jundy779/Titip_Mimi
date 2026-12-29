@@ -96,6 +96,30 @@ try {
   await page.locator('.collection-item').filter({hasText:'Jahitan sudah diambil'}).waitFor();
   assert.equal(await page.locator('.collection-item').count(),1);
   await profile();
+  const backup=page.locator('[data-recovery]');
+  await backup.locator('summary').click();
+  await backup.getByText('Belum ada cadangan pribadi.').waitFor();
+  await backup.locator('[data-op=save]').click();
+  await page.locator('dialog.device-ask button.primary').click();
+  await backup.getByText(/Cadangan disimpan.*1 titipan/).waitFor();
+  assert.equal(await backup.locator('[data-op=restore]').isVisible(),false);
+  // Simulasikan penghapusan dari sesi akun yang sama, lalu pulihkan via UI.
+  await page.evaluate(async()=>{
+    const sync=async changes=>(await fetch('/v1/sync',{method:'POST',
+      headers:{'Content-Type':'application/json','X-Mimi':'1'},body:JSON.stringify({changes,since:0})})).json();
+    const {items:[item]}=await sync([]);
+    await sync([{...item,deleted:true,updatedAt:item.updatedAt+1}]);
+  });
+  await backup.locator('[data-op=read]').click();
+  await backup.locator('[data-op=restore]').click();
+  await page.locator('dialog.device-ask button.primary').click();
+  await backup.getByText(/1 dipulihkan di akun/).waitFor();
+  await page.keyboard.press('Escape');
+  await go('Koleksi');
+  await page.locator('.collection-item').filter({hasText:'Jahitan sudah diambil'}).waitFor();
+  assert.equal(await page.locator('.collection-item').count(),1);
+  await profile();
+  console.log('OK pulihkan satu titipan lewat Profil tanpa duplikasi');
   const loggedOut = page.waitForEvent('load');
   await page.locator('[data-logout]').click();
   await loggedOut;
