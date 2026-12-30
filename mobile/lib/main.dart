@@ -1289,7 +1289,8 @@ class _RoomState extends ConsumerState<Room> {
               padding: const EdgeInsets.only(right: 12),
               child: IconButton.filled(
                 tooltip: 'Titip sesuatu',
-                icon: const Icon(Icons.add),
+                style: IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+                icon: Icon(Icons.add, color: Theme.of(context).colorScheme.onPrimary),
                 onPressed: () => edit(null, filter == 'Semua' ? null : filter),
               ),
             ),
