@@ -539,6 +539,10 @@
   "✨"
  ],
  "vaults": {
+  "mimi": {
+   "label": "Brankas Sandi",
+   "url": ""
+  },
   "google": {
    "label": "Google Password Manager",
    "url": "https://passwords.google.com"

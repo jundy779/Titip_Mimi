@@ -45,6 +45,7 @@ try {
   await page.keyboard.press('Escape');
   await go('Hari Ini');
   await page.setViewportSize({width:1440,height:900});
+  await page.clock.install();
   await page.clock.setFixedTime(new Date('2026-12-30T13:00:00Z'));
   await page.reload();
   await page.locator('.moonlit').waitFor();
@@ -73,7 +74,16 @@ try {
   await snap(page,'edit');
   await page.getByText('Simpan sandi',{exact:true}).click();
   await page.locator('#list button').waitFor();
-  await page.click('#lock');
+  await page.locator('#list button').click();
+  await page.click('#reveal');
+  await page.clock.fastForward(13000);
+  assert.equal(await page.getAttribute('#password','type'),'password');
+  await page.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.hidden;
+  });
+  await page.locator('#phrase').waitFor();
   assert.equal(await page.inputValue('#password'),'');
   await unlock(page,'frasa salah untuk uji');
   await page.locator('#status').filter({hasText:'tidak cocok'}).waitFor();
@@ -98,6 +108,11 @@ try {
   await page.locator('#list button').click();
   await page.fill('#service',service+' web');
   await app.fill('#service',service+' mobile');
+  await app.context().setOffline(true);
+  await app.getByText('Simpan sandi',{exact:true}).click();
+  await app.locator('#status').filter({hasText:'Periksa internet'}).waitFor();
+  assert.equal(await app.inputValue('#service'),service+' mobile');
+  await app.context().setOffline(false);
   await app.getByText('Simpan sandi',{exact:true}).click();
   await app.locator('#list button').waitFor();
   await page.getByText('Simpan sandi',{exact:true}).click();
@@ -126,7 +141,14 @@ try {
   await app.locator('#list button').click();
   app.once('dialog',d=>d.accept());await app.click('#remove');
   await app.locator('#empty').waitFor();
-  await page.click('#refresh');await page.locator('#empty').waitFor();
+  await page.clock.fastForward(31000);
+  await page.locator('#empty').waitFor();
+  await page.clock.fastForward(901000);
+  await page.locator('#status').filter({hasText:'Sesi selesai'}).waitFor();
+  assert.equal(await page.isVisible('#shelf'),false);
+  const res=await fetch(base+'/brankas.html');
+  for(const [key,v] of [['cache-control','no-store'],['x-frame-options','DENY'],['referrer-policy','no-referrer']])assert.equal(res.headers.get(key),v);
+  assert.ok(res.headers.get('content-security-policy').includes("frame-ancestors 'none'"));
   const persisted=await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]));
   for(const text of [phrase,password,service,loginId]){
     assert.ok(!trace.join('').includes(text)&&!persisted.includes(text),'data terbaca di luar brankas');
