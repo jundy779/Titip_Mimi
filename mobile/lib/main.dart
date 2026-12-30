@@ -1283,6 +1283,17 @@ class _RoomState extends ConsumerState<Room> {
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         surfaceTintColor: Colors.transparent,
         titleSpacing: 16,
+        actions: [
+          if (widget.index == 1 && !wide)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: IconButton.filled(
+                tooltip: 'Titip sesuatu',
+                icon: const Icon(Icons.add),
+                onPressed: () => edit(null, filter == 'Semua' ? null : filter),
+              ),
+            ),
+        ],
         title: Row(mainAxisSize: MainAxisSize.min, children: [
           Image.asset('assets/mimi/v1/bow.webp', height: 26, cacheHeight: 78, excludeFromSemantics: true),
           const SizedBox(width: 10),
@@ -1314,7 +1325,7 @@ class _RoomState extends ConsumerState<Room> {
                 ),
               ),
             ),
-      floatingActionButton: widget.index == 3 || widget.index == 0
+      floatingActionButton: widget.index == 3 || widget.index == 0 || (widget.index == 1 && !wide)
           ? null
           : FloatingActionButton.extended(
               elevation: 0,

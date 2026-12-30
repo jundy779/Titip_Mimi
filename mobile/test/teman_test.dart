@@ -125,7 +125,8 @@ void main() {
     var changed = 0;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: CareBanner(prefs: prefs, now: DateTime(2026, 11, 28, 9, 10), changed: () => changed++))));
     expect(find.text('Minum air'), findsOneWidget);
-    await tester.tap(find.text('Udah ♡'));
+    expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
+    await tester.tap(find.text('Udah'));
     await tester.pumpAndSettle();
     expect(changed, 1);
     expect(jsonDecode(prefs.getString(careShownKey)!)['water-09:00'], '2026-11-28');
@@ -159,6 +160,21 @@ void main() {
     expect(saved.place, 'Gedung Serbaguna Melati, Jl. Kenanga No. 5');
     expect(saved.body, startsWith('Dari foto undangan:'));
     expect(saved.body, endsWith('bawa kado'));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Koleksi di HP menampilkan brankas tanpa menutupi daftar titipan', (tester) async {
+    await boot(tester);
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.collections_bookmark_outlined).first);
+    await tester.pumpAndSettle();
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byTooltip('Titip sesuatu'), findsOneWidget);
+    await tester.tap(find.text('Brankas Sandi'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Masuk dari Profil dulu untuk membuka brankas.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

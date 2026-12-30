@@ -216,7 +216,7 @@ class CareBanner extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(due.label, style: Theme.of(context).textTheme.titleMedium),
-                Text(due.text),
+                Text(due.text.replaceFirst(RegExp(r'\s*♡$'), '.')),
               ]),
             ),
           ]),
@@ -224,7 +224,11 @@ class CareBanner extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: Wrap(spacing: 8, children: [
               TextButton(onPressed: close, child: const Text('Nanti')),
-              FilledButton(onPressed: () async { await logWin(prefs, 'care', due.label); await close(); }, child: const Text('Udah ♡')),
+              FilledButton.icon(
+                onPressed: () async { await logWin(prefs, 'care', due.label); await close(); },
+                icon: const Icon(Icons.favorite_border_rounded, size: 17),
+                label: const Text('Udah'),
+              ),
             ]),
           ),
         ]),
