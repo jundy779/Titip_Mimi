@@ -107,3 +107,34 @@ test('v15 menyimpan surat dan kapsul lama beserta cadangan yang dapat dibuka ter
   assert.deepEqual(restored.prepare('SELECT event_id FROM mimi_events').get(),{event_id:'pet-01'});
   restored.close();
 });
+
+test('v16 ke v17 menjaga surat kejutan dan memulai brankas kosong',async t=>{
+  const dir=temp();
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const file=join(dir,'uji.sqlite');
+  const old=openDatabase(file,16);
+  old.exec(`INSERT INTO users(id,google_sub,email,created_at) VALUES
+        ('a','a','a@test.invalid',1),('b','b','b@test.invalid',1);
+    INSERT INTO partners VALUES ('a','b','p',1),('b','a','p',1);
+    INSERT INTO letters(id,from_id,to_id,body,created_at,open_at,surprise) VALUES
+        ('surprise','a','b','surat uji',30,300000,1);`);
+  const copy=await beforeMigration(file);
+  old.close();
+  assert.ok(copy);
+  assert.equal(copy.from,16);
+  assert.equal(statSync(copy.target).mode&0o777,0o600);
+  const live=openDatabase(file);
+  const query="SELECT body,open_at,surprise FROM letters WHERE id='surprise'";
+  const letter={body:'surat uji',open_at:300000,surprise:1};
+  assert.deepEqual(live.prepare(query).get(),letter);
+  assert.deepEqual(live.prepare('SELECT * FROM vaults').all(),[]);
+  assert.deepEqual(live.pragma('foreign_key_check'),[]);
+  live.close();
+  const target=join(dir,'pulih.sqlite');
+  writeFileSync(target,readFileSync(copy.target));
+  const restored=new Database(target,{readonly:true});
+  assert.equal(restored.pragma('integrity_check',{simple:true}),'ok');
+  assert.deepEqual(restored.prepare('SELECT version FROM schema_version').get(),{version:16});
+  assert.deepEqual(restored.prepare(query).get(),letter);
+  restored.close();
+});

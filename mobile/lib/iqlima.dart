@@ -425,6 +425,7 @@ class Vault {
   final String label, url, hint;
 }
 const vaults = <String, Vault>{
+  'mimi': Vault('Brankas Sandi'),
   'google': Vault('Google Password Manager', url: 'https://passwords.google.com'),
   'apple': Vault('Kata Sandi iPhone/Mac (iCloud)', hint: 'Buka pengelola kata sandi di iPhone atau Mac, lalu cari nama layanannya.'),
   'bitwarden': Vault('Bitwarden', url: 'https://vault.bitwarden.com'),

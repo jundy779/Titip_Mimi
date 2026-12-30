@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>Brankas Sandi · Ruang Iqlima</title>
+<link rel="icon" href="/favicon.png">
+<link rel="stylesheet" href="/brankas.css">
+<script type="module" src="/brankas.js"></script>
+</head>
+<body>
+<header><a href="/" id="back">‹ Ruang Iqlima</a><button id="lock" hidden>Kunci sekarang</button></header>
+<main>
+ <section class="heading">
+  <img src="/mimi/privacy.webp" width="100" height="100" alt="">
+  <div><h1>Brankas Sandi</h1><p id="hint">Mimi sedang memeriksa sesi kamu…</p></div>
+ </section>
+ <p role="status" id="status" tabindex="-1"></p>
+ <form id="gate" hidden autocomplete="off">
+  <label>Frasa utama<input type="password" id="phrase" autocomplete="off" required maxlength="256" autocapitalize="none" spellcheck="false"></label>
+  <div id="setup" hidden>
+   <p>Pakai minimal 16 karakter. Pilih beberapa kata acak, berbeda dari sandi Google.</p>
+   <label>Ulangi frasa utama<input type="password" id="repeat" autocomplete="off" maxlength="256" autocapitalize="none" spellcheck="false"></label>
+   <p>Simpan salinannya di tempat aman. Kalau lupa, isi brankas tidak bisa dipulihkan oleh Mimi.</p>
+  </div>
+  <button class="primary" id="unlock">Buka brankas</button>
+ </form>
+ <section hidden id="shelf">
+  <div class="toolbar"><button class="primary" id="add">Tambah sandi</button><button id="refresh">Muat ulang</button><button id="rotate">Ubah frasa</button></div>
+  <label>Cari di brankas<input id="search" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Nama layanan atau akun"></label>
+  <ul id="list"></ul>
+  <p id="empty">Belum ada sandi. Simpan yang pertama di sini.</p>
+ </section>
+ <form id="editor" autocomplete="off" hidden>
+  <h2 id="editTitle">Tambah sandi</h2>
+  <label>Nama layanan<input id="service" required maxlength="120" autocomplete="off" spellcheck="false"></label>
+  <label>Email atau nama pengguna<input id="login" maxlength="240" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+  <label>Kata sandi<input id="password" required type="password" autocomplete="off" maxlength="1024" spellcheck="false" autocapitalize="none"></label>
+  <div class="toolbar"><button type="button" id="reveal">Lihat</button><button type="button" id="copy">Salin</button><button type="button" id="make">Buat acak</button></div>
+  <p id="copyNote">Kalau disalin, sandi bisa tersimpan di riwayat papan klip perangkat.</p>
+  <div class="toolbar"><button class="primary">Simpan sandi</button><button type="button" id="cancel">Batal</button><button type="button" id="remove">Hapus</button></div>
+ </form>
+ <form id="change" autocomplete="off" hidden>
+  <h2>Ubah frasa utama</h2>
+  <label>Frasa saat ini<input type="password" id="old" required autocomplete="off" maxlength="256"></label>
+  <label>Frasa baru<input type="password" id="fresh" required autocomplete="off" maxlength="256"></label>
+  <label>Ulangi frasa baru<input type="password" id="confirmNew" required autocomplete="off" maxlength="256"></label>
+  <p>Gunakan minimal 16 karakter dan simpan frasa baru dengan aman. Setelah disimpan, gunakan frasa baru di semua perangkat.</p>
+  <div class="toolbar"><button class="primary">Simpan frasa baru</button><button type="button" id="abort">Batal</button></div>
+ </form>
+ <footer>Isi brankas dienkripsi di perangkat dan disinkronkan saat online. Brankas terkunci ketika halaman ditinggalkan atau setelah dua menit tanpa aktivitas. Perubahan yang belum disimpan akan hilang.</footer>
+</main>
+</body></html>

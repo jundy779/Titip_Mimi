@@ -360,8 +360,31 @@ if(rows.length){
 agendaList(schedule,rows);
 }
 
+function mountVault(page){
+  const button=page.querySelector('[data-vault]');
+  const note=page.querySelector('[data-vault-note]');
+  button.onclick=async()=>{
+    note.hidden=false;
+    if(!sync.state.user){note.textContent='Masuk dari Profil dulu untuk membuka brankas.';return}
+    button.disabled=true;
+    note.textContent='Membuka brankas…';
+    const owner=sync.state.user.id;
+    try{
+      const target=new URL('/brankas.html',sync.apiBase||location.origin);
+      if(target.protocol!=='https:'&&target.hostname!=='127.0.0.1'&&target.hostname!=='localhost')throw Error();
+      const {key}=await sync.call('/v1/vault/ticket',{});
+      if(!button.isConnected||sync.state.user?.id!==owner)return;
+      if(!/^[0-9a-f]{64}$/.test(key))throw Error();
+      target.hash=new URLSearchParams({ticket:key,theme:document.documentElement.dataset.theme||'light'});
+      note.hidden=true;
+      location.assign(target.href);
+    }catch{note.textContent='Brankas belum terhubung. Periksa koneksi dan akun di Profil.'}
+    finally{button.disabled=false}
+  };
+}
 function collection(page){
   page.append(el('collection-template').content.cloneNode(true));
+  mountVault(page);
   const field=page.querySelector('input');
   const filters=page.querySelector('.chips');
   const summary=page.querySelector('.collection-summary [role=status]');
@@ -598,7 +621,11 @@ function placeLine(place){
 // Pengelola kata sandi: tunjukkan tempatnya dan, bila ada versi web, tautan untuk membukanya.
 function vaultLine(id){
   const v=vaults[id];const p=make('p','');p.append(icon('key'),document.createTextNode(' Kata sandi di: '+v.label+' '));p.className='vault-line icon-line';
-  if(v.url){const a=make('a','Buka '+v.label.replace(/ \(.*\)$/,''));a.href=v.url;a.target='_blank';a.rel='noopener noreferrer';p.append(a)}
+  if(id==='mimi'){
+    const open=make('button','Buka brankas'),note=make('small','');
+    open.type='button';open.dataset.vault='';note.dataset.vaultNote='';note.hidden=true;
+    note.setAttribute('role','status');p.append(open,note);mountVault(p);
+  }else if(v.url){const a=make('a','Buka '+v.label.replace(/ \(.*\)$/,''));a.href=v.url;a.target='_blank';a.rel='noopener noreferrer';p.append(a)}
   else if(v.hint)p.append(make('small',v.hint));
   return p;
 }
@@ -616,8 +643,11 @@ const devices=createDevices({sync,notify:text=>{el('notice').textContent=text}})
 function mountGreeting(p){
   const title=p.querySelector('.greeting h1'), line=p.querySelector('.mimi-line');
   const pet=p.querySelector('.welcome-pet'), status=p.querySelector('#pet-status');
+  const now=new Date(),intro=p.querySelector('.intro');
+  intro.dataset.hour=String(now.getHours());
+  intro.classList.toggle('moonlit',now.getHours()<4||now.getHours()>=18);
   if(manjaOn()){
-    const hello=greeting(new Date(),visitState);
+    const hello=greeting(now,visitState);
     title.textContent=hello.title;
     line.textContent=hello.line;line.hidden=false;
   }
@@ -636,6 +666,12 @@ function home(p){
  mountDailyList(p.querySelector('.mimi-list'), day);
  p.querySelector('.date').textContent=today.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'});
  mountGreeting(p);
+ mountVault(p);
+ for(const button of p.querySelectorAll('[data-library]')){
+   const kind=button.dataset.library;
+   button.querySelector('span').textContent=items.filter(item=>kindOf(item)===kind).length;
+   button.onclick=()=>{selectedKind=kind;search='';tab='Koleksi';render();p.querySelector('input')?.focus()};
+ }
  mountToday(p,iqlimaApi);
  mountRaporBanner(p,items,text=>{el('notice').textContent=text});
  partner.mountToday(p.querySelector('[data-letters]'));
@@ -780,6 +816,8 @@ function updateClock(){
     if(tab==='Hari Ini'||tab==='Agenda'){render();return}
   }
   refreshReminder();
+  const intro=document.querySelector('#page .journal .intro');
+  if(intro&&Number(intro.dataset.hour)!==now.getHours())mountGreeting(el('page'));
   careTick(iqlimaApi,now);
 }
 setInterval(updateClock,5000);

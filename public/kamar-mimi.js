@@ -406,17 +406,26 @@ try{saver.checked=localStorage.getItem('mimi-power-save')==='1'}catch{}
 saver.onchange=()=>{
  try{localStorage.setItem('mimi-power-save',saver.checked?'1':'0')}catch{}
 };
+// Saat kanvas di luar layar, teruskan simulasi tanpa callback setiap frame layar.
+let raf=0,offscreenTimer=0;
+function scheduleTick(){
+ cancelAnimationFrame(raf);
+ clearTimeout(offscreenTimer);
+ if(document.hidden)return;
+ if(visible||frames)raf=requestAnimationFrame(tick);
+ else offscreenTimer=setTimeout(()=>tick(performance.now()),100);
+}
 if('IntersectionObserver' in window){
- const view=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting},{rootMargin:'70px'});
+ const view=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;scheduleTick()},{rootMargin:'70px'});
  view.observe(canvas);
 }
-document.addEventListener('visibilitychange',()=>{lastFrame=null;voice.pause(document.hidden)});
+document.addEventListener('visibilitychange',()=>{lastFrame=null;voice.pause(document.hidden);scheduleTick()});
 document.addEventListener('pointerdown',voice.unlock,true);
 document.addEventListener('keydown',voice.unlock,true);
 let frames=null;
 el('meter').hidden=!scene;
 el('measure').onclick=()=>{
- frames=[];
+ frames=[];scheduleTick();
  el('measure').disabled=true;
  el('frames').textContent='Pengukuran berjalan…';
  canvas.scrollIntoView({block:'center'});
@@ -443,11 +452,11 @@ function sample(now){
  frames=null;el('measure').disabled=false;
 }
 function tick(now){
- requestAnimationFrame(tick);if(document.hidden)return;
+ scheduleTick();if(document.hidden)return;
  const idle=now-lastInput>12000&&activePointer===null&&gesture==='idle'&&!s.roaming&&!s.biting&&s.motion==='rest';
  const draw=visible||!!frames;
  const sleeping=s.habit==='sleep'||s.habit==='side'||s.doze;
- const fps=!draw?10:!frames&&idle&&sleeping?12:!frames&&idle?(saver.checked?15:24):saver.checked?30:0;
+ const fps=!draw?0:!frames&&idle&&sleeping?12:!frames&&idle?(saver.checked?15:24):saver.checked?30:0;
  if(fps&&lastFrame!==null&&now-lastFrame<1000/fps-1)return;
  s.throttled=!!fps;
  s.saver=saver.checked;
@@ -585,5 +594,5 @@ if(s.birthday)say('Selamat ulang tahun, Iqlima! Mimi pakai surai singa khusus bu
 else if(s.leo)say('Rawr! Musim Leo, Mimi pakai surai singa biar kembaran sama kamu ♡');
 if(!room&&life.mood()==='kangen'&&!s.birthday)setTimeout(()=>{if(!interacted)greet(life.greeting())},400);
 room?.start(refreshRoom);
-requestAnimationFrame(tick);
+scheduleTick();
 if(location.search.includes('mimi-debug'))Object.assign(globalThis,{__life:life,__kitten:s,__garden:garden});

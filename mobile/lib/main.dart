@@ -712,7 +712,9 @@ class _RoomState extends ConsumerState<Room> {
                 if (vaults[e.extra['vault']] case final v?)
                   info(Icons.key_outlined, [
                     Text('Kata sandi di: ${v.label}'),
-                    if (v.url.isNotEmpty)
+                    if (e.extra['vault'] == 'mimi')
+                      link('Buka brankas', () => openVault(context, ref.read(syncProvider)))
+                    else if (v.url.isNotEmpty)
                       link('Buka ${v.label}', () => openLink(context, v.url))
                     else if (v.hint.isNotEmpty)
                       Text(v.hint, style: TextStyle(color: soft)),
@@ -1281,6 +1283,18 @@ class _RoomState extends ConsumerState<Room> {
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         surfaceTintColor: Colors.transparent,
         titleSpacing: 16,
+        actions: [
+          if (widget.index == 1 && !wide)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: IconButton.filled(
+                tooltip: 'Titip sesuatu',
+                style: IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+                icon: Icon(Icons.add, color: Theme.of(context).colorScheme.onPrimary),
+                onPressed: () => edit(null, filter == 'Semua' ? null : filter),
+              ),
+            ),
+        ],
         title: Row(mainAxisSize: MainAxisSize.min, children: [
           Image.asset('assets/mimi/v1/bow.webp', height: 26, cacheHeight: 78, excludeFromSemantics: true),
           const SizedBox(width: 10),
@@ -1312,7 +1326,7 @@ class _RoomState extends ConsumerState<Room> {
                 ),
               ),
             ),
-      floatingActionButton: widget.index == 3 || widget.index == 0
+      floatingActionButton: widget.index == 3 || widget.index == 0 || (widget.index == 1 && !wide)
           ? null
           : FloatingActionButton.extended(
               elevation: 0,
@@ -1480,6 +1494,18 @@ class _RoomState extends ConsumerState<Room> {
                               ],
                             ),
                           ],
+                          if (widget.index == 1 && (filter == 'Akun' || filter == 'Semua'))
+                            Card(
+                              margin: const EdgeInsets.symmetric(vertical: 10),
+                              clipBehavior: Clip.antiAlias,
+                              child: ListTile(
+                                leading: CustomPaint(size: const Size.square(38), painter: MimiVaultIcon(Theme.of(context).colorScheme.primary)),
+                                title: const Text('Brankas Sandi'),
+                                subtitle: const Text('Disimpan terpisah dengan frasa utama'),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () => openVault(context, ref.read(syncProvider)),
+                              ),
+                            ),
                           if (widget.index == 1 && (filter == 'Akun' || filter == 'Semua'))
                             BillSummary(entries: entries, now: now, onOpen: detail),
                           if (widget.index == 1 && filter == 'Akun')
@@ -1691,6 +1717,8 @@ class HomeHero extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final ink = Color(dark ? 0xfffaecf2 : 0xff4a2b3b);
+    final night = now.hour < 4 || now.hour >= 18;
+    final heading = text.headlineSmall?.copyWith(fontFamily: 'serif', fontWeight: FontWeight.w700, color: ink);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
@@ -1700,11 +1728,13 @@ class HomeHero extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: dark ? const [Color(0xff4a2c3e), Color(0xff3b2b2c)] : const [Color(0xfff9d6df), Color(0xfffde6cf)],
+          colors: dark ? const [Color(0xff4a2c3e), Color(0xff3b2b2c)] : night
+              ? const [Color(0xfffae0e7), Color(0xffd9d5f3)]
+              : const [Color(0xfff9d6df), Color(0xfffde6cf)],
         ),
       ),
       child: Stack(children: [
-        Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: JournalGarden(dark)))),
+        Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: JournalGarden(dark, night: night))))),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 12, 18),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -1712,7 +1742,14 @@ class HomeHero extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${_days[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}', style: text.labelLarge?.copyWith(color: ink.withAlpha(200))),
                 const SizedBox(height: 4),
-                Text(title, style: text.headlineSmall?.copyWith(fontFamily: 'serif', fontWeight: FontWeight.w700, color: ink)),
+                Text.rich(TextSpan(children: [
+                  TextSpan(text: title.replaceFirst(RegExp(r'\s*♡$'), '')),
+                  if (title.endsWith('♡'))
+                    WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(
+                      padding: const EdgeInsets.only(left: 5),
+                      child: Icon(Icons.favorite_border_rounded, size: 21, color: ink),
+                    )),
+                ]), style: heading, semanticsLabel: title),
                 const SizedBox(height: 6),
                 Text(line, style: text.bodyMedium?.copyWith(color: ink.withAlpha(220))),
                 const SizedBox(height: 14),

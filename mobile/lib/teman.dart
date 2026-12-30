@@ -216,7 +216,7 @@ class CareBanner extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(due.label, style: Theme.of(context).textTheme.titleMedium),
-                Text(due.text),
+                Text(due.text.replaceFirst(RegExp(r'\s*♡$'), '.')),
               ]),
             ),
           ]),
@@ -224,7 +224,11 @@ class CareBanner extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: Wrap(spacing: 8, children: [
               TextButton(onPressed: close, child: const Text('Nanti')),
-              FilledButton(onPressed: () async { await logWin(prefs, 'care', due.label); await close(); }, child: const Text('Udah ♡')),
+              FilledButton.icon(
+                onPressed: () async { await logWin(prefs, 'care', due.label); await close(); },
+                icon: const Icon(Icons.favorite_border_rounded, size: 17),
+                label: const Text('Udah'),
+              ),
             ]),
           ),
         ]),
@@ -637,6 +641,28 @@ class _AttachmentUploadState extends State<AttachmentUpload> {
         TextButton.icon(onPressed: busy ? null : pick, icon: const Icon(Icons.attach_file), label: const Text('Tambah foto atau file')),
         if (note.isNotEmpty) Text(note),
       ]);
+}
+
+/// Brankas memakai halaman terisolasi yang sama dengan web. Tidak membawa token akun.
+Future<void> openVault(BuildContext context, MimiSync sync) async {
+  if (!sync.signedIn || sync.server.isEmpty) {
+    _say(context, 'Masuk dari Profil dulu untuk membuka brankas.');
+    return;
+  }
+  try {
+    final base = sync.webUrl('brankas.html');
+    if (base.scheme != 'https') throw StateError('HTTPS diperlukan');
+    final result = await sync.call('/v1/vault/ticket', {});
+    if (!context.mounted) return;
+    final ticket = result['key'] as String;
+    if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(ticket)) throw StateError('Tiket tidak valid');
+    final tone = Theme.of(context).brightness.name;
+    final url = base.replace(fragment: 'ticket=$ticket&app=1&theme=$tone');
+    final opened = await launchUrl(url, mode: LaunchMode.inAppWebView);
+    if (!opened && context.mounted) _say(context, 'Brankas belum bisa dibuka.');
+  } catch (_) {
+    if (context.mounted) _say(context, 'Brankas belum terhubung. Periksa koneksi dan akun di Profil.');
+  }
 }
 
 /// Kamar Mimi (3D) dibuka dari web yang sama dengan server.

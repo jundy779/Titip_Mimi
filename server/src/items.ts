@@ -83,7 +83,7 @@ export function clean(raw: Record<string, unknown>): ItemData | string {
   // luma dan calendar: acara dari kalender tersambung (diisi server, lihat calendars.ts).
   if (raw.source === 'telegram' || raw.source === 'luma' || raw.source === 'calendar') item.source = raw.source;
   // Di mana kata sandinya disimpan (bukan kata sandinya), dan tempat acara dari undangan.
-  if (item.kind === 'account' && ['google', 'apple', 'bitwarden', 'onepassword', 'samsung', 'browser', 'other'].includes(raw.vault as string)) item.vault = raw.vault as string;
+  if (item.kind === 'account' && ['mimi', 'google', 'apple', 'bitwarden', 'onepassword', 'samsung', 'browser', 'other'].includes(raw.vault as string)) item.vault = raw.vault as string;
   const place = str(raw.place, 160)?.trim(); if (place) item.place = place;
   if (typeof raw.image === 'string' && raw.image.length <= 500 && /^https:\/\/images\.lumacdn\.com\/[\w\-./=,%]+$/.test(raw.image)) item.image = raw.image;
   if (typeof raw.snoozeUntil === 'number' && Number.isFinite(raw.snoozeUntil) && raw.snoozeUntil > 0) item.snoozeUntil = raw.snoozeUntil;
