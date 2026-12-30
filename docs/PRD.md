@@ -10,7 +10,8 @@
 |---|---|
 | Titip cepat | Simpan teks atau media walaupun belum punya jadwal. Pengingat hanya aktif setelah waktunya jelas dan dikonfirmasi. |
 | Koleksi | Cari judul, isi catatan, atau caption. Buka lampiran dari hasil pencarian maupun agenda. Dukung foto, video, dan dokumen. |
-| Akun digital | Simpan nama layanan, email/label akun dan cara masuk. Izinkan beberapa akun pada layanan yang sama. Kata sandi, PIN dan kode pemulihan disimpan di pengelola kata sandi terpisah. |
+| Akun digital | Simpan nama layanan, email/label akun dan cara masuk. Izinkan beberapa akun pada layanan yang sama. Kartu hanya menunjuk tempat penyimpanan. PIN dan kode pemulihan tetap di pengelola terpisah. |
+| Brankas Sandi (uji) | Dari Koleksi, buat atau buka brankas pribadi lewat frasa utama. Cari, buat acak, salin, sunting, hapus sandi dan ganti frasa. Perlu internet. Hanya data terenkripsi yang disinkronkan lewat API brankas. |
 | Agenda | Rencana tanpa tanggal tetap dapat disimpan. Agenda terjadwal mendukung selesai dan, pada versi terhubung, tunda pengingat. Jam tenang bisa dipilih Iqlima. |
 | Identitas | Masuk dengan Google. Telegram ditautkan secara opsional dari Profil. Agenda dasar tetap bisa dipakai sebelum Telegram ditautkan. |
 | Kalender eksternal | Pertahankan impor file dan pengiriman manual. Koneksi langsung dan sinkronisasi otomatis membutuhkan tahap integrasi tersendiri. |
@@ -25,6 +26,6 @@
 
 **Notifikasi** • Di web, pengingat agenda dan jaga diri sampai walau web ditutup lewat Web Push (butuh akun dan server; di iPhone setelah ditambahkan ke Layar Utama). Di aplikasi HP, pengingat dititipkan ke sistem dan muncul walau aplikasi ditutup. Telegram tetap jalur ketiga.
 
-**Batas yang disengaja** • Foto undangan dibaca di browser (tesseract.js, data bahasa Indonesia dimuat sekali dari CDN atau dari server sendiri), tidak dikirim ke server Mimi. Dikte memakai pengenal suara bawaan browser, sehingga di Chrome suara diproses layanan Google dan tombolnya tidak muncul di browser yang tidak mendukung. Mimi tidak pernah menyimpan kata sandi; integrasi pengelola kata sandi hanya mencatat tempatnya dan membuka halamannya.
+**Batas yang disengaja** • Foto undangan dibaca di browser (tesseract.js, data bahasa Indonesia dimuat sekali dari CDN atau dari server sendiri), tidak dikirim ke server Mimi. Dikte memakai pengenal suara bawaan browser, sehingga di Chrome suara diproses layanan Google dan tombolnya tidak muncul di browser yang tidak mendukung. Kartu akun dan extension tidak menyimpan sandi. Brankas Sandi mengenkripsi isinya di perangkat sebelum disimpan. Login Google tidak dapat memulihkan frasa yang hilang.
 
 **Backlog setelah pilot** • Stiker dan animasi tambahan, baca undangan berbentuk PDF, serta impor kartu akun dari ekspor pengelola kata sandi (tanpa sandinya). Pilih berdasarkan masalah yang benar-benar dialami Iqlima.

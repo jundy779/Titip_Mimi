@@ -1,3 +1,4 @@
+import { VaultController } from './vault';
 import { RecoveryController, VersionController } from './recovery';
 import { RoomController } from './room';
 import 'reflect-metadata';
@@ -50,7 +51,7 @@ export function appModule(config: Config, db: Db, google: GoogleVerifier, telegr
   }
   return {
     module: Root,
-    controllers: [VersionController, RecoveryController, RoomController, AuthController, AppLoginController, ItemsController, TelegramController, MediaController, PartnerController, PushController, DevicesController, JournalController, CalendarsController, LumaController],
+    controllers: [VaultController, VersionController, RecoveryController, RoomController, AuthController, AppLoginController, ItemsController, TelegramController, MediaController, PartnerController, PushController, DevicesController, JournalController, CalendarsController, LumaController],
     providers: [
       { provide: CONFIG, useValue: config },
       { provide: DB, useValue: db },
@@ -77,6 +78,12 @@ export async function createApp(config: Config, db: Db, google: GoogleVerifier, 
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     if (req.path.startsWith('/v1/')) res.setHeader('Cache-Control', 'no-store');
+    if (/^\/brankas(?:\.html|\.js|\.css|-crypto\.mjs)?$/.test(req.path)) {
+      res.setHeader('Cache-Control','no-store');
+      res.setHeader('X-Frame-Options','DENY');
+      res.setHeader('Referrer-Policy','no-referrer');
+      res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'");
+    }
     if (log) {
       const start = Date.now();
       // Hanya metode, jalur, status, dan durasi. Tanpa isi permintaan, email, atau token.

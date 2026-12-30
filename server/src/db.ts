@@ -283,6 +283,12 @@ const migrations: string[] = [
      owner_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
      visited_at INTEGER NOT NULL, entry_id TEXT, previous_at INTEGER NOT NULL DEFAULT 0
    );`,
+  // Seluruh isi brankas termasuk nama layanan dienkripsi di perangkat.
+  `CREATE TABLE vaults (
+    owner TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL CHECK(revision>0),
+    salt TEXT NOT NULL, iv TEXT NOT NULL, box TEXT NOT NULL
+  );`,
 ];
 
 export type Db = Database.Database;

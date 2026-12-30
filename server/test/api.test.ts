@@ -159,7 +159,7 @@ test('hapus menyebar sebagai tombstone dan tidak hidup lagi oleh edit lama', asy
 test('validasi per titipan, kolom asing dibuang, dan kata sandi tidak tersimpan', async () => {
   const a = await login(ctx.http, 'cred-a');
   const res = await sync(ctx.http, a, [
-    { clientId: 'akun-0001', kind: 'account', title: 'Canva', identity: 'akun kampus', method: 'Google', password: 'rahasia123', updatedAt: 10 },
+    { clientId: 'akun-0001', kind: 'account', title: 'Canva', identity: 'akun kampus', method: 'Google', vault: 'mimi', password: 'rahasia123', updatedAt: 10 },
     { clientId: 'akun-0002', kind: 'account', title: 'Canva', updatedAt: 10 },
     { clientId: 'x', title: 'ID pendek', updatedAt: 10 },
     note('waktu-001', 'Waktu salah', 10, { time: 'besok' }),
@@ -168,6 +168,7 @@ test('validasi per titipan, kolom asing dibuang, dan kata sandi tidak tersimpan'
   assert.deepEqual(res.body.results.map((r: { status: string }) => r.status), ['saved', 'invalid', 'invalid', 'invalid', 'invalid']);
   const raw = ctx.db.prepare('SELECT data FROM items').get() as { data: string };
   assert.ok(!raw.data.includes('rahasia'));
+  assert.equal(JSON.parse(raw.data).vault,'mimi');
   assert.equal((await sync(ctx.http, a, Array(501).fill(note('banyak-01', 'x', 1)))).status, 400);
 });
 
@@ -194,7 +195,7 @@ test('pencarian aman dari karakter khusus LIKE', async () => {
 test('migrasi database tercatat dan bisa dibuka ulang', () => {
   const v = ctx.db.prepare('SELECT version FROM schema_version').get() as { version: number };
   assert.equal(v.version, SCHEMA_VERSION);
-  assert.equal(SCHEMA_VERSION, 16);
+  assert.equal(SCHEMA_VERSION, 17);
 });
 
 test('migrasi 14 ke 15 menjaga titipan dan memori, tanpa membuat salinan otomatis', () => {
@@ -377,4 +378,31 @@ test('tanpa emoji: pesan dari server (Telegram, push, backup) hanya memakai teks
   };
   walk(join(__dirname, '..', '..', 'src'));
   assert.deepEqual(found, []);
+});
+
+test('brankas terpisah per akun, tiket sekali pakai, konflik dan pencabutan sesi', async()=>{
+  const {http,db}=ctx;
+  const a=await login(http,'cred-a'),b=await login(http,'cred-b');
+  const ticket=(token:string)=>http.post('/v1/vault/ticket').set('Authorization','Bearer '+token).send({});
+  const post=(path:string,data:object)=>http.post('/v1/vault/'+path).set('X-Mimi','1').send(data);
+  await post('ticket',{}).expect(401);
+  const t=(await ticket(a).expect(200)).body.key;
+  const {key}= (await post('enter',{ticket:t}).expect(200)).body;
+  await post('enter',{ticket:t}).expect(401);
+  await post('read',{key:t}).expect(401);
+  const other=(await post('enter',{ticket:(await ticket(b)).body.key})).body.key;
+  const first={key,salt:Buffer.alloc(16,1).toString('base64'),iv:Buffer.alloc(12,2).toString('base64'),box:Buffer.alloc(55,3).toString('base64'),revision:1};
+  await post('write',{...first,password:'contoh'}).expect(400);
+  await post('write',{...first,box:'bukan pesan terenkripsi'}).expect(400);
+  await post('write',first).expect(200);
+  await post('write',first).expect(409);
+  const next={...first,revision:2,iv:Buffer.alloc(12,4).toString('base64')};
+  await post('write',next).expect(200);
+  await post('write',next).expect(409);
+  assert.equal((await post('read',{key:other}).expect(200)).body.vault,null);
+  assert.equal((await post('read',{key}).expect(200)).body.vault.revision,2);
+  assert.deepEqual(db.prepare('SELECT COUNT(*) AS n FROM items').get(),{n:0});
+  await http.post('/v1/auth/logout').set('Authorization','Bearer '+a).send({}).expect(204);
+  await post('read',{key}).expect(401);
+  await post('write',next).expect(401);
 });

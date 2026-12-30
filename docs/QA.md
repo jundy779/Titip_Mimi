@@ -1,5 +1,12 @@
 # Skenario penerimaan
 
+## 30 Desember 2026 | Brankas Sandi dan tampilan harian, tahap uji
+
+- Linux, Node 24, SQLite sementara. Build web, enam tes web terpilih dan 52 tes server terpilih lulus. Isolasi akun, tiket sekali pakai, pencabutan sesi, perubahan bersamaan, enkripsi di perangkat, generator dan pengabaian kolom sandi pada kartu biasa. Migrasi v16 ke v17 menjaga surat kejutan dan salinan privat yang bisa dipulihkan terpisah.
+- Ulangi setelah build web dan server dengan `node tests/browser/vault.mjs` memakai Chromium Playwright. Dua sesi fiktif lokal lulus untuk pembuatan, pencarian, buka dengan frasa salah dan benar, edit dua arah menggunakan tiket aplikasi, penolakan versi tertinggal, penggantian frasa, kunci otomatis dua menit dan hapus. Nilai contoh tidak muncul sebagai teks terbaca di badan permintaan brankas atau localStorage dan sessionStorage web yang diperiksa. Ini simulasi protokol aplikasi.
+- Beranda malam diperiksa pada lebar 320, 390, 768, 880 dan 1440 tanpa gulir horizontal. Uji browser paired dan surprise lulus dengan akun lokal. Kamar berhenti menjadwalkan frame pada tab tersembunyi dan memakai timer 100 ms saat kanvas di luar layar.
+- Belum untuk data asli. Uji di APK HP nyata untuk perilaku WebView saat ganti aplikasi, tombol kembali, keyboard, salin, sesi habis dan sambung ulang, lalu periksa konsumsi daya dan FPS. Pemeriksaan Claude untuk API, enkripsi dan migrasi serta tinjauan Cursor menyeluruh masih terbuka. Periksa cadangan produksi sebelum restart. Tidak ada rilis atau pengujian sandi asli dalam tahap ini.
+
 ## 30 Desember 2026 | Pemeriksaan sebelum rilis
 
 - Uji lokal di Linux dengan Node 24 dan SQLite sementara. Build web dan server, 29 tes web dan 50 tes server terpilih lulus. Uji v15 ke v16 dengan WAL mencakup surat biasa, kapsul, salinan privat 0600 dan pemulihan terpisah ke v15. Cadangan produksi tetap perlu diperiksa di panel.

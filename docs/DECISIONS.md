@@ -39,3 +39,13 @@
 | Perlu keputusan Jundy | Hosting server dan domain | Pilihan memengaruhi biaya dan alamat web. Data demo lama perlu dipindahkan lewat langkah di runbook. |
 
 28 November 2026 · Jundy · Fitur teman harian untuk Iqlima. Minta tolong Jundy dibuat sebagai pesan WhatsApp yang dikirim Iqlima sendiri, bukan akses Jundy ke koleksi. Ruang lega hanya tersimpan di perangkat dan tidak ikut sinkron. Tema Leo bersifat hiasan tanpa ramalan.
+
+## 30 Desember 2026 | Uji Brankas Sandi
+
+Jundy meminta pengelola kata sandi yang sinkron di web dan APK. Uji melalui Koleksi dengan akun fiktif. Kartu akun biasa boleh menunjuk Brankas Sandi secara manual. Tidak ada pemindahan otomatis dari kartu, CSV atau extension. Pencarian umum, ekspor titipan, pasangan dan Telegram tidak menerima isi brankas.
+
+Setelah login seperti biasa, tiket sekali pakai berumur 45 detik membuka halaman khusus lewat HTTPS. APK menggunakan WebView. Halaman hanya memegang izin brankas selama 15 menit dan memeriksa sesi induk di server pada setiap akses. Memuat ulang halaman memerlukan tiket baru. Frasa utama terpisah dari Google dan tidak bisa diatur ulang oleh server. Mengganti frasa mengenkripsi ulang versi aktif, sementara cadangan lama tetap memakai frasa lama.
+
+Skema 17 menambah tabel privat per pemilik. PBKDF2-SHA256 600.000 iterasi, salt acak 16 byte, AES-GCM 256 bit dengan IV acak baru 12 byte per penulisan. Akun, revisi dan salt terikat pada data autentikasi. Server menolak perubahan dari versi tertinggal. Batas data terenkripsi 512 KiB. Tetap perlu memercayai server penyaji skrip serta perangkat. Salinan di papan klip, rekaman layar, dan keyboard pihak ketiga berada di luar kendali halaman.
+
+Sebelum rilis, periksa keamanan dan migrasi bersama Claude, tinjau lintas platform bersama Cursor, lakukan uji HP fisik dan cek salinan privat sebelum pembaruan server. Tidak ada perubahan cara login, penyimpanan media, hak pasangan atau urutan pilot.

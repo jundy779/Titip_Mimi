@@ -639,6 +639,28 @@ class _AttachmentUploadState extends State<AttachmentUpload> {
       ]);
 }
 
+/// Brankas memakai halaman terisolasi yang sama dengan web. Tidak membawa token akun.
+Future<void> openVault(BuildContext context, MimiSync sync) async {
+  if (!sync.signedIn || sync.server.isEmpty) {
+    _say(context, 'Masuk dari Profil dulu untuk membuka brankas.');
+    return;
+  }
+  try {
+    final base = sync.webUrl('brankas.html');
+    if (base.scheme != 'https') throw StateError('HTTPS diperlukan');
+    final result = await sync.call('/v1/vault/ticket', {});
+    if (!context.mounted) return;
+    final ticket = result['key'] as String;
+    if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(ticket)) throw StateError('Tiket tidak valid');
+    final tone = Theme.of(context).brightness.name;
+    final url = base.replace(fragment: 'ticket=$ticket&app=1&theme=$tone');
+    final opened = await launchUrl(url, mode: LaunchMode.inAppWebView);
+    if (!opened && context.mounted) _say(context, 'Brankas belum bisa dibuka.');
+  } catch (_) {
+    if (context.mounted) _say(context, 'Brankas belum terhubung. Periksa koneksi dan akun di Profil.');
+  }
+}
+
 /// Kamar Mimi (3D) dibuka dari web yang sama dengan server.
 Future<void> openKamar(BuildContext context, MimiSync sync) async {
   if (sync.server.isEmpty) {

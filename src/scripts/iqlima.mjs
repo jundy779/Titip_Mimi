@@ -377,8 +377,9 @@ export function decodeShare(hash) {
 }
 
 // ---------- Pengelola kata sandi ----------
-// Mimi hanya mencatat di mana kata sandinya disimpan, tidak pernah kata sandinya sendiri.
+// Kartu akun hanya berisi petunjuk. Jangan hubungkan kartu ke isi brankas.
 export const vaults = {
+  mimi: { label: 'Brankas Sandi', url: '' },
   google: { label: 'Google Password Manager', url: 'https://passwords.google.com' },
   apple: { label: 'Kata Sandi iPhone/Mac (iCloud)', url: '', hint: 'Buka pengelola kata sandi di iPhone atau Mac, lalu cari nama layanannya.' },
   bitwarden: { label: 'Bitwarden', url: 'https://vault.bitwarden.com' },

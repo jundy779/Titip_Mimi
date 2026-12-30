@@ -96,7 +96,8 @@ class _GridPainter extends CustomPainter {
 
 // Taman mengikuti sisi kanan kartu. Ruang teks di kiri tetap tenang.
 class JournalGarden extends CustomPainter {
-  const JournalGarden(this.dark);
+  const JournalGarden(this.dark, {this.night = false});
+  final bool night;
   final bool dark;
 
   @override
@@ -105,10 +106,10 @@ class JournalGarden extends CustomPainter {
     final edge = size.width;
     final floor = size.height;
     canvas.drawCircle(Offset(edge - 38, 33), 22, paint..color = const Color(0x29fff9e0));
-    canvas.drawCircle(Offset(edge - 38, 33), 15, paint..color = Color(dark ? 0xffffeac0 : 0xffffcf75));
-    if (dark) {
-      canvas.drawCircle(Offset(edge - 32, 29), 13, paint..color = const Color(0xff432c36));
-    }
+    final circle = Path()..addOval(Rect.fromCircle(center: Offset(edge - 38, 33), radius: 15));
+    final mask = Path()..addOval(Rect.fromCircle(center: Offset(edge - 32, 29), radius: 13));
+    canvas.drawPath(night ? Path.combine(PathOperation.difference, circle, mask) : circle,
+        paint..color = Color(night ? 0xfffff6d8 : 0xffffcf75));
     canvas.save();
     canvas.translate(edge, floor);
     canvas.drawPath(Path()
@@ -135,5 +136,35 @@ class JournalGarden extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(JournalGarden oldDelegate) => oldDelegate.dark != dark;
+  bool shouldRepaint(JournalGarden oldDelegate) => oldDelegate.dark != dark || oldDelegate.night != night;
+}
+
+/// Gembok telinga Mimi, sama dengan ikon Koleksi di web.
+class MimiVaultIcon extends CustomPainter {
+  const MimiVaultIcon(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 32, size.height / 32);
+    final pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.7
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(Path()
+      ..moveTo(10, 14)..lineTo(10, 9)..arcToPoint(const Offset(22, 9), radius: const Radius.circular(6))
+      ..lineTo(22, 14)..moveTo(5, 19)..lineTo(5, 11)..lineTo(11, 15)
+      ..quadraticBezierTo(16, 14, 21, 15)..lineTo(27, 11)..lineTo(27, 19)
+      ..cubicTo(30, 33, 2, 33, 5, 19)..close()
+      ..moveTo(11, 20)..lineTo(11, 21)..moveTo(21, 20)..lineTo(21, 21)
+      ..moveTo(15, 22)..lineTo(16, 23)..lineTo(17, 22)..moveTo(16, 23)..lineTo(16, 25)
+      ..moveTo(3, 22)..lineTo(7, 23)..moveTo(25, 23)..lineTo(29, 22), pen);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(MimiVaultIcon oldDelegate) => color != oldDelegate.color;
 }
