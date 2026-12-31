@@ -25,6 +25,12 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        MethodChannel(engine.dartExecutor.binaryMessenger, "id.fusionify.titip_mimi/vault")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "open") {
+                    result.success(VaultActivity.open(this, call.arguments as? String ?: ""))
+                } else result.notImplemented()
+            }
         channel = MethodChannel(engine.dartExecutor.binaryMessenger, "id.fusionify.titip_mimi/reminders")
         channel.setMethodCallHandler { call, result ->
             try {

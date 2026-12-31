@@ -1,5 +1,26 @@
 # Skenario penerimaan
 
+## 31 Desember 2026 | Uji perangkat, lanjutan dari APK #203
+
+Tujuan pilot ini adalah menguji pertukaran sandi fiktif lewat tiket Flutter, memastikan jendela Android menutup saat ditinggalkan dan mengukur Kamar di HP. Tidak ada perubahan database, hak pasangan atau cara masuk. APK #203 belum memiliki jendela khusus yang sedang diuji.
+
+- Brankas Android sekarang dibuka lewat VaultActivity privat. Jendela menolak tangkapan layar dengan FLAG_SECURE dan ditutup saat onPause. Tiket satu kali diteruskan lewat memori aplikasi. Membuka lagi dari Koleksi memerlukan tiket baru. Perubahan yang belum disimpan akan hilang saat keluar. Tidak ada jaminan untuk kamera eksternal, papan klip atau keyboard pihak ketiga.
+- Uji lokal di Linux, Node 24 dan SQLite sementara. Sebanyak 29 tes API dan migrasi, 3 tes penghitung FPS dan baterai, serta alur Chromium vault.mjs dan paired.mjs lulus. Alur paired tanpa Flutter memakai sesi perangkat tiruan. Mode --flutter meminta tiket sungguhan dari kelas MimiSync melalui server lokal dengan akun fiktif. UI setelah tiket dibuka tetap disimulasikan di Chromium. Pemeriksaan ini tidak menyalakan WebView Android.
+- Untuk mengulangi setelah instalasi dependensi, jalankan build web, build server dan flutter pub get di mobile. Lalu jalankan `node tests/browser/paired.mjs --flutter`, `node tests/browser/vault.mjs` dan `node --test tests/mimi-device.test.mjs`. Paket uji hanya menggunakan 127.0.0.1. Jangan memasukkan tiket, isi brankas atau frasa ke laporan.
+- Kamar diuji dengan Chromium SwiftShader WebGPU, lebar 320, 390, 768 dan 1440. Modul pengukuran panjang dimuat setelah dipilih. Mulai, batal, ubah mode, simulasi halaman disembunyikan dan pengukuran 15 detik diperiksa. Logika jendela 15 menit diuji dengan waktu sintetis. Pengukuran pada HP fisik belum dilakukan.
+
+- CI #204 berhasil meminta tiket dari Flutter dengan akun lokal lalu memeriksa perubahan dua arah di Chromium. Ketiga APK terkompilasi memiliki VaultActivity non-ekspor dengan noHistory. Ini pemeriksaan paket, bukan bukti runtime di HP.
+- Setelah masukan otomatis di PR #28, uji paired juga membuka detail fiktif di kedua halaman sebelum mengunci, lalu memeriksa formulir, daftar dan layar kunci. Jalankan `node tests/browser/mimi-device.mjs` setelah build untuk memeriksa dua tombol pengukuran dan simulasi event webglcontextlost. Uji lokal dengan MIMI_SWIFTSHADER=1 lulus, WebGPU mode hemat daya 29,0 FPS selama 15 detik, p95 33,4 ms. Event kehilangan konteks disimulasikan, bukan kegagalan fisik GPU. Periksa hasil CI pada revisi terakhir sebelum instalasi.
+
+### Cara menguji di HP
+
+1. Instal APK uji dari build cabang ini pada HP uji. Masuk di web dan APK memakai satu akun khusus uji tanpa rahasia asli. Dari Koleksi buka Brankas Sandi. Buat satu layanan fiktif di web, buka di HP, ubah nama di HP, lalu muat ulang web. Periksa hanya satu entri yang terlihat.
+2. Tampilkan sandi fiktif lalu buka daftar aplikasi terkini. Pastikan tidak ada isi brankas terlihat dalam pratinjau. Buka kembali aplikasi, masuk lagi melalui Koleksi dan periksa bahwa frasa diperlukan. Uji tombol kembali, rotasi, keyboard, salin, koneksi terputus, kunci dua menit dan sesi habis. Hapus entri uji setelah selesai. Berhenti jika data terbaca setelah keluar.
+3. Di Kamar Mimi, buka Hemat daya dan uji kelancaran, lalu Bandingkan baterai dan FPS. Cabut pengisi daya. Catat baterai awal, jalankan 15 menit dalam mode normal, gerakkan Mimi saat diminta, catat baterai akhir. Setelah suhu stabil, ulangi dengan Hemat daya. Gunakan ruangan, kecerahan, jaringan dan aktivitas sama. Kembalikan pilihan semula. Jika HP tidak memberikan pembacaan daya, catat angka manual. Jangan mengambil kesimpulan dari satu sesi atau selisih yang lebih kecil dari ketelitian indikator HP.
+4. Catat versi APK, Android, WebView, mode, renderer, FPS, tiga sampel, baterai awal dan akhir serta hasil tiap pemeriksaan. Tidak ada pengiriman otomatis. Hindari tangkapan layar brankas.
+
+Tinjauan keamanan terpisah oleh Claude dan tinjauan menyeluruh oleh Cursor masih diperlukan. Fokus pada lifecycle Android, tiket, navigasi WebView dan pembatasan data. Pengujian HP, FPS, baterai serta keputusan penggunaan data asli tetap terbuka.
+
 ## 30 Desember 2026 | Brankas Sandi dan tampilan harian, tahap uji
 
 - Linux, Node 24, SQLite sementara. Build web, tujuh tes web terpilih dan 52 tes server terpilih lulus. Isolasi akun, tiket sekali pakai, pencabutan sesi, perubahan bersamaan, enkripsi di perangkat, generator dan pengabaian kolom sandi pada kartu biasa. Migrasi v16 ke v17 menjaga surat kejutan dan salinan privat yang bisa dipulihkan terpisah.

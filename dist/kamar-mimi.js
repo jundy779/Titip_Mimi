@@ -422,23 +422,49 @@ if('IntersectionObserver' in window){
 document.addEventListener('visibilitychange',()=>{lastFrame=null;voice.pause(document.hidden);scheduleTick()});
 document.addEventListener('pointerdown',voice.unlock,true);
 document.addEventListener('keydown',voice.unlock,true);
-let frames=null;
+let frames=null,deviceTrial=null,contextLost=false,loadingTrial=false;
+function syncMeters(){
+ el('trial-run').disabled=loadingTrial||contextLost||!!frames;
+ el('measure').disabled=loadingTrial||contextLost||!!frames||!!deviceTrial?.active;
+}
+canvas.addEventListener('webglcontextlost',()=>{
+ contextLost=true;
+ frames=null;
+ deviceTrial?.cancel();
+ syncMeters();
+ el('frames').textContent='Tampilan 3D terputus. Ulangi pengukuran setelah pulih.';
+});
+canvas.addEventListener('webglcontextrestored',()=>{
+ contextLost=false;
+ syncMeters();
+ el('frames').textContent='Tampilan 3D kembali. Pengukuran bisa dimulai lagi.';
+});
+el('trial-run').onclick=async()=>{
+ if(deviceTrial?.active){deviceTrial.cancel();return}
+ if(contextLost||loadingTrial||frames)return;
+ loadingTrial=true;syncMeters();
+ try{
+   const {startTrial}=await import('./mimi-device.mjs?v=1');
+   if(!frames&&!contextLost)deviceTrial=startTrial(canvas,saver,el('measure'));
+ }catch{el('trial-note').textContent='Uji belum bisa dibuka. Coba lagi saat tersambung.'}
+ finally{loadingTrial=false;syncMeters()}
+};
 el('meter').hidden=!scene;
 el('measure').onclick=()=>{
- frames=[];scheduleTick();
- el('measure').disabled=true;
+ if(deviceTrial?.active||contextLost||loadingTrial||frames)return;
+ frames=[];scheduleTick();syncMeters();
  el('frames').textContent='Pengukuran berjalan…';
  canvas.scrollIntoView({block:'center'});
 };
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&frames){
-   frames=null;el('measure').disabled=false;
+   frames=null;syncMeters();
    el('frames').textContent='Pengukuran terhenti. Biarkan halaman tetap terlihat.';
  }
 });
 function sample(now){
  if(canvas.dataset.renderer==='static'){
-   frames=null;el('measure').disabled=false;
+   frames=null;syncMeters();
    el('frames').textContent='Tampilan 3D tidak aktif.';
    return;
  }
@@ -449,7 +475,7 @@ function sample(now){
  const fps=(times.length*1000/elapsed).toFixed(1);
  const p95=times[Math.ceil(times.length*.95)-1].toFixed(1);
  el('frames').textContent=canvas.dataset.renderer.toUpperCase()+' · '+fps+' FPS rata-rata · 95% frame dalam '+p95+' ms atau kurang.';
- frames=null;el('measure').disabled=false;
+ frames=null;syncMeters();
 }
 function tick(now){
  scheduleTick();if(document.hidden)return;
@@ -518,6 +544,7 @@ function tick(now){
  s.impact*=Math.exp(-9*dt);
  if(draw)scene?.render(clock,s,voice);
  if(frames)sample(now);
+ if(draw&&deviceTrial?.active)deviceTrial.frame(now);
 }
 // Sentuhan apa pun menghentikan kebiasaan Mimi; kalau sedang tidur, Mimi bangun dulu.
 function poke(){interacted=true;lastInput=performance.now();exploreIdle=0;if(life.poke()==='wake'){say(idleLines.wake);voice.meow('sleepy')}}
