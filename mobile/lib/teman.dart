@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' as platform;
 import 'sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -658,8 +659,10 @@ Future<void> openVault(BuildContext context, MimiSync sync) async {
     if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(ticket)) throw StateError('Tiket tidak valid');
     final tone = Theme.of(context).brightness.name;
     final url = base.replace(fragment: 'ticket=$ticket&app=1&theme=$tone');
-    final opened = await launchUrl(url, mode: LaunchMode.inAppWebView);
-    if (!opened && context.mounted) _say(context, 'Brankas belum bisa dibuka.');
+    final opened = !platform.kIsWeb && platform.defaultTargetPlatform == platform.TargetPlatform.android
+        ? await const MethodChannel('id.fusionify.titip_mimi/vault').invokeMethod<bool>('open', url.toString())
+        : await launchUrl(url, mode: LaunchMode.inAppWebView);
+    if (opened != true && context.mounted) _say(context, 'Brankas belum bisa dibuka.');
   } catch (_) {
     if (context.mounted) _say(context, 'Brankas belum terhubung. Periksa koneksi dan akun di Profil.');
   }

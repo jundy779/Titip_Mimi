@@ -4,6 +4,7 @@ import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {resolve} from 'node:path';
+import {pairVault} from './vault-paired.mjs';
 
 const port = Number(process.env.MIMI_QA_PORT || 4459);
 const base = 'http://127.0.0.1:' + port;
@@ -66,10 +67,12 @@ try {
   },body:JSON.stringify(body)});
   if (flutter) {
     await journal;
-    const phone = spawn('flutter',['test','--no-pub','test/paired.dart'],{
-      cwd:'mobile',stdio:'inherit',env:{...process.env,MIMI_QA_PORT:String(port),MIMI_QA_PAIR:code},
+    await pairVault(browser,page,base,async bridge=>{
+      const phone = spawn('flutter',['test','--no-pub','test/paired.dart'],{
+        cwd:'mobile',stdio:'inherit',env:{...process.env,MIMI_QA_PORT:String(port),MIMI_QA_PAIR:code,MIMI_QA_VAULT:bridge},
+      });
+      return (await once(phone,'exit'))[0];
     });
-    assert.equal((await once(phone,'exit'))[0],0);
   } else {
     // Uji kontrak HTTP tanpa SDK Flutter.
     const {token} = await (await post('auth/device-code/redeem',{code})).json();
@@ -80,6 +83,10 @@ try {
     assert.equal(item.title,'Ambil jahitan');
     assert.equal(item.note,'Bawa nota');
     const change = {...item,title:'Jahitan sudah diambil',updatedAt:item.updatedAt+1};
+    await pairVault(browser,page,base,async bridge=>{
+      const {key}=await (await post('vault/ticket',{},token)).json();
+      return (await fetch(bridge,{method:'POST',body:key})).ok?0:1;
+    });
     const pushed = await post('sync',{changes:[change],since:cursor},token);
     assert.ok(pushed.ok);
     assert.ok((await post('auth/logout',{},token)).ok);

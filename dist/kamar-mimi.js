@@ -422,9 +422,20 @@ if('IntersectionObserver' in window){
 document.addEventListener('visibilitychange',()=>{lastFrame=null;voice.pause(document.hidden);scheduleTick()});
 document.addEventListener('pointerdown',voice.unlock,true);
 document.addEventListener('keydown',voice.unlock,true);
-let frames=null;
+let frames=null,deviceTrial=null;
+el('trial-run').onclick=async()=>{
+ if(deviceTrial?.active){deviceTrial.cancel();return}
+ const run=el('trial-run');
+ run.disabled=true;
+ try{
+   const {startTrial}=await import('./mimi-device.mjs?v=1');
+   if(!frames)deviceTrial=startTrial(canvas,saver,el('measure'));
+ }catch{el('trial-note').textContent='Uji belum bisa dibuka. Coba lagi saat tersambung.'}
+ finally{run.disabled=false}
+};
 el('meter').hidden=!scene;
 el('measure').onclick=()=>{
+ if(deviceTrial?.active)return;
  frames=[];scheduleTick();
  el('measure').disabled=true;
  el('frames').textContent='Pengukuran berjalan…';
@@ -518,6 +529,7 @@ function tick(now){
  s.impact*=Math.exp(-9*dt);
  if(draw)scene?.render(clock,s,voice);
  if(frames)sample(now);
+ if(draw&&deviceTrial?.active)deviceTrial.frame(now);
 }
 // Sentuhan apa pun menghentikan kebiasaan Mimi; kalau sedang tidur, Mimi bangun dulu.
 function poke(){interacted=true;lastInput=performance.now();exploreIdle=0;if(life.poke()==='wake'){say(idleLines.wake);voice.meow('sleepy')}}

@@ -24,6 +24,15 @@ void main() {
     await sync.connect('http://127.0.0.1:$port', code);
     expect(sync.ready, isTrue);
     expect(sync.status, isEmpty);
+    final bridge = Uri.parse(Platform.environment['MIMI_QA_VAULT']!);
+    if (bridge.scheme != 'http' || bridge.host != '127.0.0.1' || bridge.userInfo.isNotEmpty) {
+      throw StateError('Jembatan uji harus lokal');
+    }
+    final result = await sync.call('/v1/vault/ticket', {});
+    final ticket = result['key'] as String;
+    expect(RegExp(r'^[0-9a-f]{64}$').hasMatch(ticket), isTrue);
+    final response = await client.post(bridge, body: ticket).timeout(const Duration(seconds: 45));
+    expect(response.statusCode, 204);
     final birthday = profileField(prefs, 'birthday');
     final care = profileField(prefs, 'care_settings');
     expect(prefs.getString(birthday), '02-29');

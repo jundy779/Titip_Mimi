@@ -156,3 +156,9 @@ nav.with-garden { grid-template-columns:repeat(5,minmax(0,1fr)) }
 .memory-options {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:.87rem}
 #room-book :is(#memory-reset,.revisit) {font-size:.86rem;border:0;background:transparent;padding:.35rem}
 #room-book #album button.revisit { font-size:.85rem }
+
+#trial-clock { position:absolute; z-index:5; top:.7rem; left:50%; transform:translateX(-50%); background:var(--mimi-surface); color:var(--mimi-on-surface); padding:.35rem .75rem; border-radius:1rem; font-size:.83rem; font-variant-numeric:tabular-nums; white-space:nowrap; pointer-events:none }
+#meter #trial { padding:.6rem 0; border:0; border-top:1px solid var(--mimi-outline-variant); border-radius:0 }
+#trial p:empty { display:none }
+#trial-normal:not(:empty),#trial-low:not(:empty) { border-left:3px solid var(--mimi-primary); padding-left:.7rem }
+#trial-clock:not([hidden]) ~ .place, #trial-clock:not([hidden]) ~ .mood { display:none }
