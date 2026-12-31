@@ -40,9 +40,20 @@ export async function pairVault(browser, page, base, runPhone){
       await web.click('#cancel');
       await web.click('#refresh');
       await web.getByText('Buku dari HP').waitFor();
-      await app.click('#lock');
-      assert.ok(await app.inputValue('#password')==='');
-      await web.click('#lock');
+      for(const tab of [app,web]){
+        await tab.getByRole('button',{name:'Buku dari HP'}).click();
+        assert.equal((await tab.inputValue('#password')).length,24);
+        await tab.click('#reveal');
+        await tab.click('#lock');
+        await tab.locator('#phrase').waitFor({state:'visible'});
+        assert.ok(await tab.isHidden('#shelf'));
+        assert.ok(await tab.isHidden('#editor'));
+        assert.equal(await tab.locator('#list button').count(),0);
+        for(const id of ['password','login','service','search','phrase']){
+          assert.ok(await tab.inputValue('#'+id)==='');
+        }
+        assert.equal(await tab.getAttribute('#password','type'),'password');
+      }
       assert.deepEqual(errors,[]);
       completed=true;
       res.writeHead(204).end();

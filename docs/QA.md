@@ -9,6 +9,9 @@ Tujuan pilot ini adalah menguji pertukaran sandi fiktif lewat tiket Flutter, mem
 - Untuk mengulangi setelah instalasi dependensi, jalankan build web, build server dan flutter pub get di mobile. Lalu jalankan `node tests/browser/paired.mjs --flutter`, `node tests/browser/vault.mjs` dan `node --test tests/mimi-device.test.mjs`. Paket uji hanya menggunakan 127.0.0.1. Jangan memasukkan tiket, isi brankas atau frasa ke laporan.
 - Kamar diuji dengan Chromium SwiftShader WebGPU, lebar 320, 390, 768 dan 1440. Modul pengukuran panjang dimuat setelah dipilih. Mulai, batal, ubah mode, simulasi halaman disembunyikan dan pengukuran 15 detik diperiksa. Logika jendela 15 menit diuji dengan waktu sintetis. Pengukuran pada HP fisik belum dilakukan.
 
+- CI #204 berhasil meminta tiket dari Flutter dengan akun lokal lalu memeriksa perubahan dua arah di Chromium. Ketiga APK terkompilasi memiliki VaultActivity non-ekspor dengan noHistory. Ini pemeriksaan paket, bukan bukti runtime di HP.
+- Setelah masukan otomatis di PR #28, uji paired juga membuka detail fiktif di kedua halaman sebelum mengunci, lalu memeriksa formulir, daftar dan layar kunci. Jalankan `node tests/browser/mimi-device.mjs` setelah build untuk memeriksa dua tombol pengukuran dan simulasi event webglcontextlost. Uji lokal dengan MIMI_SWIFTSHADER=1 lulus, WebGPU mode hemat daya 29,0 FPS selama 15 detik, p95 33,4 ms. Event kehilangan konteks disimulasikan, bukan kegagalan fisik GPU. Periksa hasil CI pada revisi terakhir sebelum instalasi.
+
 ### Cara menguji di HP
 
 1. Instal APK uji dari build cabang ini pada HP uji. Masuk di web dan APK memakai satu akun khusus uji tanpa rahasia asli. Dari Koleksi buka Brankas Sandi. Buat satu layanan fiktif di web, buka di HP, ubah nama di HP, lalu muat ulang web. Periksa hanya satu entri yang terlihat.
