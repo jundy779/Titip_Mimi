@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -78,6 +79,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
       child: FocusCard(prefs: prefs, sync: () {}, entries: const [])))));
     for (final text in ['Mulai fokus', 'Jeda', 'Lanjutkan', 'Akhiri']) {
+      expect(find.text(text), findsOneWidget, reason: 'Tombol $text harus tersedia');
       await tester.ensureVisible(find.text(text));
       await tester.tap(find.text(text));
       await tester.pumpAndSettle();
@@ -85,6 +87,27 @@ void main() {
     expect(calls.map((c) => c.method), ['focus','focus','focus','focus']);
     expect(calls.map((c) => (c.arguments as Map).isEmpty), [false,true,false,true]);
     expect(focusProblem.value, isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('The timer can pause while the operating system is still scheduling', (tester) async {
+    final waiting = Completer<void>();
+    messenger.setMockMethodCallHandler(reminderChannel, (call) async {
+      calls.add(call);
+      await waiting.future;
+      return null;
+    });
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: FocusCard(prefs: prefs, sync: () {}, entries: const [])))));
+    for (final label in ['Mulai fokus','Jeda']) {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Lanjutkan'), findsOneWidget);
+    waiting.complete();
+    await tester.pumpAndSettle();
+    expect(calls.last.arguments, isEmpty);
     await tester.pumpWidget(const SizedBox());
   });
 

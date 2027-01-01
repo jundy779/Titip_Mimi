@@ -19,7 +19,7 @@ Future<void> _pending = Future.value();
 // reschedule a snoozed agenda. Each operation reads the current owner's state.
 const focusNotificationId = '__mimi_focus__';
 final focusProblem = ValueNotifier<String?>(null);
-Future<void> _focusQueue = Future.value();
+Future<void>? _focusQueue;
 
 Map<String, Object> focusAlarm(SharedPreferences prefs, MimiTimer session, DateTime now) {
   if (prefs.getBool(reminderPreference) != true || session.mode == 'idle' || session.paused) return {};
@@ -44,17 +44,23 @@ String focusHint(SharedPreferences prefs, MimiTimer session, DateTime now) {
 }
 
 Future<void> syncFocusReminder(SharedPreferences prefs, {bool cancel = false}) {
-  _focusQueue = _focusQueue.then((_) async {
+  final previous = _focusQueue;
+  Future<void> update() async {
+    if (previous != null) await previous;
     try {
       final current = cancel ? const MimiTimer() : MimiTimer.read(prefs.getString(profileField(prefs, focusKey)));
       final schedule = focusAlarm(prefs, current, DateTime.now());
-      await reminderChannel.invokeMethod<void>('focus', schedule);
+      await reminderChannel.invokeMethod<void>('focus', schedule).timeout(const Duration(seconds: 5));
       focusProblem.value = null;
     } catch (_) {
       focusProblem.value = 'Pengingat fokus belum diperbarui. Periksa izin notifikasi HP.';
     }
+  }
+  final pending = update();
+  _focusQueue = pending;
+  return pending.whenComplete(() {
+    if (identical(_focusQueue, pending)) _focusQueue = null;
   });
-  return _focusQueue;
 }
 
 Future<void> syncDeviceReminders(SharedPreferences prefs, List<Entry> entries) {

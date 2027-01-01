@@ -150,7 +150,10 @@ class _FocusCardState extends State<FocusCard> with WidgetsBindingObserver {
       failed = !await widget.prefs.setString(keyName, next.encode());
       if (!failed) {
         if (mounted) widget.sync();
-        await syncFocusReminder(widget.prefs);
+        // Saving a session does not depend on the operating system responding.
+        if (widget.prefs.getBool(reminderPreference) == true) {
+          unawaited(syncFocusReminder(widget.prefs));
+        }
       }
     } catch (_) {
       failed = true;
