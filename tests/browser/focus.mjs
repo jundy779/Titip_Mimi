@@ -29,13 +29,16 @@ export async function checkFocus(browser,base) {
   assert.equal((await page.locator('[data-focus-note]').innerText()).includes('bertabrakan'),false);
   await page.clock.fastForward(13*60000);
   assert.match(await page.locator('[data-focus-note]').innerText(),/bertabrakan/);
+  // Pilih sesi yang selesai sebelum pengingat agenda pukul 08.37.
+  await click('[data-minutes="15"]');
+  assert.equal((await page.locator('[data-focus-note]').innerText()).includes('bertabrakan'),false);
   await check();await main();
   await page.clock.fastForward(7000);
   await page.screenshot({path:'focus-shots/desk'+width+'.png'});
   await main();const paused=await page.locator('[data-focus-clock]').textContent();
   await close();await page.reload();await open('focus');
   assert.equal(await page.locator('[data-focus-clock]').textContent(),paused);
-  await main();await page.clock.fastForward(1501000);
+  await main();await page.clock.fastForward(901000);
   assert.equal(await page.locator('[data-focus-main]').textContent(),'Istirahat 5 menit');
   await main();await page.clock.fastForward(301000);
   assert.equal(await page.locator('[data-focus-main]').textContent(),'Pilih sesi baru');
