@@ -111,6 +111,30 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('A failed cancellation remains visible while paused and can be retried', (tester) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await prefs.setString(focusKey, const MimiTimer().act('start', 15, now).encode());
+    messenger.setMockMethodCallHandler(reminderChannel, (call) async => throw PlatformException(code:'cancel'));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: FocusCard(prefs: prefs, sync: () {}, entries: const [])))));
+    await tester.ensureVisible(find.text('Jeda'));
+    await tester.tap(find.text('Jeda'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lanjutkan'),findsOneWidget);
+    expect(find.textContaining('Pengingat lama'),findsOneWidget);
+    messenger.setMockMethodCallHandler(reminderChannel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    await tester.ensureVisible(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+    expect(calls.single.arguments,isEmpty);
+    expect(find.textContaining('Pengingat lama'),findsNothing);
+    expect(find.text('Lanjutkan'),findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
   test('Platform errors are visible and a retry clears them', () async {
     messenger.setMockMethodCallHandler(reminderChannel, (call) async => throw PlatformException(code:'permission'));
     await syncFocusReminder(prefs);

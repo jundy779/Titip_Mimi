@@ -206,11 +206,19 @@ class _FocusCardState extends State<FocusCard> with WidgetsBindingObserver {
         if (!idle && !(finished && rest))
           OutlinedButton(onPressed: saving ? null : () => act(s, 'reset'), child: Text(finished ? 'Selesai' : 'Akhiri')),
       ]),
-      if (!finished && !s.paused) Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: ValueListenableBuilder<String?>(valueListenable: focusProblem,
-          builder: (_, problem, child) => Text(problem ?? focusHint(widget.prefs, s, now),
-            textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall))),
+      ValueListenableBuilder<String?>(valueListenable: focusProblem, builder: (ctx, problem, _) {
+        if (problem == null && (finished || s.paused)) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Semantics(liveRegion: problem != null, child: Text(problem ?? focusHint(widget.prefs, s, now),
+              textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.bodySmall)),
+            if (problem != null) TextButton(
+              onPressed: () => syncFocusReminder(widget.prefs),
+              child: const Text('Coba lagi')),
+          ]),
+        );
+      }),
       if (failed) const Text('Timer belum tersimpan. Cek ruang penyimpanan, lalu coba lagi.'),
     ]);
   }

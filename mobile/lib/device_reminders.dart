@@ -47,13 +47,17 @@ Future<void> syncFocusReminder(SharedPreferences prefs, {bool cancel = false}) {
   final previous = _focusQueue;
   Future<void> update() async {
     if (previous != null) await previous;
+    var cancelling = cancel;
     try {
       final current = cancel ? const MimiTimer() : MimiTimer.read(prefs.getString(profileField(prefs, focusKey)));
       final schedule = focusAlarm(prefs, current, DateTime.now());
+      cancelling = schedule.isEmpty;
       await reminderChannel.invokeMethod<void>('focus', schedule).timeout(const Duration(seconds: 5));
       focusProblem.value = null;
     } catch (_) {
-      focusProblem.value = 'Pengingat fokus belum diperbarui. Periksa izin notifikasi HP.';
+      focusProblem.value = cancelling
+          ? 'Pembatalan belum terkonfirmasi. Pengingat lama mungkin masih berbunyi.'
+          : 'Pengingat fokus belum diperbarui. Periksa izin notifikasi HP.';
     }
   }
   final pending = update();
