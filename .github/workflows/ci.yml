@@ -208,3 +208,11 @@ jobs:
           npm ci --prefix server
           npm run build --prefix server
           node tests/browser/paired.mjs --flutter
+      - name: Tampilan fokus dari akun uji lokal
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: fokus-layar
+          retention-days: 3
+          path: focus-shots/
+          if-no-files-found: ignore

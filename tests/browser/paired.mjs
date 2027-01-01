@@ -1,3 +1,4 @@
+import {checkFocus} from './focus.mjs';
 // Gunakan hanya server lokal sementara dari server/test/e2e-server.ts.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -17,6 +18,7 @@ try {
   assert.match(ready.toString(), /e2e server siap/);
   server.stdout.resume();
   browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined});
+  await checkFocus(browser,base);
   const page = await browser.newPage({viewport:{width:390,height:844},timezoneId:'Asia/Jakarta'});
   page.setDefaultTimeout(10000);
   await page.addLocatorHandler(page.locator("dialog.device-ask button.quiet").filter({hasText:"Lewati"}), button=>button.click());
@@ -54,6 +56,13 @@ try {
   // Akun A menempati ruang pertama. Perubahan profil saat offline harus ikut sampai di Flutter.
   const flutter = process.argv.includes('--flutter');
   const journal = flutter && page.waitForResponse(r=>r.url()===base+'/v1/journal' && r.request().method()==='POST' && r.ok());
+  if (flutter) {
+    await page.locator('[data-open-sheet="focus"]').click();
+    await page.locator('[data-minutes="25"]').click();
+    await page.locator('[data-focus-main]').click();
+    assert.equal(await page.locator('[data-focus-main]').innerText(), 'Jeda');
+    await page.keyboard.press('Escape');
+  }
   if (flutter) await page.evaluate(()=>{
     localStorage.setItem('mimi-birthday-v1',JSON.stringify({md:'02-29'}));
     localStorage.setItem('mimi-care-settings-v1',JSON.stringify({meal:true,water:false,rest:true,sleep:true}));
@@ -97,6 +106,14 @@ try {
   if (flutter) {
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mimi-birthday-v1'))?.md==='11-21'
       && JSON.parse(localStorage.getItem('mimi-care-settings-v1'))?.water===true);
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mimi-focus-v1'))?.paused===true);
+    await page.locator('[data-open-sheet="focus"]').click();
+    assert.equal(await page.locator('[data-focus-main]').innerText(), 'Lanjutkan');
+    await page.locator('[data-focus-main]').click();
+    assert.equal(await page.locator('[data-focus-main]').innerText(), 'Jeda');
+    await page.locator('[data-focus-reset]').click();
+    await page.keyboard.press('Escape');
+    console.log('OK fokus 25 menit web, jeda Flutter, lanjut dan akhiri di web');
     console.log('OK profil dan Jaga Diri web ke Flutter dan kembali');
   }
   await go('Koleksi');
