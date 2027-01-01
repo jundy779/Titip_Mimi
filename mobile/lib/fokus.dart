@@ -1,46 +1,11 @@
 import 'dart:async';
-import 'dart:convert';
+import 'device_reminders.dart';
+import 'focus_timer.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'entry.dart';
 import 'jurnal.dart';
-
-const focusLengths = [15, 25, 45];
-
-class MimiTimer {
-  const MimiTimer({this.mode = 'idle', this.minutes = 45, this.at = 0, this.left = 0, this.paused = false});
-  final String mode;
-  final int minutes, at, left;
-  final bool paused;
-
-  static MimiTimer read(String? raw) {
-    try {
-      final s = jsonDecode(raw ?? 'null');
-      if (s is Map && s['minutes'] is int && s['at'] is int && s['left'] is int && s['paused'] is bool &&
-          (s['mode'] == 'rest' ? s['minutes'] == 5 : ['idle', 'focus'].contains(s['mode']) && focusLengths.contains(s['minutes'])) &&
-          s['at'] > 0 && s['left'] <= s['minutes'] * 60000 &&
-          (s['mode'] == 'idle' ? s['left'] == 0 && !s['paused'] : s['left'] > 0)) {
-        return MimiTimer(mode: s['mode'], minutes: s['minutes'], at: s['at'], left: s['left'], paused: s['paused']);
-      }
-    } on FormatException {
-      // Do not block the dashboard on unreadable local data.
-    }
-    return const MimiTimer();
-  }
-
-  String encode() => jsonEncode({'mode': mode, 'minutes': minutes, 'at': at, 'left': left, 'paused': paused});
-  int remaining(int now) => paused ? left : (left - (now - at)).clamp(0, left).toInt();
-
-  MimiTimer act(String action, int length, int now) {
-    final ms = remaining(now);
-    if (action == 'reset') return MimiTimer(at: now);
-    if (action == 'toggle' && ms > 0) return MimiTimer(mode: mode, minutes: minutes, at: now, left: ms, paused: !paused);
-    if (ms > 0) return this;
-    if (action == 'rest' && mode == 'focus') return MimiTimer(mode: 'rest', minutes: 5, at: now, left: 300000);
-    if (action == 'start' && focusLengths.contains(length)) return MimiTimer(mode: 'focus', minutes: length, at: now, left: length * 60000);
-    return this;
-  }
-}
+export 'focus_timer.dart';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 String _when(Entry e) {
@@ -183,7 +148,13 @@ class _FocusCardState extends State<FocusCard> with WidgetsBindingObserver {
     setState(() { saving = true; });
     try {
       failed = !await widget.prefs.setString(keyName, next.encode());
-      if (!failed && mounted) widget.sync();
+      if (!failed) {
+        if (mounted) widget.sync();
+        // Saving a session does not depend on the operating system responding.
+        if (widget.prefs.getBool(reminderPreference) == true) {
+          unawaited(syncFocusReminder(widget.prefs));
+        }
+      }
     } catch (_) {
       failed = true;
     } finally {
@@ -228,13 +199,26 @@ class _FocusCardState extends State<FocusCard> with WidgetsBindingObserver {
       ]),
       if (!finished) Padding(padding: const EdgeInsets.symmetric(vertical: 10),
         child: Text(idle && gap != null && minutes >= gap ? 'Ada agenda pukul ${plan?.nextTime}. Sesi ini bisa bertabrakan.' :
-          idle ? 'Mimi mengingatkan di sini saat waktu habis.' :
+          idle ? 'Pilih satu hal dulu. Mimi temani sampai selesai.' :
           s.paused ? 'Waktu berhenti sampai kamu lanjutkan.' : 'Boleh tutup panel ini. Timer tetap berjalan.', textAlign: TextAlign.center)),
       Wrap(spacing: 10, children: [
         FilledButton(onPressed: saving ? null : () => act(s, action), child: Text(title)),
         if (!idle && !(finished && rest))
           OutlinedButton(onPressed: saving ? null : () => act(s, 'reset'), child: Text(finished ? 'Selesai' : 'Akhiri')),
       ]),
+      ValueListenableBuilder<String?>(valueListenable: focusProblem, builder: (ctx, problem, _) {
+        if (problem == null && (finished || s.paused)) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Semantics(liveRegion: problem != null, child: Text(problem ?? focusHint(widget.prefs, s, now),
+              textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.bodySmall)),
+            if (problem != null) TextButton(
+              onPressed: () => syncFocusReminder(widget.prefs),
+              child: const Text('Coba lagi')),
+          ]),
+        );
+      }),
       if (failed) const Text('Timer belum tersimpan. Cek ruang penyimpanan, lalu coba lagi.'),
     ]);
   }

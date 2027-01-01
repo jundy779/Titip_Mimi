@@ -1,8 +1,16 @@
 # Skenario penerimaan
 
+## 1 Januari 2027 | Pilot pengingat Fokus di HP
+
+- Saat pengingat HP diaktifkan, satu alarm lokal terpisah mengikuti waktu akhir fokus atau istirahat. Tidak menyimpan judul atau isi agenda. Pengaturan jam tenang berlaku pada waktu selesai. Pengingat tidak menggunakan layanan latar yang terus berjalan.
+- Tes otomatis di CI meliputi pemilihan tenggat, pergantian akun, jeda web ketika sinkron sebagian, kegagalan kanal, mulai/jeda/lanjut/akhir di widget serta perintah terjadwal dari sesi web ke Flutter. Kanal native di tes ini disimulasikan. Lihat hasil CI pada commit yang hendak dipasang.
+- Uji HP fisik masih diperlukan. Di Profil buka Pengingat dan jam tenang, aktifkan pengingat HP. Mulai 15 menit, tinggalkan aplikasi dan kunci layar. Harapkan satu pemberitahuan. Ketuk untuk membuka Fokus dan mulai istirahat 5 menit. Pastikan pemberitahuan istirahat berbeda dan tidak ada aksi agenda.
+- Ulangi dengan jeda, akhiri, keluar akun, ubah jam tenang, dan matikan pengingat. Uji dengan sesi yang dibuat di web menggunakan akun uji yang sama. Tunggu sinkron di HP sebelum mengunci layar. Saat HP offline atau aplikasi tidak berjalan, perubahan web belum bisa menggantikan alarm terakhir. Waktu notifikasi tergantung izin dan pembatasan daya HP.
+- Audit Brankas Sandi terpisah dan pengukuran Kamar di perangkat nyata tetap terbuka. Pengingat tidak mengubah data brankas, akses pasangan atau API.
+
 ## 1 Januari 2027 | Fokus bersama Mimi, Agenda pintar dan Persiapan besok
 
-Dari Hari Ini buka Teman harian. Fokus memakai 15, 25 atau 45 menit, lalu menawarkan rehat 5 menit. Sesi berlanjut setelah panel ditutup. Indikator selesai ada di aplikasi, tanpa alarm saat aplikasi tertutup. Pilihan menit sebelum mulai tetap lokal. Jam perangkat perlu akurat.
+Dari Hari Ini buka Teman harian. Fokus memakai 15, 25 atau 45 menit, lalu menawarkan rehat 5 menit. Sesi berlanjut setelah panel ditutup. Pada APK #214 indikator selesai hanya ada di aplikasi. Pilihan menit sebelum mulai tetap lokal. Jam perangkat perlu akurat.
 
 - Satu dokumen privat per pemilik, `mimi-focus-v1`, menyimpan mode, waktu tindakan, durasi, sisa waktu dan status jeda. Tanpa judul atau catatan. Hanya perubahan tindakan yang dikirim. Perangkat dengan tindakan lebih baru menang saat tersambung kembali. Server lama tanpa `focusV1` tetap menerima jurnal lain. Tidak ada migrasi basis data atau perubahan akses pasangan.
 - Agenda pintar memakai agenda belum selesai yang mulai hari ini, termasuk acara seharian. Hanya jam mulai yang sama yang ditandai. Saran fokus memberi jarak minimal lima menit sebelum agenda berikutnya. Waktu akhir acara tidak tersedia. Besok membuka ringkasan hari berikutnya dan pintasan ke daftar barang bawaan.

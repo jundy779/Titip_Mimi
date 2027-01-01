@@ -6,13 +6,66 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'entry.dart';
 import 'langganan.dart';
 import 'iqlima.dart';
-import 'jurnal.dart' show profileField;
+import 'jurnal.dart' show profileField, focusKey;
+import 'focus_timer.dart';
 import 'luma.dart';
 
 const reminderChannel = MethodChannel('id.fusionify.titip_mimi/reminders');
 const reminderPreference = 'device_reminders';
 final reminderProblem = ValueNotifier<String?>(null);
 Future<void> _pending = Future.value();
+
+// One slot outside the agenda queue. A timer must never evict a reminder or
+// reschedule a snoozed agenda. Each operation reads the current owner's state.
+const focusNotificationId = '__mimi_focus__';
+final focusProblem = ValueNotifier<String?>(null);
+Future<void>? _focusQueue;
+
+Map<String, Object> focusAlarm(SharedPreferences prefs, MimiTimer session, DateTime now) {
+  if (prefs.getBool(reminderPreference) != true || session.mode == 'idle' || session.paused) return {};
+  final deadline = session.at + session.left;
+  if (deadline <= now.millisecondsSinceEpoch || deadline > now.millisecondsSinceEpoch + 46 * 60000) return {};
+  final quiet = readQuiet(prefs.getString(quietKey));
+  if (inQuiet(DateTime.fromMillisecondsSinceEpoch(deadline), quiet.start, quiet.end)) return {};
+  return {'at': deadline, 'rest': session.mode == 'rest'};
+}
+
+String focusHint(SharedPreferences prefs, MimiTimer session, DateTime now) {
+  if (prefs.getBool(reminderPreference) != true) {
+    return 'Untuk notifikasi, aktifkan pengingat HP di Profil › Pengingat dan jam tenang.';
+  }
+  if (session.mode != 'idle' && session.at > now.millisecondsSinceEpoch + 60000) {
+    return 'Cek jam HP dan perangkat lain agar pengingat tepat waktu.';
+  }
+  if (session.mode != 'idle' && focusAlarm(prefs, session, now).isEmpty) {
+    return 'Sesi berakhir di jam tenang. Mimi tidak akan mengirim notifikasi.';
+  }
+  return 'Pengingat HP aktif. Perubahan dari web berlaku setelah HP tersinkron.';
+}
+
+Future<void> syncFocusReminder(SharedPreferences prefs, {bool cancel = false}) {
+  final previous = _focusQueue;
+  Future<void> update() async {
+    if (previous != null) await previous;
+    var cancelling = cancel;
+    try {
+      final current = cancel ? const MimiTimer() : MimiTimer.read(prefs.getString(profileField(prefs, focusKey)));
+      final schedule = focusAlarm(prefs, current, DateTime.now());
+      cancelling = schedule.isEmpty;
+      await reminderChannel.invokeMethod<void>('focus', schedule).timeout(const Duration(seconds: 5));
+      focusProblem.value = null;
+    } catch (_) {
+      focusProblem.value = cancelling
+          ? 'Pembatalan belum terkonfirmasi. Pengingat lama mungkin masih berbunyi.'
+          : 'Pengingat fokus belum diperbarui. Periksa izin notifikasi HP.';
+    }
+  }
+  final pending = update();
+  _focusQueue = pending;
+  return pending.whenComplete(() {
+    if (identical(_focusQueue, pending)) _focusQueue = null;
+  });
+}
 
 Future<void> syncDeviceReminders(SharedPreferences prefs, List<Entry> entries) {
   final operation = _pending.then((_) async {
@@ -223,6 +276,7 @@ class _DeviceReminderSettingsState extends State<DeviceReminderSettings> {
         if (!await widget.prefs.setBool(reminderPreference, !enabled)) {
           throw StateError('Gagal menyimpan');
         }
+        await syncFocusReminder(widget.prefs);
         await syncDeviceReminders(widget.prefs, widget.entries);
         message = enabled ? 'Pengingat HP dimatikan.' : 'Pengingat HP diaktifkan.';
       }
@@ -238,7 +292,7 @@ class _DeviceReminderSettingsState extends State<DeviceReminderSettings> {
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Mimi menitipkan hingga 60 pengingat terdekat (agenda dan jaga diri) ke HP, jadi tetap muncul walau aplikasi ditutup.'),
+        const Text('Mimi menitipkan hingga 60 pengingat agenda dan jaga diri ke HP. Fokus dan istirahat punya pengingat terpisah yang mengikuti jam tenang.'),
         Wrap(spacing: 8, children: [
           TextButton(onPressed: busy ? null : () => change(),
             child: Text(enabled ? 'Matikan pengingat HP' : 'Aktifkan pengingat HP')),

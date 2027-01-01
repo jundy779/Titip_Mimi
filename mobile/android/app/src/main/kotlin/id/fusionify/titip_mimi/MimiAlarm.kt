@@ -10,6 +10,28 @@ class MimiAlarm : BroadcastReceiver() {
     companion object {
         const val channelId = "mimi_agenda"
         const val testId = "__test__"
+        private const val focusId = "__mimi_focus__"
+
+        // Separate from the agenda schedule, including its Done/Snooze actions.
+        fun syncFocus(c: Context, at: Long, rest: Boolean) {
+            val prefs = store(c)
+            val old = prefs.getLong("focusAt", 0L)
+            val alarms = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val manager = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (at <= System.currentTimeMillis()) {
+                alarms.cancel(alarm(c, focusId))
+                manager.cancel(focusId, 1)
+                check(prefs.edit().remove("focusAt").remove("focusRest").commit())
+                return
+            }
+            // Replacing the same PendingIntent is idempotent, also after boot.
+            if (old != at || rest != prefs.getBoolean("focusRest", false)) manager.cancel(focusId, 1)
+            alarms.cancel(alarm(c, focusId))
+            check(prefs.edit().remove("focusAt").remove("focusRest").commit())
+            check(prepare(c))
+            check(prefs.edit().putLong("focusAt", at).putBoolean("focusRest", rest).commit())
+            set(c, focusId, at)
+        }
         const val actionDone = "id.fusionify.titip_mimi.DONE"
         const val actionSnooze = "id.fusionify.titip_mimi.SNOOZE"
         const val snoozeMs = 10 * 60 * 1000L
@@ -181,6 +203,8 @@ class MimiAlarm : BroadcastReceiver() {
         }
         val schedule = current(context)
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            val focusAt = store(context).getLong("focusAt", 0L)
+            if (focusAt > System.currentTimeMillis()) set(context, focusId, focusAt)
             for (id in schedule.keys()) {
                 val time = schedule.getLong(id)
                 if (time > System.currentTimeMillis()) set(context, id, time)
@@ -202,7 +226,16 @@ class MimiAlarm : BroadcastReceiver() {
         }
         // Waktunya tiba: kapsul hitung mundur diganti notifikasi pengingat.
         cancelLive(context, id)
-        if (id != testId && (!schedule.has(id) || schedule.getLong(id) > System.currentTimeMillis())) return
+        val focus = if (id == focusId) {
+            val prefs = store(context)
+            val deadline = prefs.getLong("focusAt", 0L)
+            if (deadline <= 0 || deadline > System.currentTimeMillis()) return
+            val rest = prefs.getBoolean("focusRest", false)
+            prefs.edit().remove("focusAt").remove("focusRest").commit()
+            if (rest) Pair("Istirahat selesai", "Mau lanjut fokus? Mimi siap menemani.")
+            else Pair("Fokus selesai", "Yuk, regangkan badan dan istirahat sebentar.")
+        } else null
+        if (focus == null && id != testId && (!schedule.has(id) || schedule.getLong(id) > System.currentTimeMillis())) return
         if (!prepare(context)) return
         val tap = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java)
             .setData(identity(id)).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), flags)
@@ -211,7 +244,7 @@ class MimiAlarm : BroadcastReceiver() {
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channelId)
             else Notification.Builder(context).setPriority(Notification.PRIORITY_HIGH)
         // Jaga diri ("care:water-09:00:2026-11-29") punya judul dan kalimatnya sendiri, sama dengan web.
-        val care = careText[if (id.startsWith("care:")) id.removePrefix("care:").substringBefore('-') else ""]
+        val care = focus ?: careText[if (id.startsWith("care:")) id.removePrefix("care:").substringBefore('-') else ""]
         // Tagihan langganan ("bill:<id>:3"): kalimatnya dari aplikasi, tanpa tombol Selesai/Tunda.
         val bill = if (id.startsWith("bill:")) context.getSharedPreferences("mimi_labels", Context.MODE_PRIVATE).getString(id, null)
             ?: "Ada tagihan langganan sebentar lagi. Cek kartu akunmu, ya." else null
