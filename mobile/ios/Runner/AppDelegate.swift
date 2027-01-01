@@ -7,6 +7,8 @@ import UserNotifications
   private let center = UNUserNotificationCenter.current()
   private let prefix = "mimi.agenda."
   private let testID = "__test__"
+  private let focusID = "__mimi_focus__"
+  private let focusRequest = "mimi.timer.focus"
   private var pendingID: String?
   private var reminders: FlutterMethodChannel?
 
@@ -35,6 +37,25 @@ import UserNotifications
     case "take":
       result(pendingID)
       pendingID = nil
+    case "focus":
+      let settings = call.arguments as? [String: Any]
+      center.removePendingNotificationRequests(withIdentifiers: [focusRequest])
+      center.removeDeliveredNotifications(withIdentifiers: [focusRequest])
+      guard let at = settings?["at"] as? NSNumber, at.doubleValue > Date().timeIntervalSince1970 * 1000 else {
+        result(nil)
+        return
+      }
+      let rest = settings?["rest"] as? Bool == true
+      let content = UNMutableNotificationContent()
+      content.title = rest ? "Istirahat selesai" : "Fokus selesai"
+      content.body = rest ? "Mau lanjut fokus? Mimi siap menemani." : "Yuk, regangkan badan dan istirahat sebentar."
+      content.sound = .default
+      content.userInfo = ["id": focusID]
+      let seconds = max(1, at.doubleValue / 1000 - Date().timeIntervalSince1970)
+      let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
+      center.add(UNNotificationRequest(identifier: focusRequest, content: content, trigger: trigger)) { error in
+        DispatchQueue.main.async { result(self.flutterError(error)) }
+      }
     case "sync", "disable":
       guard let schedule = call.arguments as? [String: NSNumber] else {
         result(FlutterError(code: "input", message: "Invalid schedule", details: nil))

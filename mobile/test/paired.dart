@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:titip_mimi/device_reminders.dart';
 import 'package:http/io_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:titip_mimi/entry.dart';
@@ -11,10 +12,19 @@ import 'package:titip_mimi/fokus.dart';
 import 'package:titip_mimi/server.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null; // Local e2e uses the real loopback server, not the widget test HTTP mock.
   test('Tukar kode web, baca agenda, lalu kirim edit dari Flutter', () async {
     final port = int.parse(Platform.environment['MIMI_QA_PORT']!);
     final code = Platform.environment['MIMI_QA_PAIR']!;
-    SharedPreferences.setMockInitialValues({});
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final alarms = <Map>[];
+    messenger.setMockMethodCallHandler(reminderChannel, (call) async {
+      if (call.method == 'focus') alarms.add(call.arguments as Map);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(reminderChannel, null));
+    SharedPreferences.setMockInitialValues({reminderPreference:true});
     final prefs = await SharedPreferences.getInstance();
     final client = IOClient();
     addTearDown(client.close);
@@ -39,9 +49,12 @@ void main() {
     expect(session.mode, 'focus');
     expect(session.minutes, 25);
     expect(session.paused, isFalse);
+    expect(alarms.last, {'at': session.at + session.left, 'rest':false});
     final paused = session.act('toggle', 25, DateTime.now().millisecondsSinceEpoch);
     expect(paused.paused, isTrue);
     await prefs.setString(focus, paused.encode());
+    await syncFocusReminder(prefs);
+    expect(alarms.last, isEmpty);
     final birthday = profileField(prefs, 'birthday');
     final care = profileField(prefs, 'care_settings');
     expect(prefs.getString(birthday), '02-29');

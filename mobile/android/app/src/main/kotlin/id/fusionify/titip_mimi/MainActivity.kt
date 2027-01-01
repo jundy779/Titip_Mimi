@@ -60,6 +60,11 @@ class MainActivity : FlutterFragmentActivity() {
                         MimiAlarm.syncLive(this, (call.arguments as? List<Map<String, Any?>>) ?: emptyList())
                         result.success(null)
                     }
+                    "focus" -> {
+                        MimiAlarm.syncFocus(this, call.argument<Number>("at")?.toLong() ?: 0L,
+                            call.argument<Boolean>("rest") == true)
+                        result.success(null)
+                    }
                     "sync", "disable" -> {
                         MimiAlarm.sync(this, call.arguments<Map<String, Number>>() ?: emptyMap(), call.method == "disable")
                         result.success(null)

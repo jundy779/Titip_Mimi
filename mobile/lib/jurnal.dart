@@ -70,7 +70,7 @@ List<String> _idsOf(String key, Object? data) =>
 
 /// Satu putaran: tarik dulu (gabung bila HP ini belum pernah sinkron), lalu kirim yang berubah.
 /// Mengembalikan kunci yang isinya berubah di HP ini.
-Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, String userId, {int? now, VoidCallback? onProfilePending}) async {
+Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, String userId, {int? now, VoidCallback? onProfilePending, Future<void> Function()? onFocusChanged}) async {
   Map<String, dynamic> st;
   try {
     st = (jsonDecode(prefs.getString(journalStateKey) ?? 'null') as Map?)?.cast<String, dynamic>() ?? {};
@@ -96,6 +96,8 @@ Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, Strin
     if (!await prefs.setString(localKey(key), value)) throw StateError('Profil belum tersimpan');
     seen[key] = {'hash': journalDigest(text), if (journalListIds.containsKey(key)) 'ids': _idsOf(key, data)};
     changed.add(key);
+    // Apply an incoming pause before a later batch can fail offline.
+    if (key == focusKey) await onFocusChanged?.call();
   }
 
   // Server versi lama menolak seluruh batch jika ada kunci profil baru.

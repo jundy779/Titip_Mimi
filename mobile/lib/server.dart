@@ -8,7 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'device_reminders.dart' show storeReminderVia, syncDeviceReminders, reminderPreference;
+import 'device_reminders.dart' show storeReminderVia, syncDeviceReminders, reminderPreference, syncFocusReminder;
 import 'entry.dart';
 import 'iqlima.dart' show parseLocalTime, stampOf;
 import 'jurnal.dart';
@@ -362,6 +362,7 @@ class MimiSync extends ChangeNotifier {
     migrated = _read().isEmpty;
     status = '';
     await _persist();
+    await syncFocusReminder(prefs);
     notifyListeners();
     final report = deviceReporter;
     if (report != null) unawaited(report(this, true).catchError((Object _) {}));
@@ -464,7 +465,10 @@ class MimiSync extends ChangeNotifier {
       // Catatan harian (dinding bangga, lega, cek keluar, To-Do harian) ikut sinkron dengan web.
       try {
         final changed = await syncJournal(scoped, prefs, '${user?['id'] ?? ''}',
-            onProfilePending: () { profilePending = true; });
+            onProfilePending: () { profilePending = true; },
+            onFocusChanged: () async {
+              if (active()) await syncFocusReminder(prefs);
+            });
         if (!active()) return;
         if (changed.isNotEmpty) journalRevision.value++;
         if (changed.contains('mimi-care-settings-v1') && (prefs.getBool(reminderPreference) ?? false)) {
@@ -518,6 +522,7 @@ class MimiSync extends ChangeNotifier {
     tombstones = [];
     status = message;
     await _persist();
+    await syncFocusReminder(prefs, cancel: true);
     notifyListeners();
   }
 

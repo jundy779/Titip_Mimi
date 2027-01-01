@@ -156,7 +156,7 @@ Future<void> main() async {
   MimiSync.deviceReporter = (sync, fresh) => reportDevice(sync, fresh: fresh, nav: rootNavigatorKey);
   Future<void> openPending() async {
     final id = await reminderChannel.invokeMethod<String>('take');
-    if (id != null) router.go(Uri(path: '/agenda', queryParameters: {'reminder': id}).toString());
+    if (id != null) router.go(Uri(path: id == focusNotificationId ? '/' : '/agenda', queryParameters: {'reminder': id}).toString());
   }
   reminderChannel.setMethodCallHandler((call) async {
     if (call.method == 'available') await openPending();
@@ -175,7 +175,10 @@ Future<void> main() async {
     try { await openPending(); } on Exception { /* Unsupported host. */ }
     await pullInbox();
     if (prefs.getBool(reminderPreference) == true) {
+      await syncFocusReminder(prefs);
       await syncDeviceReminders(prefs, Entries.readStored(prefs));
+    } else {
+      await syncFocusReminder(prefs, cancel: true);
     }
     unawaited(updateHomeWidget(Entries.readStored(prefs)));
   });
@@ -409,6 +412,11 @@ class _RoomState extends ConsumerState<Room> {
     if (id == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (id == focusNotificationId) {
+        router.go('/');
+        unawaited(focus());
+        return;
+      }
       if (id.startsWith('care:')) {
         // Notifikasi jaga diri: kembali ke Hari Ini, kartunya ada di sana.
         router.go('/');
@@ -939,7 +947,10 @@ class _RoomState extends ConsumerState<Room> {
             r.read(syncProvider).schedule();
           })),
           const SizedBox(height: 12),
-          settingCard(QuietSettings(prefs: r.read(prefsProvider), sync: r.read(syncProvider), changed: resyncReminders)),
+          settingCard(QuietSettings(prefs: r.read(prefsProvider), sync: r.read(syncProvider), changed: () {
+            unawaited(syncFocusReminder(r.read(prefsProvider)));
+            resyncReminders();
+          })),
         ]),
       );
 
@@ -1181,15 +1192,24 @@ class _RoomState extends ConsumerState<Room> {
         ),
       );
 
+  bool focusOpen = false;
+  Future<void> focus([int initial = 45]) async {
+    if (focusOpen) return;
+    focusOpen = true;
+    try {
+      final sync = ref.read(syncProvider);
+      final prefs = ref.read(prefsProvider);
+      await openSheet(() => FocusCard(prefs: prefs, entries: ref.read(entriesProvider), initial: initial,
+        sync: () => sync.schedule(const Duration(milliseconds: 100))));
+    } finally {
+      focusOpen = false;
+      if (mounted) setState(() {});
+    }
+  }
+
   Widget dayTiles() {
     final prefs = ref.read(prefsProvider), partner = ref.read(partnerProvider);
     Widget symbol(IconData icon) => Icon(icon, color: Theme.of(context).colorScheme.primary, size: 23);
-    Future<void> focus([int initial = 45]) async {
-      final sync = ref.read(syncProvider);
-      await openSheet(() => FocusCard(prefs: prefs, entries: ref.read(entriesProvider), initial: initial,
-        sync: () => sync.schedule(const Duration(milliseconds: 100))));
-      if (mounted) setState(() {});
-    }
     Future<void> plan(bool tomorrow) async {
       final data = DayPlan(ref.read(entriesProvider), DateTime.now(), tomorrow);
       var proceed = false;
