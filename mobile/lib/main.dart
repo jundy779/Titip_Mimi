@@ -948,7 +948,10 @@ class _RoomState extends ConsumerState<Room> {
           })),
           const SizedBox(height: 12),
           settingCard(QuietSettings(prefs: r.read(prefsProvider), sync: r.read(syncProvider), changed: () {
-            unawaited(syncFocusReminder(r.read(prefsProvider)));
+            final prefs = r.read(prefsProvider);
+            if (prefs.getBool(reminderPreference) == true) {
+              unawaited(syncFocusReminder(prefs));
+            }
             resyncReminders();
           })),
         ]),
