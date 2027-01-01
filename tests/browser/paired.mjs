@@ -55,8 +55,8 @@ try {
   await failed;
   // Akun A menempati ruang pertama. Perubahan profil saat offline harus ikut sampai di Flutter.
   const flutter = process.argv.includes('--flutter');
-  const journal = flutter && page.waitForResponse(r=>r.url()===base+'/v1/journal' && r.request().method()==='POST' && r.ok());
   if (flutter) {
+    await go('Hari Ini');
     await page.locator('[data-open-sheet="focus"]').click();
     await page.locator('[data-minutes="25"]').click();
     await page.locator('[data-focus-main]').click();
@@ -67,6 +67,7 @@ try {
     localStorage.setItem('mimi-birthday-v1',JSON.stringify({md:'02-29'}));
     localStorage.setItem('mimi-care-settings-v1',JSON.stringify({meal:true,water:false,rest:true,sleep:true}));
   });
+  const journal = flutter && page.waitForResponse(r=>r.url()===base+'/v1/journal' && r.request().method()==='POST' && r.ok());
   const sync = page.waitForResponse(r=>r.url()===base+'/v1/sync' && r.ok());
   await page.context().setOffline(false);
   await sync;

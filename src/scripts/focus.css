@@ -21,3 +21,11 @@
 .focus-plan li { display:grid; grid-template-columns:5.5rem minmax(0,1fr); border-top:1px dashed var(--line); padding:.8rem 0; overflow-wrap:anywhere }
 .focus-plan li b { font-variant-numeric:tabular-nums; color:var(--mimi-primary) }
 .focus-plan li small { grid-column:2; color:var(--mimi-primary) }
+@media (max-width:360px) {
+  .focus-desk [data-minutes] { padding-inline:.3rem; font-size:.875rem }
+}
+@media (max-height:680px) {
+  .focus-art { width:9rem; height:5rem }
+  .focus-desk progress { margin:.5rem auto }
+  .focus-desk p.focus-note { margin:.5rem auto }
+}

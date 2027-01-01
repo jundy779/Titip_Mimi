@@ -120,7 +120,7 @@ void main() {
 
     testWidgets('$mode: lembar Hari Ini', skip: !shots, (tester) async {
       await boot(tester, dark: dark);
-      for (final (i, label) in ['To-Do', 'Cek keluar', 'Bangga', 'Surat', 'Ruang lega'].indexed) {
+      for (final (i, label) in ['To-Do', 'Cek keluar', 'Bangga', 'Surat', 'Ruang lega', 'Fokus', 'Agenda pintar', 'Besok'].indexed) {
         await open(tester, find.text(label).first);
         await shot(tester, '$mode-1$i-lembar-${label.toLowerCase().replaceAll(' ', '-')}');
         await back(tester);

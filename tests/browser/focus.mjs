@@ -41,6 +41,8 @@ export async function checkFocus(browser,base) {
   await click('dialog[open] [data-plan-go]');
   assert(await page.locator('dialog[data-sheet="out"]').isVisible());
   await close();await open("focus");await check();
+  const button = await page.locator('[data-focus-main]').boundingBox();
+  assert(button.y+button.height <= page.viewportSize().height);
   await page.screenshot({path:'focus-shots/start'+width+'.png'});
   assert.deepEqual(errors,[]);
   console.log('pass',width,theme,paused);await page.close();
