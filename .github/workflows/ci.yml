@@ -24,6 +24,14 @@ jobs:
           npm ci
           npm run build
           TZ=Asia/Jakarta node --test tests/*.test.mjs
+      - name: Simpan halaman web hasil build untuk distribusi Pterodactyl
+        uses: actions/upload-artifact@v6
+        with:
+          name: mimi-web
+          retention-days: 3
+          path: |
+            dist/index.html
+            dist/_astro/
       - name: Server
         working-directory: server
         run: |
