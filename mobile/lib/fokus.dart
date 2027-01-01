@@ -159,7 +159,9 @@ class _FocusCardState extends State<FocusCard> with WidgetsBindingObserver {
     clock?.cancel();
     final s = session;
     final ms = s.remaining(DateTime.now().millisecondsSinceEpoch);
-    if (visible && !s.paused && ms > 0) {
+    if (visible && s.mode == 'idle') {
+      clock = Timer(const Duration(minutes: 1), refresh);
+    } else if (visible && !s.paused && ms > 0) {
       clock = Timer(Duration(milliseconds: (ms-1) % 1000 + 1), refresh);
     }
   }
@@ -171,7 +173,11 @@ class _FocusCardState extends State<FocusCard> with WidgetsBindingObserver {
   }
 
   Future<void> act(MimiTimer shown, String action) async {
-    if (saving || profileField(widget.prefs, focusKey) != keyName || session.at != shown.at) return;
+    if (saving || profileField(widget.prefs, focusKey) != keyName) return;
+    if (session.at != shown.at) {
+      refresh();
+      return;
+    }
     final next = shown.act(action, minutes, DateTime.now().millisecondsSinceEpoch);
     if (identical(next, shown)) { refresh(); return; }
     setState(() { saving = true; });

@@ -46,6 +46,20 @@ void main() {
     await syncJournal(call, prefs, 'B');
     expect(sent.length, 1);
   });
+  testWidgets('An action on stale controls refreshes the view without overwriting a remote reset', (tester) async {
+    final paused = const MimiTimer().act('start', 25, 1000).act('toggle', 25, 2000);
+    SharedPreferences.setMockInitialValues({focusKey: paused.encode()});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: FocusCard(prefs: prefs, sync: () {}, entries: const [])))));
+    final reset = paused.act('reset', 25, 3000);
+    await prefs.setString(focusKey, reset.encode());
+    await tester.tap(find.text('Lanjutkan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mulai fokus'), findsOneWidget);
+    expect(prefs.getString(focusKey), reset.encode());
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets('Start, pause and reset from the sheet', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

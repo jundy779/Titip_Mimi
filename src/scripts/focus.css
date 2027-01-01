@@ -12,7 +12,7 @@
 .focus-desk [role=timer] { font:600 clamp(2.8rem,12vw,4.25rem)/1.12 system-ui; font-variant-numeric:tabular-nums; letter-spacing:-.04em }
 .focus-desk progress { width:min(17rem,90%); height:.5rem; accent-color:var(--mimi-primary); margin:.8rem auto 1.2rem; display:block }
 .focus-row { display:flex; justify-content:center; gap:.45rem; flex-wrap:wrap }
-.focus-desk button { min-height:44px }
+.focus-desk button { min-height:var(--mimi-target) }
 .focus-desk [data-minutes] { font-size:.93rem; padding:.5rem .65rem; background:none; color:var(--ink); border:1px solid var(--line) }
 .focus-desk [aria-pressed=true] { border-color:var(--mimi-primary); box-shadow:inset 0 0 0 1px var(--mimi-primary); color:var(--mimi-primary); font-weight:700 }
 .focus-desk p.focus-note { font-size:.9rem; color:var(--mimi-on-surface-variant); margin:.85rem auto 1rem }

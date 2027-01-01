@@ -26,12 +26,13 @@ export function mountFocus(page, storage, entries, sync) {
     if (tile.querySelector('span').textContent !== tileText) tile.querySelector('span').textContent = tileText;
     if (left && !state.paused) timer = setTimeout(paint, sheet.open ? (left % 1000 || 1000) : (left % 60000 || 60000));
     if (!sheet.open) return;
+    if (idle) timer = setTimeout(paint, 60000);
     renderedAt = state.at;
     const ms = idle ? minutes*60000 : left;
     el('[data-focus-clock]').textContent = clock(ms);
     el('progress').value = idle ? 0 : 1 - left / (state.minutes*60000);
     const key = [state.at, message, minutes].join('|');
-    if (key === view) return;
+    if (key === view && !idle) return;
     view = key;
     const pose = finished ? 'done' : idle || state.paused || rest ? 'write' : 'sleep';
     for (const img of sheet.querySelectorAll('[data-pose]')) img.hidden = img.dataset.pose !== pose;

@@ -26,6 +26,9 @@ export async function checkFocus(browser,base) {
   assert.match(await page.locator('dialog[open] [data-summary]').innerText(), /pukul 08[.]37/);
   await click('dialog[open] [data-plan-go]');
   assert.equal(await page.locator('[data-focus-clock]').textContent(),'25:00');
+  assert.equal((await page.locator('[data-focus-note]').innerText()).includes('bertabrakan'),false);
+  await page.clock.fastForward(13*60000);
+  assert.match(await page.locator('[data-focus-note]').innerText(),/bertabrakan/);
   await check();await main();
   await page.clock.fastForward(7000);
   await page.screenshot({path:'focus-shots/desk'+width+'.png'});
@@ -43,7 +46,7 @@ export async function checkFocus(browser,base) {
   assert(await page.locator('dialog[data-sheet="out"]').isVisible());
   await close();await open("focus");await check();
   const button = await page.locator('[data-focus-main]').boundingBox();
-  assert(button.y+button.height <= page.viewportSize().height);
+  assert(button.height >= 48 && button.y+button.height <= page.viewportSize().height);
   await page.screenshot({path:'focus-shots/start'+width+'.png'});
   assert.deepEqual(errors,[]);
   console.log('pass',width,theme,paused);await page.close();
