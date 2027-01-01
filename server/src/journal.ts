@@ -12,7 +12,7 @@ export const LIST_KEYS: Record<string, { cap: number; id: (e: Record<string, unk
   'mimi-wins-v1': { cap: 500, id: e => `${e.at}|${e.kind ?? ''}|${e.ref ?? ''}` },
   'mimi-lega-v1': { cap: 300, id: e => String(e.at) },
 };
-const WHOLE = /^(mimi-theme-v1|mimi-birthday-v1|mimi-care-settings-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$/;
+const WHOLE = /^(mimi-focus-v1|mimi-theme-v1|mimi-birthday-v1|mimi-care-settings-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$/;
 export const journalKey = (k: unknown): k is string => typeof k === 'string' && (k in LIST_KEYS || WHOLE.test(k));
 const MAX_BYTES = 200_000;
 const MAX_DOCS = 3000;
@@ -29,7 +29,7 @@ export class Journal {
     const rows = this.db.prepare('SELECT key, data, updated_at, seq FROM journal WHERE owner_id = ? AND seq > ? ORDER BY seq LIMIT 500')
       .all(ownerId, since) as { key: string; data: string; updated_at: number; seq: number }[];
     const cursor = rows.length ? rows[rows.length - 1].seq : since;
-    return { profileV1: true, docs: rows.map(r => ({ key: r.key, data: JSON.parse(r.data), updatedAt: r.updated_at })), cursor, more: rows.length === 500 };
+    return { focusV1: true, profileV1: true, docs: rows.map(r => ({ key: r.key, data: JSON.parse(r.data), updatedAt: r.updated_at })), cursor, more: rows.length === 500 };
   }
 
   push(ownerId: string, changes: unknown, now = Date.now()) {
@@ -59,6 +59,15 @@ export class Journal {
           updatedAt = Math.max(updatedAt, at);
         } else {
           if (!raw.data || typeof raw.data !== 'object' || Array.isArray(raw.data)) throw bad('Catatan ini harus berupa objek.');
+          if (raw.key === 'mimi-focus-v1') {
+            const {mode, minutes, at: stamp, left, paused} = raw.data as Record<string, unknown>;
+            const durationOk = mode === 'rest' ? minutes === 5 :
+              (mode === 'idle' || mode === 'focus') && typeof minutes === 'number' && [15,25,45].includes(minutes);
+            if (Object.keys(raw.data).length !== 5 || !durationOk || typeof paused !== 'boolean' ||
+                typeof stamp !== 'number' || !Number.isSafeInteger(stamp) || stamp <= 0 || stamp !== raw.updatedAt ||
+                typeof left !== 'number' || !Number.isInteger(left) || left > Number(minutes) * 60000 ||
+                (mode === 'idle' ? left !== 0 || paused : left <= 0)) throw bad('Sesi fokus tidak valid.');
+          }
           if (raw.key === 'mimi-birthday-v1') {
             const {md} = raw.data as Record<string,unknown>;
             if (Object.keys(raw.data).length!==1 || typeof md!=='string' ||

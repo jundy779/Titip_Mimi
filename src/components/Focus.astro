@@ -1,0 +1,44 @@
+---
+import { Image } from 'astro:assets';
+import sleep from '../../assets/mimi/v1/sleep.webp';
+import write from '../../assets/mimi/v1/write.webp';
+import done from '../../assets/mimi/v1/done.webp';
+---
+<dialog class="day-sheet" data-sheet="focus" aria-labelledby="focus-heading">
+  <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup fokus">×</button>
+  <h2 id="focus-heading">Fokus bersama Mimi</h2>
+  <div class="focus-desk">
+    <div class="focus-art" aria-hidden="true">
+      <svg viewBox="0 0 125 90" fill="none">
+        <path d="M11 14Q10 9 15 9H90Q95 9 96 14L104 74H21Z" fill="#e7b7bb" stroke="#955966" stroke-width="2"/>
+        <path d="M20 73H120L117 79H21Z" fill="#f7d7c6" stroke="#955966" stroke-width="2"/>
+        <path d="M55 50C30 34 50 28 55 37C62 28 77 37 55 50" fill="#fff4e6"/>
+      </svg>
+      <Image src={write} data-pose="write" width={148} height={148} alt="" loading="lazy"/>
+      <Image src={sleep} data-pose="sleep" width={148} height={148} alt="" loading="lazy" hidden/>
+      <Image src={done} data-pose="done" width={148} height={148} alt="" loading="lazy" hidden/>
+      <i hidden data-dream>z Z</i>
+    </div>
+    <p data-focus-message role="status"></p>
+    <div role="timer" data-focus-clock>45:00</div>
+    <progress max="1" value="0" aria-label="Kemajuan sesi"></progress>
+    <div class="focus-row" data-lengths role="group" aria-label="Pilih durasi">
+      {[15,25,45].map(n => <button type="button" data-minutes={n} aria-pressed={n === 45}>{n} menit</button>)}
+    </div>
+    <p class="focus-note" data-focus-note></p>
+    <div class="focus-row">
+      <button type="button" class="primary" data-focus-main>Mulai fokus</button>
+      <button type="button" data-focus-reset hidden>Akhiri</button>
+    </div>
+    <p role="alert" data-focus-error hidden></p>
+  </div>
+</dialog>
+{['smart','tomorrow'].map(id => <dialog class="day-sheet" data-sheet={id} aria-labelledby={id+'-heading'}>
+  <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup ringkasan">×</button>
+  <h2 id={id+'-heading'}>{id === 'smart' ? 'Agenda pintar' : 'Persiapan besok'}</h2>
+  <article class="focus-plan">
+    <p data-summary></p>
+    <ul></ul>
+    <button type="button" class="primary" data-plan-go></button>
+  </article>
+</dialog>)}

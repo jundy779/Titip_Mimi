@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'sheet.dart';
+import 'fokus.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,7 +13,7 @@ import 'device_reminders.dart';
 import 'daily_list.dart';
 import 'editor.dart';
 import 'journal.dart';
-import 'jurnal.dart' show journalRevision, profileField;
+import 'jurnal.dart' show journalRevision, profileField, focusKey;
 import 'mimi_manja.dart';
 import 'iqlima.dart';
 import 'server.dart';
@@ -1183,6 +1184,26 @@ class _RoomState extends ConsumerState<Room> {
   Widget dayTiles() {
     final prefs = ref.read(prefsProvider), partner = ref.read(partnerProvider);
     Widget symbol(IconData icon) => Icon(icon, color: Theme.of(context).colorScheme.primary, size: 23);
+    Future<void> focus([int initial = 45]) async {
+      final sync = ref.read(syncProvider);
+      await openSheet(() => FocusCard(prefs: prefs, entries: ref.read(entriesProvider), initial: initial,
+        sync: () => sync.schedule(const Duration(milliseconds: 100))));
+      if (mounted) setState(() {});
+    }
+    Future<void> plan(bool tomorrow) async {
+      final data = DayPlan(ref.read(entriesProvider), DateTime.now(), tomorrow);
+      var proceed = false;
+      await openSheet(() => PlanCard(plan: data, tomorrow: tomorrow, go: () {
+        proceed = true;
+        Navigator.of(context).pop();
+      }));
+      if (!mounted || !proceed) return;
+      if (tomorrow) {
+        await openSheet(() => OutCard(prefs: prefs, onAllPacked: () => say('task')));
+      } else {
+        focus(data.suggestion ?? 45);
+      }
+    }
     // Beri dua baris untuk teks besar dan jaga ukuran sasaran sentuh.
     final label = MediaQuery.textScalerOf(context).scale(20);
     return GridView(
@@ -1220,6 +1241,15 @@ class _RoomState extends ConsumerState<Room> {
         ),
         tile(symbol(Icons.air_rounded), 'Ruang lega', () => openLega(context, prefs, say)),
         tile(Image.asset('assets/mimi/v1/welcome.webp', width: 30, height: 30, cacheWidth: 90, excludeFromSemantics: true), 'Main', () => openKamar(context, ref.read(syncProvider))),
+        ListenableBuilder(listenable: journalRevision, builder: (context, child) {
+          final t = MimiTimer.read(prefs.getString(profileField(prefs, focusKey)));
+          final left = t.remaining(DateTime.now().millisecondsSinceEpoch);
+          final label = t.mode == 'idle' ? 'Fokus' : left == 0 ? (t.mode == 'rest' ? 'Selesai' : 'Rehat, yuk') :
+              t.paused ? 'Dijeda' : t.mode == 'rest' ? 'Rehat' : 'Fokus';
+          return tile(symbol(Icons.timer_outlined), label, () => focus());
+        }),
+        tile(symbol(Icons.event_available_outlined), 'Agenda pintar', () => plan(false)),
+        tile(symbol(Icons.wb_twilight_outlined), 'Besok', () => plan(true)),
       ],
     );
   }
