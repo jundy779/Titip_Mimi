@@ -1,11 +1,12 @@
 // Sinkron catatan harian (dinding bangga, catatan lega, cek sebelum keluar, To-Do harian) lewat server.
 // Kuncinya sama dengan penyimpanan lokal di web dan HP, jadi kedua aplikasi saling melihat isi yang sama.
 // Sama dengan mobile/lib/jurnal.dart. Aturan gabung ada di server/src/journal.ts.
+import { focusKey, readFocus } from './focus.mjs';
 export const listIds = {
   'mimi-wins-v1': e => `${e.at}|${e.kind ?? ''}|${e.ref ?? ''}`,
   'mimi-lega-v1': e => String(e.at),
 };
-const WHOLE = /^(mimi-theme-v1|mimi-birthday-v1|mimi-care-settings-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$/;
+const WHOLE = /^(mimi-focus-v1|mimi-theme-v1|mimi-birthday-v1|mimi-care-settings-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$/;
 export const isJournalKey = k => k in listIds || WHOLE.test(k);
 const stateKey = 'mimi-journal-sync-v1';
 
@@ -50,7 +51,7 @@ export async function syncJournal(call, storage, userId, now = Date.now(), onPro
   try { st = JSON.parse(storage.getItem(stateKey) || 'null'); } catch { st = null; }
   if (!st || st.user !== userId) st = { user: userId, cursor: 0, seen: {} };
   // A pre-upgrade client may already have paged past these documents.
-  if (!st.profileV1) { st.cursor=0; st.profileV1=true; }
+  if (!st.profileV1 || st.focusV1 == null) { st.cursor=0; st.profileV1=true; }
   const profile = new Set(['mimi-birthday-v1','mimi-care-settings-v1']);
   let supported = false;
   const changedHere = new Set();
@@ -64,9 +65,15 @@ export async function syncJournal(call, storage, userId, now = Date.now(), onPro
   for (let round = 0; round < 20; round++) {
     const res = await call('/v1/journal?since=' + st.cursor);
     supported = res.profileV1 === true;
+    st.focusV1 = res.focusV1 === true;
     for (const doc of res.docs || []) {
       if (!isJournalKey(doc.key)) continue;
       const raw = storage.getItem(doc.key);
+      if (doc.key === focusKey) {
+        // Never merge timer fields. An offline pause older than a reset loses.
+        if (readFocus(raw).at <= doc.data.at) write(doc.key, doc.data);
+        continue;
+      }
       const seen = st.seen[doc.key];
       if (raw == null || (!seen && profile.has(doc.key)) || (seen && seen.hash === digest(raw))) write(doc.key, doc.data);
       else if (!seen) {
@@ -102,7 +109,11 @@ export async function syncJournal(call, storage, userId, now = Date.now(), onPro
     if (raw == null || st.seen[key]?.hash === digest(raw)) continue;
     let data; try { data = JSON.parse(raw); } catch { continue; }
     if (profile.has(key) && !supported) { onProfilePending(); continue; }
-    const change = { key, data, updatedAt: now };
+    if (key === focusKey) {
+      if (!st.focusV1) { onProfilePending(); continue; }
+      if (!readFocus(raw).at) continue;
+    }
+    const change = { key, data, updatedAt: key === focusKey ? data.at : now };
     if (listIds[key] && Array.isArray(data)) {
       const have = new Set(data.filter(e => e && typeof e === 'object').map(listIds[key]));
       change.removed = (st.seen[key]?.ids || []).filter(id => !have.has(id));

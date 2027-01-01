@@ -1,5 +1,15 @@
 # Skenario penerimaan
 
+## 1 Januari 2027 | Fokus bersama Mimi, Agenda pintar dan Persiapan besok
+
+Dari Hari Ini buka Teman harian. Fokus memakai 15, 25 atau 45 menit, lalu menawarkan rehat 5 menit. Sesi berlanjut setelah panel ditutup. Indikator selesai ada di aplikasi, tanpa alarm saat aplikasi tertutup. Pilihan menit sebelum mulai tetap lokal. Jam perangkat perlu akurat.
+
+- Satu dokumen privat per pemilik, `mimi-focus-v1`, menyimpan mode, waktu tindakan, durasi, sisa waktu dan status jeda. Tanpa judul atau catatan. Hanya perubahan tindakan yang dikirim. Perangkat dengan tindakan lebih baru menang saat tersambung kembali. Server lama tanpa `focusV1` tetap menerima jurnal lain. Tidak ada migrasi basis data atau perubahan akses pasangan.
+- Agenda pintar memakai agenda belum selesai yang mulai hari ini, termasuk acara seharian. Hanya jam mulai yang sama yang ditandai. Saran fokus memberi jarak minimal lima menit sebelum agenda berikutnya. Waktu akhir acara tidak tersedia. Besok membuka ringkasan hari berikutnya dan pintasan ke daftar barang bawaan.
+- CI #207 lulus 165 tes web dan 131 tes server. CI #209 memeriksa 320, 390, 768 dan 1440 piksel di Chromium dengan tema terang dan gelap serta waktu simulasi. Pemeriksaan awal mengungkap tombol mulai perlu digulir pada 320 × 600. Revisi memperpendek area gambar dan menguji posisi tombol. Skrip lintas perangkat kembali ke Hari Ini sesudah menyimpan agenda. CI #210 lulus empat ukuran layar, tombol mulai terlihat penuh dan sesi 25 menit berpindah dari web ke Flutter untuk dijeda lalu dilanjutkan dan diakhiri di web. Pemeriksaan tampilan Flutter mengarah pada penyamaan ilustrasi laptop dan penggunaan jam agenda, misalnya pukul 23.30, untuk menggantikan hitung mundur yang panjang.
+- Uji manual di HP dengan akun uji yang sama. Mulai di web, buka di HP setelah sinkron, jeda, lalu buka lagi di web. Lanjutkan dan akhiri dari web. Pastikan tidak muncul kembali setelah HP offline lalu online. Ulangi saat layar mati dan saat berganti akun. Periksa ukuran tulisan besar dan apakah Qia nyaman dengan tiga pintasan tambahan.
+- Batas uji tetap mencakup HP fisik, audit terpisah oleh Claude, tinjauan Cursor, baterai dan FPS Kamar. Jangan mengisi Brankas Sandi dengan data asli.
+
 ## 31 Desember 2026 | Uji perangkat, lanjutan dari APK #203
 
 Tujuan pilot ini adalah menguji pertukaran sandi fiktif lewat tiket Flutter, memastikan jendela Android menutup saat ditinggalkan dan mengukur Kamar di HP. Tidak ada perubahan database, hak pasangan atau cara masuk. APK #203 belum memiliki jendela khusus yang sedang diuji.

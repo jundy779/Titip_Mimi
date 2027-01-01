@@ -14,8 +14,9 @@ final Map<String, String Function(Map)> journalListIds = {
   'mimi-wins-v1': (e) => '${e['at']}|${e['kind'] ?? ''}|${e['ref'] ?? ''}',
   'mimi-lega-v1': (e) => '${e['at']}',
 };
-final _whole = RegExp(r'^(mimi-theme-v1|mimi-birthday-v1|mimi-care-settings-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$');
+final _whole = RegExp(r'^(mimi-focus-v1|mimi-theme-v1|mimi-birthday-v1|mimi-care-settings-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$');
 bool isJournalKey(String k) => journalListIds.containsKey(k) || _whole.hasMatch(k);
+const focusKey = 'mimi-focus-v1';
 const journalStateKey = 'mimi-journal-sync-v1';
 
 const _profiles = {'mimi-birthday-v1': 'birthday', 'mimi-care-settings-v1': 'care_settings'};
@@ -78,11 +79,11 @@ Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, Strin
   }
   final sameOwner = st['user'] == userId;
   if (!sameOwner) st = {'user': userId, 'cursor': 0, 'seen': <String, dynamic>{}};
-  if (st['profileV1'] != true) {
+  if (st['profileV1'] != true || st['focusV1'] == null) {
     st['cursor'] = 0;
     st['profileV1'] = true;
   }
-  String localKey(String key) => _profiles.containsKey(key) ? 'mimi-profile:$userId:${_profiles[key]}' : key;
+  String localKey(String key) => key == focusKey ? 'mimi-profile:$userId:$focusKey' : _profiles.containsKey(key) ? 'mimi-profile:$userId:${_profiles[key]}' : key;
   String? localText(String key) {
     final value = prefs.getString(localKey(key));
     return key == 'mimi-birthday-v1' && value != null ? jsonEncode({'md': value}) : value;
@@ -104,10 +105,22 @@ Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, Strin
   for (var round = 0; round < 20; round++) {
     final res = await call('/v1/journal?since=${st['cursor'] ?? 0}');
     canSyncProfile = res['profileV1'] == true;
+    st['focusV1'] = res['focusV1'] == true;
     for (final doc in (res['docs'] as List? ?? const []).whereType<Map>()) {
       final key = '${doc['key']}';
       if (!isJournalKey(key)) continue;
       final raw = localText(key);
+      if (key == focusKey) {
+        var localAt = 0;
+        try {
+          final local = jsonDecode(raw ?? 'null');
+          if (local is Map && local['at'] is int) localAt = local['at'] as int;
+        } on FormatException {
+          // Prefer the valid server timer.
+        }
+        if (localAt <= doc['data']['at']) await write(key, doc['data']);
+        continue;
+      }
       final mine = seen[key] as Map?;
       if (raw == null || (mine == null && _profiles.containsKey(key)) || (mine != null && mine['hash'] == journalDigest(raw))) {
         await write(key, doc['data']);
@@ -139,7 +152,7 @@ Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, Strin
     }
   }
   st['adoptedProfile'] = true;
-  final keys = {..._profiles.keys, ...journalListIds.keys, 'mimi-out-v1', ...prefs.getKeys().where(_whole.hasMatch)};
+  final keys = {focusKey, ..._profiles.keys, ...journalListIds.keys, 'mimi-out-v1', ...prefs.getKeys().where(_whole.hasMatch)};
   final changes = <Map<String, dynamic>>[];
   for (final key in keys) {
     final raw = localText(key);
@@ -154,7 +167,15 @@ Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, Strin
     } catch (_) {
       continue;
     }
-    final change = <String, dynamic>{'key': key, 'data': data, 'updatedAt': now ?? DateTime.now().millisecondsSinceEpoch};
+    if (key == focusKey) {
+      if (st['focusV1'] != true) {
+        profilePending = true;
+        continue;
+      }
+      if (data is! Map || data['at'] is! int) continue;
+    }
+    final change = <String, dynamic>{'key': key, 'data': data,
+      'updatedAt': key == focusKey ? (data as Map)['at'] : (now ?? DateTime.now().millisecondsSinceEpoch)};
     if (journalListIds.containsKey(key)) {
       final have = _idsOf(key, data).toSet();
       change['removed'] = [for (final id in ((seen[key] as Map?)?['ids'] as List? ?? const [])) if (!have.contains(id)) id];

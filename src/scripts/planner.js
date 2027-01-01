@@ -1,3 +1,4 @@
+import { mountFocus } from './focus-ui.js';
 import { personal } from './mimi-space.mjs';
 import { downloadAlarm } from './calendar-alarm.mjs';
 import { mountSystemSettings, notifyDue, setWorkerApi } from './system-reminders.js';
@@ -269,8 +270,10 @@ function agendaList(target,rows){
     target.append(section);
   }
 }
-let stopAgendaMic;
+let stopAgendaMic, stopFocus;
 function render(){
+stopFocus?.();
+stopFocus=null;
 stopAgendaMic?.();
 stopAgendaMic=null;
 refreshReminder();document.body.dataset.page=tab;const nav=document.querySelector('nav');
@@ -725,6 +728,7 @@ function home(p){
  if(first){const info=make('div','');info.append(make('small',first.allDay?'Seharian':first.time.slice(11,16)),make('h3',first.title));next.append(info);
  const open=make('button','Lihat agenda');open.onclick=()=>detail(first);next.append(open)}else next.append(make('p',scheduled.length?'Semua agenda hari ini sudah beres ♡':'Belum ada agenda hari ini.'));
  mountSheets(p);
+ stopFocus=mountFocus(p,personal,()=>items,sync);
 }
 // Lembar Hari Ini: dibuka dari pintasan, ditutup lewat ×, Escape, atau ketuk di luar lembar.
 function mountSheets(p){

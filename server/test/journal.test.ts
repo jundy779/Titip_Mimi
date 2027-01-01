@@ -219,3 +219,20 @@ test('waktu berkunjung mengikuti akun web dan APK tanpa menambah kenangan palsu'
   const other=await http.post('/v1/room/sync').set(as(b)).send({...payload,owner:second.owner}).expect(200);
   assert.equal(other.body.previousVisit,0);
 });
+
+test('timer fokus milik satu akun, aksi lama tidak membatalkan jeda', async () => {
+  const phone = await login('cred-a'), web = await login('cred-a'), other = await login('cred-b');
+  const key = 'mimi-focus-v1';
+  const start = {mode:'focus', minutes:45, at:100, left:2700000, paused:false};
+  const pause = {...start, at:101, left:2699999, paused:true};
+  const send = (token:string, data:typeof start) => push(token,[{key,data,updatedAt:data.at}]);
+  assert.equal((await send(web, start)).status,200);
+  const res = (await http.get('/v1/journal').set(as(phone))).body;
+  assert.equal(res.focusV1,true);
+  assert.deepEqual(res.docs[0].data,start);
+  await send(phone,pause);
+  assert.deepEqual((await send(web,start)).body.docs[0].data,pause);
+  assert.equal((await send(phone,{...pause,left:2700001})).status,400);
+  assert.equal((await send(phone,{...pause,mode:'rest'})).status,400);
+  assert.deepEqual((await http.get('/v1/journal').set(as(other))).body.docs,[]);
+});

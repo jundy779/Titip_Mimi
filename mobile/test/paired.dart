@@ -6,7 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/io_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:titip_mimi/entry.dart';
-import 'package:titip_mimi/jurnal.dart' show profileField;
+import 'package:titip_mimi/jurnal.dart' show profileField, focusKey;
+import 'package:titip_mimi/fokus.dart';
 import 'package:titip_mimi/server.dart';
 
 void main() {
@@ -33,6 +34,14 @@ void main() {
     expect(RegExp(r'^[0-9a-f]{64}$').hasMatch(ticket), isTrue);
     final response = await client.post(bridge, body: ticket).timeout(const Duration(seconds: 45));
     expect(response.statusCode, 204);
+    final focus = profileField(prefs, focusKey);
+    final session = MimiTimer.read(prefs.getString(focus));
+    expect(session.mode, 'focus');
+    expect(session.minutes, 25);
+    expect(session.paused, isFalse);
+    final paused = session.act('toggle', 25, DateTime.now().millisecondsSinceEpoch);
+    expect(paused.paused, isTrue);
+    await prefs.setString(focus, paused.encode());
     final birthday = profileField(prefs, 'birthday');
     final care = profileField(prefs, 'care_settings');
     expect(prefs.getString(birthday), '02-29');
