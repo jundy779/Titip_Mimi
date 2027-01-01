@@ -61,7 +61,10 @@ class DayPlan {
         counts[label] = (counts[label] ?? 0) + 1;
         if (!tomorrow) {
           final diff = t.isBefore(now) ? 0 : t.difference(now).inMinutes;
-          if (gap == null || gap! > diff) gap = diff;
+          if (gap == null || gap! > diff) {
+            gap = diff;
+            nextTime = label;
+          }
         }
       }
       rows.add(entry);
@@ -78,6 +81,7 @@ class DayPlan {
   final rows = <Entry>[];
   final counts = <String,int>{};
   int? gap, suggestion;
+  String? nextTime;
 }
 
 class PlanCard extends StatelessWidget {
@@ -91,7 +95,7 @@ class PlanCard extends StatelessWidget {
     final text = n == 0 ? (tomorrow ? 'Besok belum ada agenda. Waktunya santai, Qia.' : 'Tidak ada agenda lagi hari ini.') :
       tomorrow ? 'Besok ada $n agenda. Siapkan yang perlu dibawa dari sekarang, ya.' :
       plan.gap == null ? 'Tinggal agenda seharian.' : plan.gap == 0 ? 'Ada agenda yang mulai sekarang.' :
-      'Masih ${plan.gap} menit sampai agenda berikutnya.${plan.suggestion == null ? "" : " Bisa fokus ${plan.suggestion} menit dan sisakan waktu untuk bersiap."}';
+      'Agenda berikutnya pukul ${plan.nextTime}.${plan.suggestion == null ? "" : " Bisa fokus ${plan.suggestion} menit dan sisakan waktu untuk bersiap."}';
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(tomorrow ? 'Persiapan besok' : 'Agenda pintar', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 12),
@@ -196,12 +200,15 @@ class _FocusCardState extends State<FocusCard> with WidgetsBindingObserver {
     final message = idle ? 'Mau fokus berapa lama, Qia?' : finished ?
       (rest ? 'Istirahat selesai. Lanjut kalau sudah siap, ya.' : 'Selesai, Qia! Yuk, regangkan badan sebentar.') :
       s.paused ? 'Mimi tunggu di sini, ya.' : rest ? 'Minum dulu, yuk. Mata juga perlu jeda.' : 'Qia fokus dulu, Mimi tidur di sini.';
-    final gap = idle ? DayPlan(widget.entries, now, false).gap : null;
+    final plan = idle ? DayPlan(widget.entries, now, false) : null;
+    final gap = plan?.gap;
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Text('Fokus bersama Mimi', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 10),
       SizedBox(width: 210, height: 128, child: Stack(children: [
-        Positioned(bottom: 4, left: 0, child: Icon(Icons.laptop_mac_rounded, size: 108, color: Theme.of(context).colorScheme.primary)),
+        const Positioned(bottom: 4, left: 0, child: SizedBox(width: 112, height: 81, child: CustomPaint(painter: _Laptop()))),
+        if (pose == 'sleep') Positioned(right: 10, top: 0, child: Text('z Z', style: TextStyle(
+          fontFamily: 'serif', fontSize: 20, color: Theme.of(context).colorScheme.primary))),
         Positioned(right: 0, bottom: 0, child: Image.asset('assets/mimi/v1/$pose.webp', width: 125, height: 125, cacheWidth: 320, excludeFromSemantics: true)),
       ])),
       Semantics(liveRegion: true, child: Text(message, textAlign: TextAlign.center)),
@@ -214,7 +221,7 @@ class _FocusCardState extends State<FocusCard> with WidgetsBindingObserver {
           onSelected: (_) => setState(() { minutes = n; })),
       ]),
       if (!finished) Padding(padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Text(idle && gap != null && minutes >= gap ? 'Ada agenda dalam $gap menit. Sesi ini bisa bertabrakan.' :
+        child: Text(idle && gap != null && minutes >= gap ? 'Ada agenda pukul ${plan?.nextTime}. Sesi ini bisa bertabrakan.' :
           idle ? 'Mimi mengingatkan di sini saat waktu habis.' :
           s.paused ? 'Waktu berhenti sampai kamu lanjutkan.' : 'Boleh tutup panel ini. Timer tetap berjalan.', textAlign: TextAlign.center)),
       Wrap(spacing: 10, children: [
@@ -225,4 +232,28 @@ class _FocusCardState extends State<FocusCard> with WidgetsBindingObserver {
       if (failed) const Text('Timer belum tersimpan. Cek ruang penyimpanan, lalu coba lagi.'),
     ]);
   }
+}
+
+// Same small rose laptop as the web illustration. No animation loop.
+class _Laptop extends CustomPainter {
+  const _Laptop();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 125, size.height / 90);
+    final lid = Path()
+      ..moveTo(11, 14)..quadraticBezierTo(10, 9, 15, 9)..lineTo(90, 9)
+      ..quadraticBezierTo(95, 9, 96, 14)..lineTo(104, 74)..lineTo(21, 74)..close();
+    final base = Path()..moveTo(20, 73)..lineTo(120, 73)..lineTo(117, 79)..lineTo(21, 79)..close();
+    final heart = Path()..moveTo(55, 50)..cubicTo(30, 34, 50, 28, 55, 37)..cubicTo(62, 28, 77, 37, 55, 50)..close();
+    final outline = Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = const Color(0xff955966);
+    canvas.drawPath(lid, Paint()..color = const Color(0xffe7b7bb));
+    canvas.drawPath(lid, outline);
+    canvas.drawPath(base, Paint()..color = const Color(0xfff7d7c6));
+    canvas.drawPath(base, outline);
+    canvas.drawPath(heart, Paint()..color = const Color(0xfffff4e6));
+  }
+
+  @override
+  bool shouldRepaint(_Laptop oldDelegate) => false;
 }

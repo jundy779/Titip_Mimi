@@ -23,6 +23,7 @@ export async function checkFocus(browser,base) {
   const main=()=>click('[data-focus-main]');
   await open('smart'); await check();
   assert.equal(await page.locator('dialog[open] small').count(),2);
+  assert.match(await page.locator('dialog[open] [data-summary]').innerText(), /pukul 08[.]37/);
   await click('dialog[open] [data-plan-go]');
   assert.equal(await page.locator('[data-focus-clock]').textContent(),'25:00');
   await check();await main();

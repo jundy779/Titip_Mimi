@@ -1246,7 +1246,8 @@ class _RoomState extends ConsumerState<Room> {
           final left = t.remaining(DateTime.now().millisecondsSinceEpoch);
           final label = t.mode == 'idle' ? 'Fokus' : left == 0 ? (t.mode == 'rest' ? 'Selesai' : 'Rehat, yuk') :
               t.paused ? 'Dijeda' : t.mode == 'rest' ? 'Rehat' : 'Fokus';
-          return tile(symbol(Icons.timer_outlined), label, () => focus());
+          final active = left > 0 && !t.paused;
+          return tile(symbol(Icons.timer_outlined), active ? '$label · ${(left / 60000).ceil()} m' : label, () => focus());
         }),
         tile(symbol(Icons.event_available_outlined), 'Agenda pintar', () => plan(false)),
         tile(symbol(Icons.wb_twilight_outlined), 'Besok', () => plan(true)),

@@ -84,7 +84,7 @@ export function mountFocus(page, storage, entries, sync) {
       summary.textContent = !rows.length ? (tomorrow ? 'Besok belum ada agenda. Waktunya santai, Qia.' : 'Tidak ada agenda lagi hari ini.') :
         tomorrow ? 'Besok ada '+rows.length+' agenda. Siapkan yang perlu dibawa dari sekarang, ya.' :
         !next ? 'Tinggal agenda seharian.' : gap === 0 ? 'Ada agenda yang mulai sekarang.' :
-        'Masih '+gap+' menit sampai agenda berikutnya.' + (suggestion ? ' Bisa fokus '+suggestion+' menit dan sisakan waktu untuk bersiap.' : '');
+        'Agenda berikutnya pukul '+next.when+'.' + (suggestion ? ' Bisa fokus '+suggestion+' menit dan sisakan waktu untuk bersiap.' : '');
       const list = panel.querySelector('ul');
       list.replaceChildren();
       for (const row of rows) {

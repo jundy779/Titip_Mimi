@@ -21,6 +21,7 @@ void main() {
       time: now.add(Duration(minutes: i < 2 ? 30 : 150)))];
     final day = DayPlan(entries, now, false);
     expect(day.suggestion, 25);
+    expect(day.nextTime, '22.30');
     expect(day.counts['22.30'], 2);
     expect(DayPlan(entries, now, true).rows.length, 1);
   });
