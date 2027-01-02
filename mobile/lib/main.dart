@@ -28,6 +28,8 @@ import 'langganan.dart';
 import 'luma.dart';
 import 'perangkat.dart';
 import 'sekitar.dart';
+import 'almanak.dart';
+import 'almanak_ui.dart';
 
 final prefsProvider = Provider<SharedPreferences>(
   (ref) => throw StateError('Penyimpanan belum siap'),
@@ -154,6 +156,7 @@ final router = GoRouter(
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
+  loadCalendar(prefs);
   MimiSync.deviceReporter = (sync, fresh) => reportDevice(sync, fresh: fresh, nav: rootNavigatorKey);
   Future<void> openPending() async {
     final id = await reminderChannel.invokeMethod<String>('take');
@@ -307,10 +310,12 @@ class _RoomState extends ConsumerState<Room> {
   void initState() {
     super.initState();
     openReminder();
+    unawaited(checkCalendar());
     // Jam di layar cukup diperbarui tiap 30 detik; lebih jarang berarti lebih hemat baterai di HP kecil.
     timer = Timer.periodic(const Duration(seconds: 30), (_) { if (mounted) setState(() {}); });
     inboxNotifier.addListener(handleInbox);
     lifecycle = AppLifecycleListener(onResume: () {
+      unawaited(checkCalendar());
       applyActions();
       readPhotos();
     });
@@ -319,6 +324,15 @@ class _RoomState extends ConsumerState<Room> {
       applyActions();
       readPhotos();
     });
+  }
+
+  Future<void> checkCalendar() async {
+    final prefs=ref.read(prefsProvider);
+    if(await refreshCalendar(prefs,ref.read(syncProvider).server) && mounted){
+      journalRevision.value++;
+      resyncReminders();
+      setState(() {});
+    }
   }
 
   // Baca tulisan di foto lampiran supaya nota bisa dicari dari isinya. Jalan pelan-pelan,
@@ -418,7 +432,7 @@ class _RoomState extends ConsumerState<Room> {
         unawaited(focus());
         return;
       }
-      if (id.startsWith('care:')) {
+      if (id.startsWith('care:') || id.startsWith('calendar:')) {
         // Notifikasi jaga diri: kembali ke Hari Ini, kartunya ada di sana.
         router.go('/');
         return;
@@ -1052,14 +1066,16 @@ class _RoomState extends ConsumerState<Room> {
       return Semantics(
         key: ValueKey('week-$offset'),
         button: true,
-        label: '$label, ${pending.length} agenda tersisa',
+        label: '$label, ${pending.length} agenda tersisa${markedDay(date).isEmpty?'':', ${calendarLabel(date)}'}',
         child: Material(
-          color: offset == 0 ? colors.primaryContainer : Colors.transparent,
+          color: offset == 0 ? colors.primaryContainer : leaveDay(date) ? colors.secondaryContainer : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () => openSheet(() => Column(children: [
               Text(label, style: Theme.of(context).textTheme.titleMedium),
+              if (dayDescription(date,calendarPrefs(ref.read(prefsProvider))).isNotEmpty)
+                Text(dayDescription(date,calendarPrefs(ref.read(prefsProvider)))),
               if (pending.isEmpty) const Text('Tidak ada agenda tersisa.'),
               for (final entry in pending)
                 ListTile(
@@ -1075,7 +1091,7 @@ class _RoomState extends ConsumerState<Room> {
               padding: const EdgeInsets.symmetric(vertical: 7),
               child: Column(children: [
                 FittedBox(child: Text(days[date.weekday - 1], style: Theme.of(context).textTheme.labelSmall)),
-                FittedBox(child: Text('${date.day}', style: Theme.of(context).textTheme.titleMedium)),
+                FittedBox(child: Text('${date.day}', style: Theme.of(context).textTheme.titleMedium?.copyWith(color:markedDay(date).isNotEmpty && !leaveDay(date) ? colors.error : null))),
                 Icon(Icons.circle, size: 5, color: pending.isEmpty ? Colors.transparent : colors.primary),
               ]),
             )),
@@ -1515,6 +1531,7 @@ class _RoomState extends ConsumerState<Room> {
                           profile()
                         else ...[
                           if (widget.index == 0) ...[
+                            CalendarNote(now:now,prefs:ref.read(prefsProvider)),
                             nowCard(agenda, now),
                             const SizedBox(height: 8),
                             quickActions(),
@@ -1598,6 +1615,12 @@ class _RoomState extends ConsumerState<Room> {
                               height: 96,
                               excludeFromSemantics: true,
                             ),
+                          if (widget.index == 2)
+                            IndonesiaCalendar(prefs:ref.read(prefsProvider),entries:agenda,onOpen:detail,onChanged:(){
+                              ref.read(syncProvider).schedule();
+                              journalRevision.value++;
+                              resyncReminders();
+                            }),
                           if (widget.index == 2 && agenda.isNotEmpty)
                             TextFormField(
                               initialValue: agendaQuery,

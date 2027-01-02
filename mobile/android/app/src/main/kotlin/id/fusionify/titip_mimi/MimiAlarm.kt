@@ -249,7 +249,7 @@ class MimiAlarm : BroadcastReceiver() {
         val bill = if (id.startsWith("bill:")) context.getSharedPreferences("mimi_labels", Context.MODE_PRIVATE).getString(id, null)
             ?: "Ada tagihan langganan sebentar lagi. Cek kartu akunmu, ya." else null
         // Acara Luma ("luma:<id>:h28" dan seterusnya): kalimat dari aplikasi, baris pertama jadi judul.
-        val lumaLabel = if (id.startsWith("luma:")) context.getSharedPreferences("mimi_labels", Context.MODE_PRIVATE).getString(id, null)
+        val lumaLabel = if (id.startsWith("luma:") || id.startsWith("calendar:")) context.getSharedPreferences("mimi_labels", Context.MODE_PRIVATE).getString(id, null)
             ?: "Pengingat acara ♡\nKetuk untuk melihat acaranya." else null
         val lumaTitle = lumaLabel?.substringBefore('\n')
         val luma = lumaLabel?.substringAfter('\n', "Ketuk untuk melihat acaranya.")

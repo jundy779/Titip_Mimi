@@ -1,3 +1,4 @@
+import { startAlmanak } from './holiday-source';
 import { dirname, join } from 'node:path';
 import { beforeMigration } from './pre-migration';
 import { BackupJob } from './backup-job';
@@ -28,6 +29,7 @@ async function main() {
   // Bot dari environment atau dari Profil (tersimpan di database). Tanpa keduanya, bot menunggu dipasang dari Profil.
   await app.get(TelegramService).boot();
   // Notifikasi walau web ditutup: jalan untuk siapa pun yang mendaftarkan perangkat di Profil.
+  if (config.databasePath !== ':memory:') void startAlmanak(join(dirname(config.databasePath), 'almanak.json'));
   app.get(Push).start(config.push.everyMs);
   // Kalender tersambung: tiap menit dicek link mana yang sudah waktunya diambil (Luma 5 menit, lainnya 15 menit).
   app.get(Calendars).start(60000);

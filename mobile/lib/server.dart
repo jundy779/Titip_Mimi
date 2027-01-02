@@ -471,7 +471,7 @@ class MimiSync extends ChangeNotifier {
             });
         if (!active()) return;
         if (changed.isNotEmpty) journalRevision.value++;
-        if (changed.contains('mimi-care-settings-v1') && (prefs.getBool(reminderPreference) ?? false)) {
+        if ((changed.contains(calendarKey) || changed.contains('mimi-care-settings-v1')) && (prefs.getBool(reminderPreference) ?? false)) {
           unawaited(syncDeviceReminders(prefs, _read()));
         }
       } on ApiError catch (e) {

@@ -352,3 +352,18 @@ test('hitungan tanggal tagih server sama dengan web (iqlima.mjs)', async () => {
     for (const b of bills) assert.equal(nextBill(b as any, today).getTime(), web.nextBill(b, today).getTime(), JSON.stringify({ b, today }));
   }
 });
+
+test('kalender pribadi H-1 dan hari H hanya sekali per jam pilihan',async()=>{
+  const {http,a,push}=ctx;
+  await http.post('/v1/push/subscribe').set(as(a)).send({ subscription:device('kalender') });
+  const at=Date.now()-1000;
+  const key='mimi-almanak-v1';
+  const data={at,alerts:true,hijri:false,fasting:false};
+  await http.post('/v1/journal').set(as(a)).send({changes:[{key,updatedAt:at,data}]}).expect(200);
+  await push.tick(wib('19:00','2027-01-04'));
+  await push.tick(wib('19:01','2027-01-04'));
+  assert.equal(sent.filter(s=>s.msg.kind==='calendar').length,1);
+  assert.match(sent[0].msg.body,/Besok Isra Mikraj/);
+  await push.tick(wib('07:00','2027-01-05'));
+  assert.match(sent.at(-1)?.msg.body,/Hari ini Isra Mikraj/);
+});

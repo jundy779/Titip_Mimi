@@ -50,6 +50,7 @@ import LineIcon from './LineIcon.astro';
     <p class="secret-warning" id="secret-warning" role="alert" hidden>Sepertinya ada kata sandi atau kode di sini. Lebih aman simpan di pengelola kata sandi, lalu tulis di sini cukup petunjuknya, ya.</p>
     <label id="place-field">Tempat (boleh kosong)<input id="tempat" maxlength="160" placeholder="Misalnya, Gedung Serbaguna Melati" autocomplete="off"></label>
     <label id="date-field"><span id="date-label">Ingatkan kapan? (boleh kosong)</span><input id="waktu" type="datetime-local"></label>
+    <p data-holiday-conflict class="calendar-note" role="status" hidden></p>
     <label id="repeat-field" hidden>Ulangi<select id="ulang"><option value="">Tidak</option><option value="daily">Setiap hari</option><option value="weekly">Setiap minggu</option><option value="monthly">Setiap bulan</option></select></label>
     <div class="chips" id="quick-days" aria-label="Pilih hari"><button type="button">Hari ini</button><button type="button">Besok</button></div>
     <div class="row"><button type="button" id="cancel" class="quiet">Batal</button><button class="primary">Simpan titipan</button></div>
