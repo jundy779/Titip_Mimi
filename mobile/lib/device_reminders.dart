@@ -89,7 +89,12 @@ Future<void> syncDeviceReminders(SharedPreferences prefs, List<Entry> entries) {
       }
     }
     final soonest = due.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
-    final chosen = soonest.take(60).toList();
+    // Calendar notices use only spare slots, never evict existing agenda alarms.
+    final reserved = soonest.where((e) => !labels.containsKey(e.key)).take(60).toList();
+    final chosen = [
+      ...reserved,
+      ...soonest.where((e) => labels.containsKey(e.key)).take(60 - reserved.length),
+    ]..sort((a, b) => a.value.compareTo(b.value));
     await reminderChannel.invokeMethod<void>(enabled ? 'sync' : 'disable', {
       for (final e in chosen) e.key: e.value.millisecondsSinceEpoch,
     });

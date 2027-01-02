@@ -363,6 +363,8 @@ class MimiSync extends ChangeNotifier {
     status = '';
     await _persist();
     await syncFocusReminder(prefs);
+    if (prefs.getBool(reminderPreference) == true) await syncDeviceReminders(prefs, _read());
+    journalRevision.value++;
     notifyListeners();
     final report = deviceReporter;
     if (report != null) unawaited(report(this, true).catchError((Object _) {}));
@@ -523,6 +525,8 @@ class MimiSync extends ChangeNotifier {
     status = message;
     await _persist();
     await syncFocusReminder(prefs, cancel: true);
+    if (prefs.getBool(reminderPreference) == true) await syncDeviceReminders(prefs, _read());
+    journalRevision.value++;
     notifyListeners();
   }
 
