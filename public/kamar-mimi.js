@@ -7,6 +7,7 @@ import {yarnGame} from './mimi-yarn.js?v=taman2';
 import {createLife,idleLines,moods} from './mimi-life.js?v=taman2';
 import {makeVoice} from './mimi-sound.js?v=mimi19';
 const el=id=>document.getElementById(id),canvas=document.querySelector('canvas');
+const entryParams=new URLSearchParams(location.hash.slice(1));
 let room;
 try { room=await connectRoom(); }
 catch {
@@ -15,6 +16,30 @@ catch {
   document.querySelector('.panel').hidden=true;
   throw Error('Kamar belum tersambung');
 }
+// Kamar cukup tahu kondisi langit. Tidak perlu akses GPS atau titik tersimpan.
+function applySky() {
+  let sky;
+  try {
+    if (entryParams.has('room')) sky=entryParams.get('sky');
+    else if (!new URLSearchParams(location.search).has('app')) {
+      const spaces=JSON.parse(localStorage.getItem('mimi-spaces-v1'));
+      const index=spaces ? spaces.owners.indexOf(spaces.active) : 0;
+      const prefix=index>0?'mimi-space:'+index+':':'';
+      const read=k=>JSON.parse(localStorage.getItem(prefix+k));
+      if (index>=0 && read('titip-mimi-sync-v1')?.user && read('mimi-nearby-local')?.sky) {
+        const cache=read('mimi-sky'), age=Date.now()-cache?.at;
+        if (age>=0 && age<1800000) sky=cache.sky;
+      }
+    }
+  } catch {}
+  const view=document.querySelector('.room');
+  if (['cloud','rain','clear','snow'].includes(sky)) view.dataset.sky=sky;
+  else delete view.dataset.sky;
+  const source=el('sky-source');
+  if (source) source.hidden=!view.dataset.sky;
+}
+applySky();
+addEventListener('storage',applySky);
 let storage=null;
 if(!room){try{storage=globalThis.localStorage;}catch{}}
 let scene;

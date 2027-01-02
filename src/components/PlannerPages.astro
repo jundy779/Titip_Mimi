@@ -38,6 +38,7 @@ import LineIcon from './LineIcon.astro';
         <li><button type="button" class="menu-row" data-open-sheet="telegram"><span class="menu-icon" aria-hidden="true"><LineIcon name="send" /></span><span class="menu-text"><strong>Telegram</strong><small>Bot, simpan file, jam tenang</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-open-sheet="luma"><span class="menu-icon" aria-hidden="true"><LineIcon name="calendar" /></span><span class="menu-text"><strong>Kalender tersambung</strong><small>Luma, Google, Outlook, Apple masuk Agenda otomatis</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-open-sheet="partner"><span class="menu-icon" aria-hidden="true"><LineIcon name="heart" /></span><span class="menu-text"><strong>Pasangan</strong><small>Surat dan rencana berdua</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
+        <li><button type="button" class="menu-row" data-open-sheet="nearby"><span class="menu-icon" aria-hidden="true"><LineIcon name="pin" /></span><span class="menu-text"><strong>Di sekitar Qia</strong><small>Cuaca, sambutan pulang dan tempat agenda</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-open-sheet="devices"><span class="menu-icon" aria-hidden="true"><LineIcon name="shield" /></span><span class="menu-text"><strong>Perangkat dan riwayat masuk</strong><small>HP dan browser yang masuk, lokasi saat masuk</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-open-sheet="weblock"><span class="menu-icon" aria-hidden="true"><LineIcon name="lock" /></span><span class="menu-text"><strong>Kunci web</strong><small>Sidik jari atau Windows Hello di browser ini</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
         <li><button type="button" class="menu-row" data-rapor-open><span class="menu-icon" aria-hidden="true"><LineIcon name="chart" /></span><span class="menu-text"><strong>Rapor mingguan</strong><small>Ringkasan minggu ini, bisa dibagikan</small></span><span class="menu-go" aria-hidden="true">›</span></button></li>
@@ -148,6 +149,11 @@ import LineIcon from './LineIcon.astro';
       <button type="button" class="quiet" data-partner-leave hidden>Putuskan pasangan</button>
       <p class="muted">Yang terbagi hanya surat dan rencana berdua. Koleksi, akun digital, catatan, dan ruang lega tetap milikmu sendiri.</p>
       </div>
+    </dialog>
+    <dialog class="day-sheet profile-sheet" data-sheet="nearby" aria-labelledby="sheet-nearby">
+      <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup">×</button>
+      <h2 id="sheet-nearby">Di sekitar Qia</h2>
+      <div class="devices" data-nearby-settings></div>
     </dialog>
     <dialog class="day-sheet profile-sheet" data-sheet="devices" aria-labelledby="sheet-devices">
       <button type="button" class="sheet-close" data-close-sheet aria-label="Tutup">×</button>

@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' as platform;
 import 'sheet.dart';
+import 'sekitar.dart' show roomSky;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -683,7 +684,8 @@ Future<void> openKamar(BuildContext context, MimiSync sync) async {
     if (base.scheme != 'https') throw StateError('HTTPS diperlukan');
     final data = await sync.call('/v1/room/ticket', {});
     if (!context.mounted) return;
-    final room = base.replace(fragment: 'room=${data['key'] as String}');
+    final sky = roomSky(sync);
+    final room = base.replace(fragment: 'room=${data['key'] as String}${sky == null ? '' : '&sky=$sky'}');
     final opened = await launchUrl(room, mode: LaunchMode.inAppWebView);
     if (!opened && context.mounted) _say(context, 'Kamar Mimi belum bisa dibuka.');
   } catch (_) {

@@ -1,3 +1,4 @@
+import { createNearby } from './sekitar.mjs';
 import { mountFocus } from './focus-ui.js';
 import { personal } from './mimi-space.mjs';
 import { downloadAlarm } from './calendar-alarm.mjs';
@@ -300,6 +301,7 @@ const p=el('page');p.replaceChildren();if(tab==='Profil'){
   sync.mountTelegram(p.querySelector('[data-telegram]'));
   partner.mountProfile(p.querySelector('[data-partner]'));
   p.querySelector('[data-rapor-open]').onclick=()=>openRapor(items,text=>{el('notice').textContent=text});
+  nearby.settings(p.querySelector('[data-nearby-settings]'));
   devices.mountProfile(p.querySelector('[data-devices]'),p.querySelector('[data-open-sheet="devices"]'));
   mountLockSettings(p.querySelector('[data-weblock]'),p.querySelector('[data-open-sheet="weblock"]'),{notify:text=>{el('notice').textContent=text}});
   mountCalendars(p.querySelector('[data-luma]'),p.querySelector('[data-open-sheet="luma"]'),{sync,notify:text=>{el('notice').textContent=text}});
@@ -496,7 +498,7 @@ function setDone(item, done, patch={}){
   const following=done&&item.repeat?nextOccurrence(item):null;
   let next=items.map(x=>x===item?{...x,done,...patch,...(following?{repeat:undefined,repeatDay:undefined,repeated:item.repeat}:{})}:x);
   // Rutinitas: yang selesai jadi catatan riwayat, jadwal berikutnya dibuat otomatis.
-  if(following)next=[{kind:'agenda',title:item.title,note:item.note||'',time:following.time,done:false,repeat:item.repeat,...(following.repeatDay?{repeatDay:following.repeatDay}:{})},...next];
+  if(following)next=[{kind:'agenda',title:item.title,note:item.note||'',place:item.place||'',time:following.time,done:false,repeat:item.repeat,...(following.repeatDay?{repeatDay:following.repeatDay}:{})},...next];
   if(!save(next))return false;
   if(done){logWin({kind:'done',ref,text:item.title});cheer(next,item)}else unlogWin(ref);
   if(following)el('notice').textContent='Selesai ♡ Mimi sudah siapkan jadwal berikutnya: '+new Date(following.time).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})+'.';
@@ -642,6 +644,7 @@ const partner=createPartner({sync,notify:text=>{el('notice').textContent=text},a
 // Perangkat dan riwayat masuk: kirim data browser setelah masuk, menu di Profil.
 // Catatan harian dari perangkat lain: gambar ulang halaman supaya dinding bangga dan rapor ikut terbaru.
 document.addEventListener('mimi-journal',()=>{if(!document.querySelector('dialog[open]'))render()});
+const nearby=createNearby({storage:personal,sync,items:()=>items,day:()=>day,detail});
 const devices=createDevices({sync,notify:text=>{el('notice').textContent=text}});
 function mountGreeting(p){
   const title=p.querySelector('.greeting h1'), line=p.querySelector('.mimi-line');
@@ -676,6 +679,7 @@ function home(p){
    button.onclick=()=>{selectedKind=kind;search='';tab='Koleksi';render();p.querySelector('input')?.focus()};
  }
  mountToday(p,iqlimaApi);
+ nearby.today();
  mountRaporBanner(p,items,text=>{el('notice').textContent=text});
  partner.mountToday(p.querySelector('[data-letters]'));
  p.querySelector('.quick').onclick=()=>capture(tab==='Agenda'?'agenda':tab==='Koleksi'&&selectedKind?selectedKind:'note');

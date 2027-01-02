@@ -162,3 +162,15 @@ nav.with-garden { grid-template-columns:repeat(5,minmax(0,1fr)) }
 #trial p:empty { display:none }
 #trial-normal:not(:empty),#trial-low:not(:empty) { border-left:3px solid var(--mimi-primary); padding-left:.7rem }
 #trial-clock:not([hidden]) ~ .place, #trial-clock:not([hidden]) ~ .mood { display:none }
+
+/* Tint the viewport without changing hit targets or the renderer's frame budget. */
+.room[data-sky]::after { content:""; position:absolute; inset:0; pointer-events:none; }
+.room[data-sky="clear"]::after { background:radial-gradient(ellipse at 80% 0%,#ffdc8345,transparent 62%); }
+.room[data-sky="cloud"]::after { background:linear-gradient(#77819855, #bacce014); }
+.room[data-sky="snow"]::after { background:linear-gradient(#ddeeff66,transparent),radial-gradient(circle,#ffffff99 1px,transparent 2px) 0 0/43px 58px; }
+.room[data-sky="rain"]::after {
+  background:linear-gradient(#33477166,#819dd522),
+    linear-gradient(107deg,transparent 47%,#f2f8ff55 49%,transparent 51%) 0 0/39px 67px,
+    linear-gradient(107deg,transparent 47%,#f2f8ff44 49%,transparent 51%) 0 0/65px 103px;
+}
+#sky-source a { color:var(--mimi-primary); }

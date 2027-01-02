@@ -27,6 +27,7 @@ import 'rapor.dart';
 import 'langganan.dart';
 import 'luma.dart';
 import 'perangkat.dart';
+import 'sekitar.dart';
 
 final prefsProvider = Provider<SharedPreferences>(
   (ref) => throw StateError('Penyimpanan belum siap'),
@@ -535,7 +536,7 @@ class _RoomState extends ConsumerState<Room> {
             title: e.title,
             body: e.body,
             time: following.time,
-            extra: {'repeat': repeat, if (following.repeatDay != null) 'repeatDay': following.repeatDay},
+            extra: {'repeat': repeat, if (e.place != null) 'place': e.place, if (following.repeatDay != null) 'repeatDay': following.repeatDay},
           ),
           next,
         ]);
@@ -1001,6 +1002,10 @@ class _RoomState extends ConsumerState<Room> {
             )),
         (Icons.insights_outlined, 'Rapor mingguan', 'Ringkasan minggu ini, bisa dibagikan', () => openRapor(context, ref.read(prefsProvider), ref.read(entriesProvider))),
         (Icons.lock_outline, 'Kunci aplikasi', 'Sidik jari atau kunci layar HP', () => openSetting('Kunci aplikasi', (r) => LockSettings(prefs: r.read(prefsProvider)))),
+        if (supportsNearby)
+          (Icons.location_on_outlined, 'Di sekitar Qia', 'Cuaca, sambutan pulang dan tempat agenda', () => openSetting(
+            'Di sekitar Qia', (r) => NearbySettings(sync: r.read(syncProvider)),
+          )),
         (Icons.devices_outlined, 'Perangkat dan riwayat masuk', 'HP dan browser yang masuk, lokasi saat masuk', () => openSetting(
               'Perangkat dan riwayat masuk',
               card: false,
@@ -1454,6 +1459,8 @@ class _RoomState extends ConsumerState<Room> {
                             JournalStyle.profile,
                           ][widget.index],
                         ),
+                        if (widget.index == 0 && supportsNearby)
+                          NearbyCard(sync: ref.read(syncProvider), entries: entries, onOpen: detail),
                         if (widget.index == 0 && celebrate.isNotEmpty)
                           Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(celebrate))),
                         if (widget.index == 0)
