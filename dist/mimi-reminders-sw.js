@@ -69,3 +69,29 @@ self.addEventListener('pushsubscriptionchange', event => {
     } catch {}
   })());
 });
+
+// Offline fallback for the public calendar only. Never cache account pages or API responses.
+const calendarCache='mimi-calendar-public-v1';
+self.addEventListener('message',event=>{
+  if(event.data?.type!=='store-calendar' || event.origin!==self.location.origin)return;
+  const json=JSON.stringify(event.data.years);
+  if(json && json.length<100000)event.waitUntil(caches.open(calendarCache).then(c=>c.put('/calendar-snapshot',new Response(json))));
+});
+self.addEventListener('fetch',event=>{
+  const url=new URL(event.request.url);
+  if(event.request.mode!=='navigate'||url.origin!==self.location.origin||url.pathname!==home().pathname||url.search)return;
+  event.respondWith(fetch(event.request).catch(async()=>{
+    const data=await (await caches.open(calendarCache)).match('/calendar-snapshot');
+    if(!data)return Response.error();
+    const years=await data.json();
+    const rows=Object.keys(years).sort().reverse().map(year=>{
+      if(!/^20\d\d$/.test(year))return '';
+      return '<h2>'+year+'</h2>'+Object.entries(years[year]).sort().map(([date,title])=>{
+        if(!/^\d\d-\d\d$/.test(date))return '';
+        const day=new Date(year+'-'+date+'T00:00Z').toLocaleDateString('id-ID',{month:'long',day:'numeric',weekday:'short',timeZone:'UTC'});
+        return '<p><b>'+day+'</b> · '+String(title).replaceAll('&','&amp;').replaceAll('<','&lt;')+'</p>';
+      }).join('');
+    }).join('');
+    return new Response('<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kalender Mimi</title><style>body{font:16px/1.55 system-ui;background:#fff7f7;color:#43283a;max-width:38rem;margin:auto;padding:1rem}h2,a{color:#96395f}p{border-bottom:1px solid #ead9de;padding-bottom:.65rem}</style><h1>Kalender Mimi</h1>Offline · Jadwal terakhir yang tersimpan. <a href="/">Coba lagi</a>'+rows+'</html>',{headers:{'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'"}});
+  }));
+});
