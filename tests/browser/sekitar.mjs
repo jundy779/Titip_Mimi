@@ -5,7 +5,8 @@ export async function checkNearby(browser,base) {
     const html = await readFile('dist/index.html','utf8');
     await mkdir('focus-shots',{recursive:true});
     for (const width of [320,390,768,1440]) {
-      const page=await browser.newPage({viewport:{width,height:740},timezoneId:'Asia/Jakarta'});
+      const context=await browser.newContext({viewport:{width,height:740},timezoneId:'Asia/Jakarta'});
+      const page=await context.newPage();
       page.setDefaultTimeout(9000);
       const errors=[];
       page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
@@ -25,7 +26,7 @@ export async function checkNearby(browser,base) {
         const day=new Date().toLocaleDateString('sv-SE');
         localStorage.setItem('titip-mimi-theme',width===320||width===768?'dark':'light');
         localStorage.setItem('titip-mimi-sync-v1',JSON.stringify({user:{id:'test',name:'Qia'},migrated:true}));
-        localStorage.setItem('ruang-iqlima-demo-v1',JSON.stringify([{title:'Tes agenda',kind:'agenda',time:day+'T13:00',place:'Rumah',clientId:'demo',done:false}]));
+        localStorage.setItem('ruang-iqlima-demo-v1',JSON.stringify([{title:'Tes agenda',kind:'agenda',time:day+'T23:59',place:'Rumah',clientId:'demo',done:false}]));
         window.fixes=0;
         window.lat=0.00123;
         navigator.geolocation.getCurrentPosition=(ok,fail)=>{
@@ -70,8 +71,9 @@ export async function checkNearby(browser,base) {
       await card.getByText(/Tes agenda/).waitFor();
       assert.equal(await page.evaluate(()=>JSON.parse(localStorage['mimi-sky']).sky),'rain');
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      await card.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
       await page.screenshot({path:'focus-shots/hari'+width+'.png'});
-      const room=await page.context().newPage();
+      const room=await context.newPage();
       await room.route('**/*',r=>new URL(r.request().url()).origin===base ? r.continue() : r.abort());
       await room.goto(base+'/kamar-mimi.html');
       await room.locator('.room[data-sky="rain"]').waitFor({state:'attached',timeout:12000});
@@ -95,6 +97,6 @@ export async function checkNearby(browser,base) {
         await page.screenshot({path:'focus-shots/sekitar-error.png'});
         console.log((await page.locator('body').innerText()).slice(0,1500));
         throw error;
-      } finally { await page.close(); }
+      } finally { await context.close(); }
     }
 }
