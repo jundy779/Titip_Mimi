@@ -12,7 +12,7 @@ export const LIST_KEYS: Record<string, { cap: number; id: (e: Record<string, unk
   'mimi-wins-v1': { cap: 500, id: e => `${e.at}|${e.kind ?? ''}|${e.ref ?? ''}` },
   'mimi-lega-v1': { cap: 300, id: e => String(e.at) },
 };
-const WHOLE = /^(mimi-places-v1|mimi-focus-v1|mimi-theme-v1|mimi-birthday-v1|mimi-care-settings-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$/;
+const WHOLE = /^(mimi-almanak-v1|mimi-places-v1|mimi-focus-v1|mimi-theme-v1|mimi-birthday-v1|mimi-care-settings-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$/;
 export const journalKey = (k: unknown): k is string => typeof k === 'string' && (k in LIST_KEYS || WHOLE.test(k));
 const MAX_BYTES = 200_000;
 const MAX_DOCS = 3000;
@@ -29,7 +29,7 @@ export class Journal {
     const rows = this.db.prepare('SELECT key, data, updated_at, seq FROM journal WHERE owner_id = ? AND seq > ? ORDER BY seq LIMIT 500')
       .all(ownerId, since) as { key: string; data: string; updated_at: number; seq: number }[];
     const cursor = rows.length ? rows[rows.length - 1].seq : since;
-    return { placesV1: true, focusV1: true, profileV1: true, docs: rows.map(r => ({ key: r.key, data: JSON.parse(r.data), updatedAt: r.updated_at })), cursor, more: rows.length === 500 };
+    return { almanakV1: true, placesV1: true, focusV1: true, profileV1: true, docs: rows.map(r => ({ key: r.key, data: JSON.parse(r.data), updatedAt: r.updated_at })), cursor, more: rows.length === 500 };
   }
 
   push(ownerId: string, changes: unknown, now = Date.now()) {
@@ -59,6 +59,11 @@ export class Journal {
           updatedAt = Math.max(updatedAt, at);
         } else {
           if (!raw.data || typeof raw.data !== 'object' || Array.isArray(raw.data)) throw bad('Catatan ini harus berupa objek.');
+          if (raw.key === 'mimi-almanak-v1') {
+            const v=raw.data as Record<string,unknown>;
+            if (Object.keys(v).length!==4 || v.at!==raw.updatedAt || v.at!==at ||
+                !['hijri','alerts','fasting'].every(k=>typeof v[k]==='boolean')) throw bad('Pilihan kalender tidak valid.');
+          }
           if (raw.key === 'mimi-places-v1') {
             const {at: stamp, pins} = raw.data as Record<string,unknown>;
             if (Object.keys(raw.data).length !== 2 || stamp !== raw.updatedAt || stamp !== at ||

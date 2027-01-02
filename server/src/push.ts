@@ -14,6 +14,7 @@ import { TelegramBot } from './telegram/bot';
 import { humanTime, inQuiet, quietEnds, wallNow } from './telegram/time';
 import { leadText, occurrencesOf, seriesLead } from './telegram/reminders';
 import { ReminderVia, reminderVia, VIAS } from './reminder-via';
+import { calendarMessage, calendarKey } from './almanak';
 import { billsDue, billStillDue, billText } from './bills';
 
 export interface PushSubscriptionData { endpoint: string; keys: { p256dh: string; auth: string } }
@@ -232,6 +233,8 @@ export class Push implements OnModuleDestroy {
       WHERE i.kind = 'agenda' AND i.deleted = 0 AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.owner_id = i.owner_id)`).all() as { owner_id: string; client_id: string; data: string; timezone: string }[];
     const accounts = this.db.prepare(`SELECT i.owner_id, i.client_id, i.data, u.timezone FROM items i JOIN users u ON u.id = i.owner_id
       WHERE i.kind = 'account' AND i.deleted = 0 AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.owner_id = i.owner_id)`).all() as { owner_id: string; client_id: string; data: string; timezone: string }[];
+    const calendars = this.db.prepare(`SELECT j.owner_id, j.data, u.timezone FROM journal j JOIN users u ON u.id=j.owner_id
+      WHERE j.key=? AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.owner_id=j.owner_id)`).all(calendarKey) as { owner_id:string; data:string; timezone:string }[];
     const care = this.db.prepare(`SELECT c.owner_id, c.data, u.timezone FROM care_settings c JOIN users u ON u.id = c.owner_id
       WHERE EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.owner_id = c.owner_id)`).all() as { owner_id: string; data: string; timezone: string }[];
     this.db.transaction(() => {
@@ -247,6 +250,12 @@ export class Push implements OnModuleDestroy {
       for (const r of accounts) {
         for (const due of billsDue(JSON.parse(r.data) as ItemData, wallNow(now, r.timezone))) {
           queued += insert.run(r.owner_id, `bill|${r.client_id}|${due.key}`, now).changes;
+        }
+      }
+      for (const r of calendars) {
+        const wall=wallNow(now,r.timezone), hour=wall.getHours();
+        if ((hour===7 || hour===19) && wall.getMinutes()<45 && calendarMessage(day(wall),hour,JSON.parse(r.data))) {
+          queued+=insert.run(r.owner_id,`calendar|${hour}|${day(wall)}`,now).changes;
         }
       }
       for (const r of care) {
@@ -302,6 +311,13 @@ export class Push implements OnModuleDestroy {
   private message(c: Claimed, tz: string, now: number): PushMessage | null {
     const [type, a] = c.key.split('|');
     const occurrence = c.key.slice(`${type}|${a}|`.length);
+    if (type === 'calendar') {
+      const row=this.db.prepare('SELECT data FROM journal WHERE owner_id=? AND key=?').get(c.owner_id,calendarKey) as {data:string}|undefined;
+      const wall=wallNow(now,tz);
+      if(!row || day(wall)!==occurrence || wall.getHours()!==Number(a) || wall.getMinutes()>=45) return null;
+      const body=calendarMessage(occurrence,Number(a),JSON.parse(row.data));
+      return body ? {type:'care',kind:'calendar',title:'Kalender Mimi',body,tag:c.key} : null;
+    }
     if (type === 'care') {
       const [kind] = a.split('-');
       const def = careKinds[kind];

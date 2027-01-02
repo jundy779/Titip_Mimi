@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'entry.dart';
+import 'almanak.dart';
 import 'langganan.dart';
 import 'iqlima.dart';
 import 'jurnal.dart' show profileField, focusKey;
@@ -77,14 +78,29 @@ Future<void> syncDeviceReminders(SharedPreferences prefs, List<Entry> entries) {
         ? reminderTimes(entries, readCareSettings(prefs.getString(profileField(prefs, careSettingsKey))), readQuiet(prefs.getString(quietKey)), now,
             telegramOnly: telegramOnly(prefs))
         : <String, DateTime>{};
+    final quiet=readQuiet(prefs.getString(quietKey));
+    final labels=<String,String>{};
+    if (enabled && !telegramOnly(prefs)) {
+      for (final row in calendarAlarms(now,calendarPrefs(prefs)).entries) {
+        if (!inQuiet(row.value.at,quiet.start,quiet.end)) {
+          due[row.key]=row.value.at;
+          labels[row.key]=row.value.label;
+        }
+      }
+    }
     final soonest = due.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
-    final chosen = soonest.take(60).toList();
+    // Calendar notices use only spare slots, never evict existing agenda alarms.
+    final reserved = soonest.where((e) => !labels.containsKey(e.key)).take(60).toList();
+    final chosen = [
+      ...reserved,
+      ...soonest.where((e) => labels.containsKey(e.key)).take(60 - reserved.length),
+    ]..sort((a, b) => a.value.compareTo(b.value));
     await reminderChannel.invokeMethod<void>(enabled ? 'sync' : 'disable', {
       for (final e in chosen) e.key: e.value.millisecondsSinceEpoch,
     });
     // Kalimat notifikasi tagihan langganan ("Netflix ditagih 3 hari lagi").
     try {
-      await reminderChannel.invokeMethod<void>('labels', {...billLabels(entries, now), ...lumaLabels(entries)});
+      await reminderChannel.invokeMethod<void>('labels', {...billLabels(entries, now), ...lumaLabels(entries), ...labels});
     } on MissingPluginException {
       // Bukan Android.
     }

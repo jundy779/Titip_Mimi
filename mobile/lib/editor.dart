@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'sheet.dart';
 import 'bantu.dart';
 import 'entry.dart';
+import 'almanak.dart';
 import 'iqlima.dart';
 
 class EntryEditor extends StatefulWidget {
@@ -479,6 +480,9 @@ class _EditorState extends State<EntryEditor> {
                           : stamp(context, time!),
                     ),
                   ),
+                  if (kind=='Agenda' && time!=null && markedDay(time!).isNotEmpty)
+                    Text('Qia, tanggal ini ${calendarLabel(time!)}. Kamu bisa ganti tanggal atau tetap simpan.',
+                        style: TextStyle(color:Theme.of(context).colorScheme.error)),
                   if (kind == 'Agenda')
                     DropdownButtonFormField<String>(
                       initialValue: repeat,

@@ -1,3 +1,4 @@
+import { AlmanakController } from './holiday-source';
 import { VaultController } from './vault';
 import { RecoveryController, VersionController } from './recovery';
 import { RoomController } from './room';
@@ -51,7 +52,7 @@ export function appModule(config: Config, db: Db, google: GoogleVerifier, telegr
   }
   return {
     module: Root,
-    controllers: [VaultController, VersionController, RecoveryController, RoomController, AuthController, AppLoginController, ItemsController, TelegramController, MediaController, PartnerController, PushController, DevicesController, JournalController, CalendarsController, LumaController],
+    controllers: [AlmanakController, VaultController, VersionController, RecoveryController, RoomController, AuthController, AppLoginController, ItemsController, TelegramController, MediaController, PartnerController, PushController, DevicesController, JournalController, CalendarsController, LumaController],
     providers: [
       { provide: CONFIG, useValue: config },
       { provide: DB, useValue: db },

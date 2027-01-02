@@ -363,6 +363,8 @@ class MimiSync extends ChangeNotifier {
     status = '';
     await _persist();
     await syncFocusReminder(prefs);
+    if (prefs.getBool(reminderPreference) == true) await syncDeviceReminders(prefs, _read());
+    journalRevision.value++;
     notifyListeners();
     final report = deviceReporter;
     if (report != null) unawaited(report(this, true).catchError((Object _) {}));
@@ -471,7 +473,7 @@ class MimiSync extends ChangeNotifier {
             });
         if (!active()) return;
         if (changed.isNotEmpty) journalRevision.value++;
-        if (changed.contains('mimi-care-settings-v1') && (prefs.getBool(reminderPreference) ?? false)) {
+        if ((changed.contains(calendarKey) || changed.contains('mimi-care-settings-v1')) && (prefs.getBool(reminderPreference) ?? false)) {
           unawaited(syncDeviceReminders(prefs, _read()));
         }
       } on ApiError catch (e) {
@@ -523,6 +525,8 @@ class MimiSync extends ChangeNotifier {
     status = message;
     await _persist();
     await syncFocusReminder(prefs, cancel: true);
+    if (prefs.getBool(reminderPreference) == true) await syncDeviceReminders(prefs, _read());
+    journalRevision.value++;
     notifyListeners();
   }
 

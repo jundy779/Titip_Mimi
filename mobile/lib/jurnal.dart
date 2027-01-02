@@ -14,8 +14,9 @@ final Map<String, String Function(Map)> journalListIds = {
   'mimi-wins-v1': (e) => '${e['at']}|${e['kind'] ?? ''}|${e['ref'] ?? ''}',
   'mimi-lega-v1': (e) => '${e['at']}',
 };
-final _whole = RegExp(r'^(mimi-places-v1|mimi-focus-v1|mimi-theme-v1|mimi-birthday-v1|mimi-care-settings-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$');
+final _whole = RegExp(r'^(mimi-almanak-v1|mimi-places-v1|mimi-focus-v1|mimi-theme-v1|mimi-birthday-v1|mimi-care-settings-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$');
 bool isJournalKey(String k) => journalListIds.containsKey(k) || _whole.hasMatch(k);
+const calendarKey = 'mimi-almanak-v1';
 const placesKey = 'mimi-places-v1';
 const focusKey = 'mimi-focus-v1';
 const journalStateKey = 'mimi-journal-sync-v1';
@@ -80,11 +81,11 @@ Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, Strin
   }
   final sameOwner = st['user'] == userId;
   if (!sameOwner) st = {'user': userId, 'cursor': 0, 'seen': <String, dynamic>{}};
-  if (st['profileV1'] != true || st['focusV1'] == null || st['placesV1'] == null) {
+  if (st['profileV1'] != true || st['focusV1'] == null || st['placesV1'] == null || st['almanakV1'] == null) {
     st['cursor'] = 0;
     st['profileV1'] = true;
   }
-  String localKey(String key) => key == focusKey || key == placesKey ? 'mimi-profile:$userId:$key' : _profiles.containsKey(key) ? 'mimi-profile:$userId:${_profiles[key]}' : key;
+  String localKey(String key) => key == focusKey || key == placesKey || key == calendarKey ? 'mimi-profile:$userId:$key' : _profiles.containsKey(key) ? 'mimi-profile:$userId:${_profiles[key]}' : key;
   String? localText(String key) {
     final value = prefs.getString(localKey(key));
     return key == 'mimi-birthday-v1' && value != null ? jsonEncode({'md': value}) : value;
@@ -108,13 +109,14 @@ Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, Strin
   for (var round = 0; round < 20; round++) {
     final res = await call('/v1/journal?since=${st['cursor'] ?? 0}');
     canSyncProfile = res['profileV1'] == true;
+    st['almanakV1'] = res['almanakV1'] == true;
     st['placesV1'] = res['placesV1'] == true;
     st['focusV1'] = res['focusV1'] == true;
     for (final doc in (res['docs'] as List? ?? const []).whereType<Map>()) {
       final key = '${doc['key']}';
       if (!isJournalKey(key)) continue;
       final raw = localText(key);
-      if (key == focusKey || key == placesKey) {
+      if (key == focusKey || key == placesKey || key == calendarKey) {
         var localAt = 0;
         try {
           final local = jsonDecode(raw ?? 'null');
@@ -156,7 +158,7 @@ Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, Strin
     }
   }
   st['adoptedProfile'] = true;
-  final keys = {placesKey, focusKey, ..._profiles.keys, ...journalListIds.keys, 'mimi-out-v1', ...prefs.getKeys().where(_whole.hasMatch)};
+  final keys = {calendarKey, placesKey, focusKey, ..._profiles.keys, ...journalListIds.keys, 'mimi-out-v1', ...prefs.getKeys().where(_whole.hasMatch)};
   final changes = <Map<String, dynamic>>[];
   for (final key in keys) {
     final raw = localText(key);
@@ -171,15 +173,15 @@ Future<Set<String>> syncJournal(JournalCall call, SharedPreferences prefs, Strin
     } catch (_) {
       continue;
     }
-    if (key == focusKey || key == placesKey) {
-      if (st[key == focusKey ? 'focusV1' : 'placesV1'] != true) {
+    if (key == focusKey || key == placesKey || key == calendarKey) {
+      if (st[key == calendarKey ? 'almanakV1' : key == focusKey ? 'focusV1' : 'placesV1'] != true) {
         profilePending = true;
         continue;
       }
       if (data is! Map || data['at'] is! int) continue;
     }
     final change = <String, dynamic>{'key': key, 'data': data,
-      'updatedAt': key == focusKey || key == placesKey ? (data as Map)['at'] : (now ?? DateTime.now().millisecondsSinceEpoch)};
+      'updatedAt': key == focusKey || key == placesKey || key == calendarKey ? (data as Map)['at'] : (now ?? DateTime.now().millisecondsSinceEpoch)};
     if (journalListIds.containsKey(key)) {
       final have = _idsOf(key, data).toSet();
       change['removed'] = [for (final id in ((seen[key] as Map?)?['ids'] as List? ?? const [])) if (!have.contains(id)) id];

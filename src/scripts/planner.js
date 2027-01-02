@@ -1,3 +1,4 @@
+import { mountCalendar,calendarNote,decorateDate,dayInfo,conflict,refreshCalendar } from './almanak.js';
 import { createNearby } from './sekitar.mjs';
 import { mountFocus } from './focus-ui.js';
 import { personal } from './mimi-space.mjs';
@@ -131,6 +132,7 @@ function capture(kind, item = null){
   el('ocr-status').textContent = '';
   configureForm();
   quick = null; el('quick-hint').hidden = true;
+  conflict();
   el('box').showModal();
 }
 // Langganan berbayar di kartu akun: sama dengan form HP (lib/editor.dart).
@@ -180,7 +182,7 @@ el('ocr-file').onchange = async () => {
     const text = await readImageText(file, msg => { out.textContent = msg; });
     if (!text.trim()) { out.textContent = 'Tulisannya belum kebaca. Coba foto lebih terang dan lurus, ya.'; return; }
     const got = parseInvitation(text);
-    if (got.dateFound) { el('jenis').value = 'agenda'; configureForm(); el('waktu').value = got.time; }
+    if (got.dateFound) { el('jenis').value = 'agenda'; configureForm(); el('waktu').value = got.time; conflict(); }
     el('judul').value = got.title;
     if (got.place) el('tempat').value = got.place;
     const excerpt = text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 600);
@@ -191,7 +193,8 @@ el('ocr-file').onchange = async () => {
     out.textContent = navigator.onLine === false ? 'Pembaca foto butuh internet saat pertama dipakai. Coba lagi saat online.' : 'Fotonya belum bisa dibaca. Coba lagi, atau ketik manual dulu, ya.';
   }
 };
-el('jenis').onchange = () => { configureForm(); readQuickHint(); };
+el('waktu').addEventListener('input',conflict);
+el('jenis').onchange = () => { configureForm(); conflict(); readQuickHint(); };
 // Ketik ala ngobrol: jadwal dan tempat dibaca dari judul, sama dengan form di HP.
 let quick = null;
 function readQuickHint(){
@@ -205,7 +208,7 @@ function readQuickHint(){
 el('judul').addEventListener('input', readQuickHint);
 el('quick-use').onclick = () => {
   if (!quick) return;
-  if (quick.time) { el('jenis').value = 'agenda'; configureForm(); el('waktu').value = quick.time; }
+  if (quick.time) { el('jenis').value = 'agenda'; configureForm(); el('waktu').value = quick.time; conflict(); }
   if (quick.place) el('tempat').value = quick.place;
   el('judul').value = quick.title;
   quick = null; el('quick-hint').hidden = true; el('judul').focus();
@@ -218,7 +221,7 @@ Array.from(el('quick-days').children).forEach((button,offset)=>{
     const field=el('waktu');
     const clock=field.value.slice(11,16) || new Date().toTimeString().slice(0,5);
     field.value=localDay(dateOffset(offset))+'T'+clock;
-    field.focus();
+    conflict();field.focus();
   };
 });
 // Sampul acara dari kalender tersambung (hanya CDN gambar Luma). Gagal dimuat: disembunyikan.
@@ -326,6 +329,7 @@ mountCalendars(p.querySelector('[data-calendars]'),p.querySelector('[data-open-s
 partner.mountAgenda(p.querySelector('[data-together]'));
 p.querySelector('[data-add]').onclick=()=>capture('agenda');
 const schedule=p.querySelector('[data-schedule]');
+mountCalendar(schedule.parentElement,sync,()=>items,detail);
 const rows=items.filter(item=>item.time).sort((a,b)=>a.time.localeCompare(b.time));
 if(rows.length){
   const search=make('input','');
@@ -680,6 +684,7 @@ function home(p){
  }
  mountToday(p,iqlimaApi);
  nearby.today();
+ calendarNote(p.querySelector('.now-card .next').parentElement,day);
  mountRaporBanner(p,items,text=>{el('notice').textContent=text});
  partner.mountToday(p.querySelector('[data-letters]'));
  p.querySelector('.quick').onclick=()=>capture(tab==='Agenda'?'agenda':tab==='Koleksi'&&selectedKind?selectedKind:'note');
@@ -710,6 +715,7 @@ function home(p){
    button.append(make('small',label.slice(0,3)),make('strong',date.getDate()));
    button.setAttribute('aria-label',label+', '+rows.length+' agenda tersisa');
    button.setAttribute('aria-expanded','false');
+   decorateDate(button,key);
    if(!offset)button.setAttribute('aria-current','date');
    if(rows.length)button.className='busy';
    button.onclick=()=>{
@@ -719,6 +725,7 @@ function home(p){
      if(!expand)return;
      button.setAttribute('aria-expanded','true');
      preview.append(make('p',label+(rows.length?'':' · Tidak ada agenda tersisa.')));
+     if(dayInfo(key))preview.append(make('p',dayInfo(key)));
      for(const row of rows){
        const link=make('button',(row.allDay?'Seharian':row.time.slice(11,16))+' · '+row.title);
        link.onclick=()=>detail(row);
@@ -821,6 +828,7 @@ function updateClock(){
   const now=new Date();
   if(localDay(now)!==day){
     today=now;day=localDay(now);
+    void refreshCalendar(sync.apiBase,render);
     if(tab==='Hari Ini'||tab==='Agenda'){render();return}
   }
   refreshReminder();
@@ -831,6 +839,7 @@ function updateClock(){
 setInterval(updateClock,5000);
 document.addEventListener('visibilitychange',updateClock);
 render();ready=true;
+void refreshCalendar(sync.apiBase,render);
 applySetupLink(iqlimaApi);
 partner.handleHash();
 
