@@ -1,3 +1,4 @@
+import {checkNearby} from './sekitar.mjs';
 import {checkFocus} from './focus.mjs';
 // Gunakan hanya server lokal sementara dari server/test/e2e-server.ts.
 import assert from 'node:assert/strict';
@@ -19,6 +20,7 @@ try {
   server.stdout.resume();
   browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined});
   await checkFocus(browser,base);
+  await checkNearby(browser,base);
   const page = await browser.newPage({viewport:{width:390,height:844},timezoneId:'Asia/Jakarta'});
   page.setDefaultTimeout(10000);
   await page.addLocatorHandler(page.locator("dialog.device-ask button.quiet").filter({hasText:"Lewati"}), button=>button.click());
@@ -64,6 +66,7 @@ try {
     await page.keyboard.press('Escape');
   }
   if (flutter) await page.evaluate(()=>{
+    localStorage.setItem('mimi-places-v1', JSON.stringify({at:Date.now()-5000,pins:[{name:'Rumah',lat:1,lng:2}]}));
     localStorage.setItem('mimi-birthday-v1',JSON.stringify({md:'02-29'}));
     localStorage.setItem('mimi-care-settings-v1',JSON.stringify({meal:true,water:false,rest:true,sleep:true}));
   });
@@ -105,6 +108,8 @@ try {
   assert.equal((await post('auth/device-code/redeem',{code})).status,400);
   await page.reload();
   if (flutter) {
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mimi-places-v1'))?.pins?.length===0);
+    console.log('OK titik web diterima di Flutter dan penghapusan dari Flutter kembali ke web');
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mimi-birthday-v1'))?.md==='11-21'
       && JSON.parse(localStorage.getItem('mimi-care-settings-v1'))?.water===true);
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mimi-focus-v1'))?.paused===true);
