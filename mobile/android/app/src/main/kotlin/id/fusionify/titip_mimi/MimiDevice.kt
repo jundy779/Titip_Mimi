@@ -52,7 +52,7 @@ object MimiDevice {
 
     /** Satu kali ambil lokasi (paling lama 15 detik), lalu nama tempatnya. done(null) bila tidak bisa. */
     @android.annotation.SuppressLint("MissingPermission")
-    fun locate(c: Context, done: (Map<String, Any?>?) -> Unit) {
+    fun locate(c: Context, nearby: Boolean = false, done: (Map<String, Any?>?) -> Unit) {
         if (!allowed(c)) { done(null); return }
         val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val main = Handler(Looper.getMainLooper())
@@ -62,9 +62,14 @@ object MimiDevice {
             finished = true
             val best = loc ?: listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
                 .mapNotNull { p -> try { lm.getLastKnownLocation(p) } catch (e: Exception) { null } }
-                .filter { System.currentTimeMillis() - it.time < 10 * 60000 }
+                .filter { System.currentTimeMillis() - it.time in 0L..(if (nearby) 60000L else 600000L) }
                 .minByOrNull { it.accuracy }
             if (best == null) { done(null); return@finish }
+            if (nearby) {
+                if (!best.hasAccuracy() || System.currentTimeMillis() - best.time !in 0L..60000L) done(null)
+                else done(mapOf("lat" to best.latitude, "lng" to best.longitude, "accuracy" to best.accuracy.toDouble()))
+                return@finish
+            }
             Executors.newSingleThreadExecutor().execute {
                 val place = placeOf(c, best)
                 main.post { done(mapOf("lat" to best.latitude, "lng" to best.longitude, "accuracy" to best.accuracy.toDouble(), "place" to place)) }

@@ -71,8 +71,9 @@ Future<void> reportDevice(MimiSync sync, {required bool fresh, GlobalKey<Navigat
     }
     var ask = false;
     final context = nav?.currentContext;
-    if (!allowed && context != null && context.mounted) ask = await askLocation(context);
-    if (allowed || ask) location = await locateOnce(ask: ask, channel: channel);
+    // Izin sistem mungkin diberikan hanya untuk cuaca. Minta persetujuan login tersendiri.
+    if (context != null && context.mounted) ask = await askLocation(context);
+    if (ask) location = await locateOnce(ask: !allowed, channel: channel);
   }
   try {
     await sync.call('/v1/devices/current', {'device': device, if (location != null) 'location': location});

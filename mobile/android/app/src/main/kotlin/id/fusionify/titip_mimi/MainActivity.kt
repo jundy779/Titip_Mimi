@@ -21,6 +21,7 @@ class MainActivity : FlutterFragmentActivity() {
     private lateinit var inbox: MethodChannel
     private var unlocking: MethodChannel.Result? = null
     private var permissionResult: MethodChannel.Result? = null
+    private var nearbyRequest = false
     private var locateResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
@@ -111,11 +112,12 @@ class MainActivity : FlutterFragmentActivity() {
                 when (call.method) {
                     "info" -> result.success(MimiDevice.info(this))
                     "locationAllowed" -> result.success(MimiDevice.allowed(this))
-                    "locate" -> {
+                    "locate", "nearby" -> {
                         if (locateResult != null) result.error("busy", "Sedang mencari lokasi", null)
-                        else if (MimiDevice.allowed(this)) MimiDevice.locate(this) { result.success(it) }
+                        else if (MimiDevice.allowed(this)) MimiDevice.locate(this, call.method == "nearby") { result.success(it) }
                         else if (call.argument<Boolean>("ask") != true) result.success(null)
                         else {
+                            nearbyRequest = call.method == "nearby"
                             locateResult = result
                             requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 7262)
                         }
@@ -227,7 +229,7 @@ class MainActivity : FlutterFragmentActivity() {
             val pending = locateResult
             locateResult = null
             if (pending != null) {
-                if (MimiDevice.allowed(this)) MimiDevice.locate(this) { pending.success(it) } else pending.success(null)
+                if (MimiDevice.allowed(this)) MimiDevice.locate(this, nearbyRequest) { pending.success(it) } else pending.success(null)
             }
         }
         if (requestCode == 7261) {

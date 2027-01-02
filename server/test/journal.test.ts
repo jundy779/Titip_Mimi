@@ -236,3 +236,20 @@ test('timer fokus milik satu akun, aksi lama tidak membatalkan jeda', async () =
   assert.equal((await send(phone,{...pause,mode:'rest'})).status,400);
   assert.deepEqual((await http.get('/v1/journal').set(as(other))).body.docs,[]);
 });
+
+test('tempat pribadi dibulatkan dan penghapusan menang atas salinan lama', async () => {
+  const hp = await login('cred-a'), web = await login('cred-a'), other = await login('cred-b');
+  const pin = {name:'Rumah', lat:-6111, lng:106123};
+  const change = (at:number, pins:unknown[]) => ({key:'mimi-places-v1', data:{at,pins}, updatedAt:at});
+  await push(hp,[change(1,[pin])]).expect(200);
+  const pull = (token:string) => http.get('/v1/journal?since=0').set(as(token));
+  const got = (await pull(web)).body;
+  assert.equal(got.placesV1,true);
+  assert.deepEqual(got.docs[0].data.pins,[pin]);
+  assert.deepEqual((await pull(other)).body.docs,[]);
+  for (const pins of [[{...pin,lat:1.123}], [{...pin,lng:180001}], [pin,pin], [{...pin,trace:[]}], Array(13).fill(pin)]) {
+    await push(web,[change(2,pins)]).expect(400);
+  }
+  await push(web,[change(3,[])]).expect(200);
+  assert.deepEqual((await push(hp,[change(2,[pin])])).body.docs[0].data.pins,[]);
+});

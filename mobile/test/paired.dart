@@ -7,7 +7,7 @@ import 'package:titip_mimi/device_reminders.dart';
 import 'package:http/io_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:titip_mimi/entry.dart';
-import 'package:titip_mimi/jurnal.dart' show profileField, focusKey;
+import 'package:titip_mimi/jurnal.dart' show profileField, focusKey, placesKey;
 import 'package:titip_mimi/fokus.dart';
 import 'package:titip_mimi/server.dart';
 
@@ -55,6 +55,11 @@ void main() {
     await prefs.setString(focus, paused.encode());
     await syncFocusReminder(prefs);
     expect(alarms.last, isEmpty);
+    final places = profileField(prefs, placesKey);
+    final spots = jsonDecode(prefs.getString(places)!) as Map;
+    expect(spots['pins'].single, {'name':'Rumah','lat':1,'lng':2});
+    expect(prefs.containsKey(profileField(prefs, 'mimi-nearby-local')),isFalse);
+    await prefs.setString(places,jsonEncode({'at':DateTime.now().millisecondsSinceEpoch,'pins':[]}));
     final birthday = profileField(prefs, 'birthday');
     final care = profileField(prefs, 'care_settings');
     expect(prefs.getString(birthday), '02-29');

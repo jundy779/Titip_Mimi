@@ -1277,3 +1277,15 @@ body .journal .daily-tiles img { width:2rem; height:2rem; object-fit:contain }
 @media (hover:hover){
   .vault-entry [data-vault]:hover,.shelf-links button:hover {background:var(--mimi-surface-container)}
 }
+
+[data-nearby-settings] label, [data-nearby-settings] > div > div {
+  display:flex; align-items:center; gap:.75rem; min-height:48px; overflow-wrap:anywhere;
+  border-bottom:1px solid var(--mimi-outline-variant);
+}
+[data-nearby-settings] > div > div { justify-content:space-between; }
+[data-nearby-settings] input[type=checkbox] { flex:none; width:21px; height:21px; margin:0; accent-color:var(--mimi-primary); }
+[data-nearby-settings] input:not([type=checkbox]) { width:100%; min-height:46px; margin:0 0 .6rem; }
+[data-nearby-settings] p, [data-nearby-today] p { line-height:1.5; margin:.5rem 0; }
+[data-nearby-today] { padding-block:.5rem; border-bottom:1px solid var(--mimi-outline-variant); }
+[data-nearby-today] a { color:var(--mimi-primary); font-size:.83rem; }
+[data-nearby-today] button { overflow-wrap:anywhere; max-width:100%; margin:.15rem; }

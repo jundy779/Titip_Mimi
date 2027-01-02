@@ -1,5 +1,14 @@
 # Skenario penerimaan
 
+## 2 Januari 2027 | Pilot tahap 3, Di sekitar Qia
+
+- Di Profil aktifkan pengingat payung, suasana Kamar, sambutan pulang dan agenda sekitar secara terpisah. Pengaturan awal mati di tiap perangkat. Dialog izin pencatatan saat masuk di Android tetap terpisah walau GPS sudah diizinkan. Uji penolakan, izin perkiraan, GPS mati, kunci aplikasi dan putus internet.
+- Tandai Rumah dan satu nama tempat fiktif lewat **Tandai di sini**. Nama yang sama mengganti titik. Web dan Android mengirim hingga 12 nama beserta koordinat dalam seperseribu derajat ke jurnal privat akun. Daftar terbaru mengganti seluruh daftar. Tunggu sinkron sebelum menyunting dari perangkat lain. Hapus lewat Profil dan periksa di perangkat kedua setelah sinkron. Izin dan posisi saat pemeriksaan berkala tidak disinkronkan.
+- Hari Ini memeriksa posisi di latar depan sekitar tiap lima menit. Dengan akurasi hingga 120 m, buka dari jarak minimal 500 m lalu kembali dalam radius 250 m. Tunggu pemeriksaan atau tekan **Cek lagi** bila tersedia. Harapkan satu sapaan. Pastikan hanya agenda hari ini di tempat senama yang muncul. Lewati yang sudah selesai dan yang masih ditunda. Sambutan memerlukan pembacaan sebelumnya di luar area rumah pada perangkat yang sama.
+- Untuk pilot pribadi, cuaca memakai [Open-Meteo](https://open-meteo.com/) dengan koordinat satu angka desimal. Saat hujan atau peluang presipitasi minimal 60 persen pada salah satu dari empat jam prakiraan, periksa pesan payung. Buka Main dalam 30 menit untuk melihat suasana Kamar. Ketika web atau aplikasi ditutup tidak ada pemeriksaan berkala maupun notifikasi berbasis lokasi.
+- CI 221 pada Linux meluluskan 169 tes web dan 132 tes server termasuk isolasi akun, validasi titik dan penghapusan. Build halaman dan JavaScript cocok dengan keluaran CI 220. Flutter analyze dan flutter test lulus. Uji Chromium 320 piksel tema gelap mencapai sapaan dan agenda lalu berhenti saat skrip uji membuka tab kedua. Perbaikan memakai satu konteks browser untuk kedua halaman. Ulangi lewat node tests/browser/paired.mjs --flutter setelah build sesuai CI. Uji memakai koordinat dan prakiraan simulasi.
+- Sebelum rilis, cek hasil pekerjaan paired, flutter dan web-server pada revisi terakhir. Masih perlu uji GPS, cuaca aktual, pergantian izin dan daya di HP fisik. Uji Apple hanya kompilasi, fitur ini untuk web dan Android. Tinjauan API oleh Claude dan pemeriksaan menyeluruh oleh Cursor belum dilakukan.
+
 ## 1 Januari 2027 | Pilot pengingat Fokus di HP
 
 - Saat pengingat HP diaktifkan, satu alarm lokal terpisah mengikuti waktu akhir fokus atau istirahat. Tidak menyimpan judul atau isi agenda. Pengaturan jam tenang berlaku pada waktu selesai. Pengingat tidak menggunakan layanan latar yang terus berjalan.

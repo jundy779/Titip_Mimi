@@ -12,7 +12,7 @@ export const LIST_KEYS: Record<string, { cap: number; id: (e: Record<string, unk
   'mimi-wins-v1': { cap: 500, id: e => `${e.at}|${e.kind ?? ''}|${e.ref ?? ''}` },
   'mimi-lega-v1': { cap: 300, id: e => String(e.at) },
 };
-const WHOLE = /^(mimi-focus-v1|mimi-theme-v1|mimi-birthday-v1|mimi-care-settings-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$/;
+const WHOLE = /^(mimi-places-v1|mimi-focus-v1|mimi-theme-v1|mimi-birthday-v1|mimi-care-settings-v1|mimi-out-v1|mimi-daily-list:\d{4}-\d{2}-\d{2})$/;
 export const journalKey = (k: unknown): k is string => typeof k === 'string' && (k in LIST_KEYS || WHOLE.test(k));
 const MAX_BYTES = 200_000;
 const MAX_DOCS = 3000;
@@ -29,7 +29,7 @@ export class Journal {
     const rows = this.db.prepare('SELECT key, data, updated_at, seq FROM journal WHERE owner_id = ? AND seq > ? ORDER BY seq LIMIT 500')
       .all(ownerId, since) as { key: string; data: string; updated_at: number; seq: number }[];
     const cursor = rows.length ? rows[rows.length - 1].seq : since;
-    return { focusV1: true, profileV1: true, docs: rows.map(r => ({ key: r.key, data: JSON.parse(r.data), updatedAt: r.updated_at })), cursor, more: rows.length === 500 };
+    return { placesV1: true, focusV1: true, profileV1: true, docs: rows.map(r => ({ key: r.key, data: JSON.parse(r.data), updatedAt: r.updated_at })), cursor, more: rows.length === 500 };
   }
 
   push(ownerId: string, changes: unknown, now = Date.now()) {
@@ -59,6 +59,24 @@ export class Journal {
           updatedAt = Math.max(updatedAt, at);
         } else {
           if (!raw.data || typeof raw.data !== 'object' || Array.isArray(raw.data)) throw bad('Catatan ini harus berupa objek.');
+          if (raw.key === 'mimi-places-v1') {
+            const {at: stamp, pins} = raw.data as Record<string,unknown>;
+            if (Object.keys(raw.data).length !== 2 || stamp !== raw.updatedAt || stamp !== at ||
+                !Array.isArray(pins) || pins.length > 12) throw bad('Daftar tempat tidak valid.');
+            const names = new Set<string>();
+            for (const pin of pins) {
+              if (!pin || typeof pin !== 'object' || Object.keys(pin).length !== 3 ||
+                  typeof pin.name !== 'string' || !pin.name || pin.name !== pin.name.trim() ||
+                  pin.name.length > 60 || names.has(pin.name.toLowerCase()) ||
+                  !Number.isInteger(pin.lat) || Math.abs(pin.lat) > 90000 ||
+                  !Number.isInteger(pin.lng) || Math.abs(pin.lng) > 180000) throw bad('Titik tempat tidak valid.');
+              names.add(pin.name.toLowerCase());
+            }
+            if (row && row.updated_at >= at) {
+              out.push({key:raw.key, data:JSON.parse(row.data), updatedAt:row.updated_at});
+              continue;
+            }
+          }
           if (raw.key === 'mimi-focus-v1') {
             const {mode, minutes, at: stamp, left, paused} = raw.data as Record<string, unknown>;
             const durationOk = mode === 'rest' ? minutes === 5 :
